@@ -64,7 +64,8 @@ alias wtt="wt '<TOWN>?format=%l:+%C+%t,+Sunset+%s'" # <TOWN>?format=3 # <TOWN>?f
 alias gc="ghostty +show-config --default --docs > ~/Shelf/ghostty_man_cfg.txt"
 alias ww="wakeonlan <MAC-ADDRESS>"
 
-alias qu="cd ~/Qobuz-DL && git reset --hard HEAD && git pull origin main"
+alias qu="cd ~/Qobuz-DL && git reset --hard HEAD && git pull origin main && echo '-------------------------------> UPDATE APP-ID, SECRET & TOKEN!!'"
+alias qs="cd ~/Qobuz-DL && npm i && npm run dev"
 
 # Created by `pipx` on 2025-05-06 15:57:21
 export PATH="$PATH:/Users/q/.local/bin"
