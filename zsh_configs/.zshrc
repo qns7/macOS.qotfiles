@@ -101,7 +101,7 @@ wth() {
 
   )  # <<< end subshell
 }
-alias wt="clear; wth <TOWN>"
+alias wt="clear; wth "~<LAT>,<LON>"" # <TOWN>"
 
 alias gc="ghostty +show-config --default --docs > ~/Shelf/ghostty_man_cfg.txt"
 alias ww="wakeonlan <MAC-ADDRESS>"
