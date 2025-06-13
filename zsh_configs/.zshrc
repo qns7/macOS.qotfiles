@@ -111,7 +111,7 @@ wth() {
     done
   )
 }
-alias wt='clear; wth "<LAT>,<LON>"'
+# alias wt='clear; wth "<LAT>,<LON>"'
 # alias wt='clear; wth "<LAT>,<LON>"'
 # alias wt='clear; wth "<LAT>,<LON>"'
 # alias wt='clear; wth "<TOWN>"'
