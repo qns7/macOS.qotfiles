@@ -233,7 +233,7 @@
                         ]
                     },
                     {
-                        "description": "alpha_sf(+none) & brackets",
+                        "description": "sf & brackets",
                         "manipulators": [
                             {
                                 "from": {
@@ -353,38 +353,6 @@
                                 },
                                 "to": [
                                     {
-                                        "key_code": "8",
-                                        "modifiers": ["left_option"]
-                                    }
-                                ],
-                                "type": "basic"
-                            },
-                            {
-                                "from": {
-                                    "key_code": "9",
-                                    "modifiers": {
-                                        "mandatory": ["left_control"],
-                                        "optional": []
-                                    }
-                                },
-                                "to": [
-                                    {
-                                        "key_code": "9",
-                                        "modifiers": ["left_option"]
-                                    }
-                                ],
-                                "type": "basic"
-                            },
-                            {
-                                "from": {
-                                    "key_code": "0",
-                                    "modifiers": {
-                                        "mandatory": ["left_control"],
-                                        "optional": []
-                                    }
-                                },
-                                "to": [
-                                    {
                                         "key_code": "5",
                                         "modifiers": ["left_option"]
                                     }
@@ -393,7 +361,7 @@
                             },
                             {
                                 "from": {
-                                    "key_code": "hyphen",
+                                    "key_code": "9",
                                     "modifiers": {
                                         "mandatory": ["left_control"],
                                         "optional": []
