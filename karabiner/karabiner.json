@@ -233,7 +233,7 @@
                         ]
                     },
                     {
-                        "description": "alpha_sf(+none)",
+                        "description": "alpha_sf(+none) & brackets",
                         "manipulators": [
                             {
                                 "from": {
@@ -269,9 +269,9 @@
                             },
                             {
                                 "from": {
-                                    "key_code": "7",
+                                    "key_code": "f7",
                                     "modifiers": {
-                                        "mandatory": ["left_control"],
+                                        "mandatory": ["command"],
                                         "optional": []
                                     }
                                 },
@@ -280,9 +280,9 @@
                             },
                             {
                                 "from": {
-                                    "key_code": "8",
+                                    "key_code": "f8",
                                     "modifiers": {
-                                        "mandatory": ["left_control"],
+                                        "mandatory": ["command"],
                                         "optional": []
                                     }
                                 },
@@ -291,24 +291,13 @@
                             },
                             {
                                 "from": {
-                                    "key_code": "9",
+                                    "key_code": "f9",
                                     "modifiers": {
-                                        "mandatory": ["left_control"],
+                                        "mandatory": ["command"],
                                         "optional": []
                                     }
                                 },
                                 "to": [{ "consumer_key_code": "fast_forward" }],
-                                "type": "basic"
-                            },
-                            {
-                                "from": {
-                                    "key_code": "0",
-                                    "modifiers": {
-                                        "mandatory": ["left_control"],
-                                        "optional": []
-                                    }
-                                },
-                                "to": [{ "consumer_key_code": "mute" }],
                                 "type": "basic"
                             },
                             {
@@ -320,17 +309,6 @@
                                     }
                                 },
                                 "to": [{ "consumer_key_code": "mute" }],
-                                "type": "basic"
-                            },
-                            {
-                                "from": {
-                                    "key_code": "hyphen",
-                                    "modifiers": {
-                                        "mandatory": ["left_control"],
-                                        "optional": []
-                                    }
-                                },
-                                "to": [{ "consumer_key_code": "volume_decrement" }],
                                 "type": "basic"
                             },
                             {
@@ -351,17 +329,6 @@
                             },
                             {
                                 "from": {
-                                    "key_code": "equal_sign",
-                                    "modifiers": {
-                                        "mandatory": ["left_control"],
-                                        "optional": []
-                                    }
-                                },
-                                "to": [{ "consumer_key_code": "volume_increment" }],
-                                "type": "basic"
-                            },
-                            {
-                                "from": {
                                     "key_code": "f12",
                                     "modifiers": {
                                         "mandatory": ["option"],
@@ -372,6 +339,70 @@
                                     {
                                         "consumer_key_code": "volume_increment",
                                         "modifiers": ["left_shift", "left_option"]
+                                    }
+                                ],
+                                "type": "basic"
+                            },
+                            {
+                                "from": {
+                                    "key_code": "8",
+                                    "modifiers": {
+                                        "mandatory": ["left_control"],
+                                        "optional": []
+                                    }
+                                },
+                                "to": [
+                                    {
+                                        "key_code": "8",
+                                        "modifiers": ["left_option"]
+                                    }
+                                ],
+                                "type": "basic"
+                            },
+                            {
+                                "from": {
+                                    "key_code": "9",
+                                    "modifiers": {
+                                        "mandatory": ["left_control"],
+                                        "optional": []
+                                    }
+                                },
+                                "to": [
+                                    {
+                                        "key_code": "9",
+                                        "modifiers": ["left_option"]
+                                    }
+                                ],
+                                "type": "basic"
+                            },
+                            {
+                                "from": {
+                                    "key_code": "0",
+                                    "modifiers": {
+                                        "mandatory": ["left_control"],
+                                        "optional": []
+                                    }
+                                },
+                                "to": [
+                                    {
+                                        "key_code": "5",
+                                        "modifiers": ["left_option"]
+                                    }
+                                ],
+                                "type": "basic"
+                            },
+                            {
+                                "from": {
+                                    "key_code": "hyphen",
+                                    "modifiers": {
+                                        "mandatory": ["left_control"],
+                                        "optional": []
+                                    }
+                                },
+                                "to": [
+                                    {
+                                        "key_code": "6",
+                                        "modifiers": ["left_option"]
                                     }
                                 ],
                                 "type": "basic"
