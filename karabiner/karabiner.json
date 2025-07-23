@@ -264,7 +264,7 @@
                                 "from": {
                                     "key_code": "7",
                                     "modifiers": {
-                                        "mandatory": ["left_control"],
+                                        "mandatory": ["fn"],
                                         "optional": []
                                     }
                                 },
