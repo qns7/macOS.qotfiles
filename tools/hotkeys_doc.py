@@ -97,9 +97,18 @@ def main():
         out.append("")
 
     config = json.loads((REPO / "karabiner" / "karabiner.json").read_text())
-    profile = next(p for p in config["profiles"] if p.get("selected"))
+    # The selected profile, unless that's the empty "OFF" one that click_kb
+    # switches to while cleaning the keyboard: then the first one with rules.
+    profiles = [p for p in config["profiles"] if p.get("complex_modifications", {}).get("rules")]
+    profile = next((p for p in profiles if p.get("selected")), profiles[0])
+    rules = profile["complex_modifications"]["rules"]
+    active = [r for r in rules if r.get("enabled", True)]
+    disabled = [r for r in rules if not r.get("enabled", True)]
     out += ["## Karabiner rules (checked top to bottom, the first match wins)", ""]
-    out += [f"{i}. {r['description']}" for i, r in enumerate(profile["complex_modifications"]["rules"], 1)]
+    out += [f"{i}. {r['description']}" for i, r in enumerate(active, 1)]
+    if disabled:
+        out += ["", "Switched off (kept in `karabiner.json`, not active):", ""]
+        out += [f"- {r['description']}" for r in disabled]
     simple = profile.get("simple_modifications", [])
     if simple:
         out += ["", "Simple modifications:", ""]
