@@ -12,8 +12,10 @@ again in a few steps ([see below](#rebuild)).
 **The complete, always-current hotkey list is in [docs/hotkeys.md](docs/hotkeys.md)**
 — it's generated from the config files, so it can't be outdated.
 
-![Screenshot 2025-05-01 at 17 24 59](https://github.com/user-attachments/assets/d9ab624a-3599-446c-871a-c95dfa9fd40e)
-*(screenshot may not reflect the current state)*
+![The built-in display on 9 December 2026: SketchyBar instead of the menu bar](docs/screenshot_2026-12-09.jpeg)
+*The built-in display on **9 December 2026** — the bar at the top is the whole
+"menu bar". (It even dates itself: `09.12:3:50` = 9 December, day 3 of the
+week, week 50. The bar is [decoded below](#sketchybar).)*
 
 ---
 
@@ -460,26 +462,40 @@ item, an app launch or quit only the app items (`space_refresh` /
 `apps_changed`, triggered by yabai and the hotkeys). That cut the bar's CPU
 use per window event by about 88 %.
 
-Items from left to right:
+Items from left to right — e.g. the screenshot's bar reads
+`2.2:0.0:Finder` · `KC:FN _ 00S.57R:58I.34E.10S:80C :shutdwn: :restart:` ·
+`AI:SoundIDReference` · `✉ _ CAM:ELG:REM:CFW:VPN _ 09.12:3:50`.
+
+**Left side**
 
 - **_Monitor / MacBook_**: external or built-in display focused (dimmed if
   there are empty spaces, orange if there are fullscreen spaces)
   [click: restart yabai, Mouseless and Karabiner (`restart_helpers`)]
 - **Numbers**: spaces on the current display . current space : windows on the
-  current space . apps on the current space (above 9 as letters: A = 10, …)
+  current space . apps on the current space (above 9 as letters: A = 10, …) —
+  `2.2:0.0` = 2 spaces, on space 2, no windows, no apps
 - **Text**: the app in front (orange: iTerm2)
-- **Battery**: percent, `C` charging / `B` on battery, `FF` = 100 %
-- **Disks**: used percent of the internal disk `I` . the external disk `E` .
-  the Screenshots volume `S` [click: Disk Utility]
-- **Memory**: swap in tenths of a GB `S` . used memory in percent `R`,
-  coloured by memory pressure [click: Activity Monitor]
-- <a id="fn-item"></a>**FN / SF**: "Use F1, F2, etc. keys as standard function
-  keys" [click: toggle]
+
+**Left of the notch**
+
 - **KC**: [KeyboardCleanTool](https://folivora.ai/keyboardcleantool/) cleaning
   mode [click: on/off]
+- <a id="fn-item"></a>**FN / SF**: "Use F1, F2, etc. keys as standard function
+  keys" [click: toggle]
+- **Memory**: swap in tenths of a GB `S` . used memory in percent `R`,
+  coloured by memory pressure [click: Activity Monitor] — `00S.57R`
+- **Disks**: used percent of the internal disk `I` . the external disk `E` .
+  the Screenshots volume `S` [click: Disk Utility] — `58I.34E.10S`
+- **Battery**: percent, `C` charging / `B` on battery, `FF` = 100 % — `80C`
 - "**Behind the notch**": shut down and restart [click]
-- **Audio** (right of the notch): volume, `AI` for the audio interface, `XX`
-  muted, `FF` 100 % : output device [click: SoundID Reference]
+
+**Right of the notch**
+
+- **Audio**: volume, `AI` for the audio interface, `XX` muted, `FF` 100 % :
+  output device [click: SoundID Reference]
+
+**Right side**
+
 - **_Envelope_ / XX**: new mail / [Thunderbird](https://www.thunderbird.net/)
   not running [click: open Thunderbird]
 - **CAM**: [Logi Tune](https://www.logitech.com/en-us/video-collaboration/software/logi-tune-software.html) [click: open]
@@ -488,7 +504,8 @@ Items from left to right:
 - **CFW**: [Cloudflare WARP](https://formulae.brew.sh/cask/cloudflare-warp) [click: connect/disconnect]
 - **VPN**: [Viscosity](https://formulae.brew.sh/cask/viscosity#default) [click: connect/quit]
 - **Numbers**: date (DD.MM) [click: show the time] : day of the week : week of
-  the year (orange while the menu bar is shown) [click: menu bar on/off]
+  the year (orange while the menu bar is shown) [click: menu bar on/off] —
+  `09.12:3:50`
 
 ---
 
