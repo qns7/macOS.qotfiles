@@ -31,6 +31,7 @@ else
     # prefer any Thunderbird window on this space — maybe a compose window.)
     MAIN_ID=$(yabai -m query --windows | jq -r '[.[] | select(.app=="Thunderbird" and (.title | test("Write") | not))][0].id // empty')
     if [[ -n "$MAIN_ID" ]]; then
+        echo $$ > /tmp/open_or_focus.last   # newest app switch: stops an older open_or_focus re-check
         yabai -m window --focus "$MAIN_ID"
         sleep 0.1
         cliclick_focus "$MAIN_ID"

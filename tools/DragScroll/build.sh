@@ -38,6 +38,7 @@ sed -e "s/\$(DEVELOPMENT_LANGUAGE)/en/" \
     "$HERE/DragScroll/Info.plist" > "$NEW/Contents/Info.plist"
 plutil -lint -s "$NEW/Contents/Info.plist"
 codesign --force --sign - "$NEW"
+mkdir -p "$(dirname "$APP")"
 rm -rf "$APP"
 mv "$NEW" "$APP"
 echo "built $APP"
