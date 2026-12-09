@@ -10,6 +10,7 @@ static int SPEED = 3;
 static bool VERT_HOLDING = false;
 static bool HORIZ_HOLDING = false;
 static CGPoint ANCHOR_POINT;
+static CFMachPortRef EVENT_TAP = NULL;
 
 void loadPreferences() {
     CFNumberRef val = (CFNumberRef)CFPreferencesCopyAppValue(CFSTR("speed"), BUNDLE_ID);
@@ -22,6 +23,13 @@ void loadPreferences() {
 }
 
 static CGEventRef tapCallback(CGEventTapProxy proxy, CGEventType type, CGEventRef event, void *userInfo) {
+    // macOS switches the tap off when a callback was too slow (or after some
+    // user input / wake); without this, scrolling silently stops until restart.
+    if (type == kCGEventTapDisabledByTimeout || type == kCGEventTapDisabledByUserInput) {
+        if (EVENT_TAP) CGEventTapEnable(EVENT_TAP, true);
+        return event;
+    }
+
     if (type == kCGEventFlagsChanged) {
         CGEventFlags flags = CGEventGetFlags(event);
         
@@ -79,6 +87,7 @@ int main(void) {
     CFMachPortRef tap = CGEventTapCreate(kCGSessionEventTap, kCGTailAppendEventTap, kCGEventTapOptionDefault, mask, tapCallback, NULL);
 
     if (!tap) return 1;
+    EVENT_TAP = tap;
 
     CFRunLoopSourceRef source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0);
     CFRunLoopAddSource(CFRunLoopGetCurrent(), source, kCFRunLoopDefaultMode);
