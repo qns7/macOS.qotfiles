@@ -41,7 +41,7 @@ fi
 PREV_MOUSE=$(cliclick p)
 # Move first, then save: a quick second press can't restore before we arrive.
 # (On the built-in display this isn't the Dock's exact middle — close enough.)
-cliclick m:0,$(($(yabai -m query --displays | jq -r 'min_by(.index) | .frame.h | floor') / 2))
+cliclick m:=0,=$(($(yabai -m query --displays | jq -r 'min_by(.index) | .frame.h | floor') / 2))
 echo "$PREV_MOUSE" > "$POS_FILE"
 
 (
