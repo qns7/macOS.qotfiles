@@ -5,6 +5,7 @@
 !/.gitignore
 !/.gitleaks.toml
 !/.shellcheckrc
+!/.github/
 !/README.md
 !/Brewfile
 !/install.sh
