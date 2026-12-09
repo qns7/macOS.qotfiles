@@ -1,3 +1,5 @@
 #!/bin/bash
-
-/opt/homebrew/bin/skhd -k "ctrl - b"
+# ─────────────────────────────────────────────────────────────────────────────
+# click_badge — same as ctrl - b: open / focus Thunderbird (thunderbird_start).
+# ─────────────────────────────────────────────────────────────────────────────
+skhd -k "ctrl - b"

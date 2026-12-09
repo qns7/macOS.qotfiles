@@ -1,11 +1,17 @@
 #!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# click_week — show / hide the macOS menu bar (yabai menubar_opacity);
+#              the week number turns orange while the menu bar is shown.
+#
+# Also used by the sec_dot item and ctrl + shift - return (skhd/ctrl_hotkeys).
+# ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
-CURRENT_COLOR=$(/opt/homebrew/bin/sketchybar --query week | jq -r '.label.color')
+CURRENT_COLOR=$(sketchybar --query week | jq -r '.label.color')
 if [ "$CURRENT_COLOR" = "$COLOR_TEXT" ]; then
-    /opt/homebrew/bin/sketchybar --set week label.color=$COLOR_ACTIVE
+    sketchybar --set week label.color="$COLOR_ACTIVE"
 else
-    /opt/homebrew/bin/sketchybar --set week label.color=$COLOR_TEXT
+    sketchybar --set week label.color="$COLOR_TEXT"
 fi
-/Users/q/bin/yabaitoggle "/opt/homebrew/bin/yabai -m config menubar_opacity"
-/Users/q/.config/sketchybar/plugins/week.sh
+yabaitoggle "yabai -m config menubar_opacity"
+"$HOME/.config/sketchybar/plugins/week.sh"

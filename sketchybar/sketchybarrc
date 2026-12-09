@@ -1,58 +1,74 @@
 #!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# sketchybarrc — the status bar.
+#
+# Black bar on the built-in display (plugins/space_info.sh keeps it there),
+# monospaced Chivo Mono. Each item is defined in items/<name>.sh; what it
+# shows and what a click does is in plugins/<name>.sh and click_<name>.sh.
+# Colours come from lib/common.sh.
+#
+# Positions: left · q = left of the notch · center · e = right of the notch
+#            · right (right items are listed right-to-left).
+# ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
 PLUGIN_DIR="$CONFIG_DIR/plugins"
 export PLUGIN_DIR
 ITEM_DIR="$CONFIG_DIR/items"
 
-sketchybar --bar color=$COLOR_BAR \
+sketchybar --bar color="$COLOR_BAR" \
                  height=39 \
                  blur_radius=37 \
                  notch_width=220 \
-                 shadow=off # is fucked ! 12:34, 05.06.26, FRI -- ##on #on # height before 38, 45 for countering rounded corners OR 44 with shadow OR both?
-#44? height
+                 shadow=off   # the shadow rendered badly (June 2026)
 
 default=(
-  icon.font="Chivo Mono:Regular:19.0" # Medium?
-  label.font="Chivo Mono:Regular:19.0" # Medium?
+  icon.font="Chivo Mono:Regular:19.0"
+  label.font="Chivo Mono:Regular:19.0"
   icon.color="$COLOR_TEXT"
   icon.y_offset=1
-  y_offset=7 # 1
+  y_offset=7
 )
 sketchybar --default "${default[@]}"
 
-source $ITEM_DIR/space_info.sh
-source $ITEM_DIR/front_app.sh
+# ── left ────────────────────────────────────────────────────────────────────
+source "$ITEM_DIR/space_info.sh"
+source "$ITEM_DIR/front_app.sh"
 
-source $ITEM_DIR/batt.sh
-source $ITEM_DIR/percentages.sh
-source $ITEM_DIR/ram.sh
-source $ITEM_DIR/bar_q_0.sh
-source $ITEM_DIR/fn.sh # click
-source $ITEM_DIR/bar_q_1.sh
-source $ITEM_DIR/kb.sh # click
+# ── left of the notch: system ───────────────────────────────────────────────
+source "$ITEM_DIR/batt.sh"
+source "$ITEM_DIR/percentages.sh"
+source "$ITEM_DIR/ram.sh"
+source "$ITEM_DIR/bar_q_0.sh"
+source "$ITEM_DIR/fn.sh"
+source "$ITEM_DIR/bar_q_1.sh"
+source "$ITEM_DIR/kb.sh"
 
-source $ITEM_DIR/shutdown.sh # click
-source $ITEM_DIR/restart.sh # click
+# ── centre ──────────────────────────────────────────────────────────────────
+source "$ITEM_DIR/shutdown.sh"
+source "$ITEM_DIR/restart.sh"
 
-source $ITEM_DIR/audio.sh # click
+# ── right of the notch ──────────────────────────────────────────────────────
+source "$ITEM_DIR/audio.sh"
 
-source $ITEM_DIR/sec_dot.sh
-source $ITEM_DIR/week.sh # click
-source $ITEM_DIR/date.sh
-source $ITEM_DIR/bar_right_0.sh
-source $ITEM_DIR/viscosity.sh # click
-source $ITEM_DIR/bar_right_1.sh
-source $ITEM_DIR/cfwarp.sh # click
-source $ITEM_DIR/bar_right_2.sh
-source $ITEM_DIR/remote.sh # click
-source $ITEM_DIR/bar_right_3.sh
-source $ITEM_DIR/elgato.sh # click
-source $ITEM_DIR/bar_right_4.sh
-source $ITEM_DIR/logi.sh # click
-source $ITEM_DIR/bar_right_5.sh
-source $ITEM_DIR/badge.sh # click
-# source $ITEM_DIR/bar_right_6.sh
-# source $ITEM_DIR/radio.sh
+# ── right: date, then the app toggles ───────────────────────────────────────
+source "$ITEM_DIR/sec_dot.sh"
+source "$ITEM_DIR/week.sh"
+source "$ITEM_DIR/date.sh"
+source "$ITEM_DIR/bar_right_0.sh"
+source "$ITEM_DIR/viscosity.sh"
+source "$ITEM_DIR/bar_right_1.sh"
+source "$ITEM_DIR/cfwarp.sh"
+source "$ITEM_DIR/bar_right_2.sh"
+source "$ITEM_DIR/remote.sh"
+source "$ITEM_DIR/bar_right_3.sh"
+source "$ITEM_DIR/elgato.sh"
+source "$ITEM_DIR/bar_right_4.sh"
+source "$ITEM_DIR/logi.sh"
+source "$ITEM_DIR/bar_right_5.sh"
+source "$ITEM_DIR/badge.sh"
+# switched off:
+# source "$ITEM_DIR/bar_right_6.sh"
+# source "$ITEM_DIR/radio.sh"
 
 sketchybar --update

@@ -1,4 +1,5 @@
 #!/bin/bash
+# audio — volume and output device
 
 sketchybar --add item audio e \
            --set audio script="$PLUGIN_DIR/audio.sh" \

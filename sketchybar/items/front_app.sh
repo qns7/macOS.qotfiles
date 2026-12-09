@@ -1,4 +1,5 @@
 #!/bin/bash
+# front_app — name of the app in front
 
 sketchybar --add item front_app left \
            --set front_app script="$PLUGIN_DIR/front_app.sh" \

@@ -1,4 +1,5 @@
 #!/bin/bash
+# batt — battery
 
 sketchybar --add item batt q \
            --set batt script="$PLUGIN_DIR/batt.sh" \
@@ -8,4 +9,3 @@ sketchybar --add item batt q \
                              icon.y_offset=0 \
                              update_freq=30 \
            --subscribe batt system_woke power_source_change
-# width before 264

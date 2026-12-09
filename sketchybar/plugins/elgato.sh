@@ -1,4 +1,7 @@
 #!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# elgato — the "ELG" item is orange while Elgato Control Center is running.
+# ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
 sleep 3
@@ -6,7 +9,7 @@ sleep 3
 STATUS=$(pgrep -x "Elgato Control Center")
 
 if [ "$STATUS" = "" ]; then
-    sketchybar --set elgato icon.color=$COLOR_DIM
+    sketchybar --set elgato icon.color="$COLOR_DIM"
 else
-    sketchybar --set elgato icon.color=$COLOR_ACTIVE
+    sketchybar --set elgato icon.color="$COLOR_ACTIVE"
 fi

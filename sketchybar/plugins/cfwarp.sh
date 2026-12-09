@@ -1,4 +1,7 @@
 #!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# cfwarp — the "CFW" item is orange while Cloudflare WARP is running.
+# ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
 sleep 3
@@ -6,7 +9,7 @@ sleep 3
 STATUS=$(pgrep -x "Cloudflare WARP" && pgrep -x "CloudflareWARP")
 
 if [ "$STATUS" = "" ]; then
-    sketchybar --set cfwarp icon.color=$COLOR_DIM
+    sketchybar --set cfwarp icon.color="$COLOR_DIM"
 else
-    sketchybar --set cfwarp icon.color=$COLOR_ACTIVE
+    sketchybar --set cfwarp icon.color="$COLOR_ACTIVE"
 fi

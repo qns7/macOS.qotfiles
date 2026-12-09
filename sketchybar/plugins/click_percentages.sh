@@ -1,4 +1,7 @@
 #!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# click_percentages — open Disk Utility, or close it if it is in front.
+# ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
 if pgrep -xq "Disk Utility"; then
@@ -6,7 +9,7 @@ if pgrep -xq "Disk Utility"; then
     if [ "$FRONTMOST" = "Disk Utility" ]; then
         pkill -x "Disk Utility"
         # DU was frontmost → now closed: revert to default color
-        sketchybar --set percentages icon.color=$COLOR_TEXT
+        sketchybar --set percentages icon.color="$COLOR_TEXT"
     else
         open -a "Disk Utility"
         # DU was open but not frontmost → focus it; color stays dimmed
@@ -14,5 +17,5 @@ if pgrep -xq "Disk Utility"; then
 else
     open -a "Disk Utility"
     # DU was closed → now open: immediately show dimmed color
-    sketchybar --set percentages icon.color=$COLOR_DIM
+    sketchybar --set percentages icon.color="$COLOR_DIM"
 fi

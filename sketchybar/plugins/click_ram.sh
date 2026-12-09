@@ -1,11 +1,9 @@
 #!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# click_ram — open Activity Monitor, or close it if it is in front.
+# ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
-# if pgrep -xq "Activity Monitor"; then
-#     pkill -x "Activity Monitor"
-# else
-#     open -a "Activity Monitor"
-# fi
 if pgrep -xq "Activity Monitor"; then
     FRONTMOST="$(osascript -e 'tell application "System Events" to get name of first process whose frontmost is true')"
     if [ "$FRONTMOST" = "Activity Monitor" ]; then
@@ -17,7 +15,7 @@ if pgrep -xq "Activity Monitor"; then
             4) ICON_COLOR="icon.color=$COLOR_ALERT" ;;
             *) ICON_COLOR="icon.color=$COLOR_TEXT" ;;
         esac
-        sketchybar --set ram $ICON_COLOR
+        sketchybar --set ram "$ICON_COLOR"
     else
         open -a "Activity Monitor"
         # AM was open but not frontmost → focus it; color stays dimmed
@@ -25,5 +23,5 @@ if pgrep -xq "Activity Monitor"; then
 else
     open -a "Activity Monitor"
     # AM was closed → now open: immediately show dimmed color
-    sketchybar --set ram icon.color=$COLOR_DIM
+    sketchybar --set ram icon.color="$COLOR_DIM"
 fi
