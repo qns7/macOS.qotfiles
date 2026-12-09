@@ -169,6 +169,8 @@ cask "cloudflare-warp"
 cask "elgato-control-center"
 # Web browser
 cask "firefox"
+# Monospaced typeface by Omnibus-Type
+cask "font-chivo-mono"
 # Hack patched with Nerd Fonts developer icons
 cask "font-hack-nerd-font"
 # Humanist sans serif typeface for Latin, Greek and Cyrillic

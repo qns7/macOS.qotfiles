@@ -72,6 +72,13 @@ week, week 50. The bar is [decoded below](#sketchybar).)*
   slow for me because of their animations which cannot be disabled completely.
   Warning: to use yabai to its fullest one has to partially disable SIP (e.g.
   for fast space switching).
+- **Keyboard first — mouse welcome.** I like using the trackpad, my trackball
+  or a mouse, but everything is keyboard first: apps, windows, spaces,
+  displays, even clicking. That's why [Mouseless](https://mouseless.click/) is
+  such a big part of my setup — tap left `cmd` alone, type the letters shown on
+  the target, and it's clicked. Together with Karabiner's right-`cmd` mouse
+  keys (scroll, click, move — [see below](#mouse)) my hands rarely have to
+  leave the keyboard.
 - **Focus follows the mouse, the mouse follows the focus.** One main feature of
   the whole setup — it makes everything super fast. (yabai's autoraise +
   AltTab's "cursor follows focus")
@@ -115,6 +122,10 @@ week, week 50. The bar is [decoded below](#sketchybar).)*
   version. So macOS stays for now. The day an update permanently breaks
   yabai's scripting addition, or I'm on hardware that isn't an M3/M4 Mac, I'll
   test Linux on a separate machine, starting with the audio.
+- **I tested a lot more than what's in here.** Over the years I tried, read
+  and watched about way more apps and tools than this README lists. What's in
+  here is what survived. The rest doesn't really matter for this setup, and if
+  something comes around again sometime, I'll remember.
 - This README is an overview. For all the details check the files directly —
   every script starts with a comment saying what it does and why. They get
   updated very often 😬
@@ -197,6 +208,16 @@ Then the parts that can't (or shouldn't) be scripted:
   preferences).
 - **The keyboard**: the Q1 keeps its firmware; to flash it again see
   [qmk/README.md](qmk/README.md).
+- **Audio drivers and licences**: RME's driver (with the *Fireface USB
+  Settings* app) for the Babyface Pro, and iLok License Manager for plug-in
+  licences.
+- **Xcode**: needed to build DragScroll.
+- **Apple Shortcuts**: a few small helpers (e.g. `new.txt` / `new.docx` /
+  `new.xlsx` to create files, the `sTrash` / `mTrash` / `Trashes` droplets) —
+  they come back via iCloud if Shortcuts sync is on, not via this repo.
+- **Safari web apps** (GEMINI, rain.today) and `mountPhilibrary`, my own
+  AppleScript app that mounts a network drive — not in the repo, because it
+  contains the drive's address.
 
 ---
 
@@ -573,6 +594,18 @@ for my camera settings (its background service starts at login) ·
 [Elgato Control Center](https://formulae.brew.sh/cask/elgato-control-center)
 and the Key Light (also scriptable: `keylight`).
 
+**Also on my Mac** — not part of the setup's machinery, but in daily or regular use:
+
+| Area | Apps |
+|---|---|
+| AI & dictation | ChatGPT, Claude, GEMINI (Safari web app), [LM Studio](https://lmstudio.ai/) for local models, [TypeWhisper](https://github.com/TypeWhisper/typewhisper-mac) next to Handy |
+| Music & practice | Guitar Pro 7, Song Master Pro, Practice Room, Torpedo Remote, Airwindows Consolidated, StroboTuner, Reaper |
+| Audio tools | MIDI Monitor and Protokol (to see what SendMIDI and TotalMix really send), Fireface USB Settings, iLok License Manager |
+| Video & images | DaVinci Resolve (+ Blackmagic tools), Final Cut Pro, Compressor, Affinity, Pixelmator Pro, Photopea, ImageOptim |
+| Utilities | [AppCleaner](https://freemacsoft.net/appcleaner/), Keka, [Rocket](https://matthewpalmer.net/rocket/) (emoji picker), SF Symbols, Xcode, MiKTeX (for texmaker) |
+| Messaging | Threema, WhatsApp, Signal, Telegram |
+| Background | Poolsuite FM, rain.today (rain sounds, Safari web app) |
+
 ---
 
 <a id="kept-in-mind"></a>
@@ -591,6 +624,12 @@ setups, or if something changes:
   anymore. **[Vorssaint](https://vorssaint.com/)** might be a better
   alternative today.
 - **[Keysmith](https://www.keysmith.app/)** — still on the Mac (see above).
+- **[Hammerspoon](https://www.hammerspoon.org/)** — installed, never really set
+  up. The closest thing to my "one formula-like app" wish (hotkeys, window
+  and app events, Lua config), but only worth it if it could replace skhd
+  *and* the glue scripts at once.
+- **[Übersicht](https://tracesof.net/uebersicht/)** — desktop widgets;
+  installed, never really set up.
 - **Raycast / Alfred / [Rcmd](https://lowtechguys.com/rcmd/)** — see
   [Philosophy](#philosophy).
 
