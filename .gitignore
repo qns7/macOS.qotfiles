@@ -22,6 +22,7 @@
 !/mouseless_gh-backup/
 !/launchagents/
 !/tools/
+!/qmk/
 
 # --- never anywhere, in any folder ---
 .DS_Store
