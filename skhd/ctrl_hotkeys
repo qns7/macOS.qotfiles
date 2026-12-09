@@ -61,7 +61,7 @@ ctrl - z : open_or_focus "zoom.us"
 ctrl - u : return
 # ctrl - i: ↑ (Karabiner)
 ctrl - o : open_or_focus "OBS"   # replaces "new line after the cursor"
-ctrl - p : open_or_focus "PDFGear"   # replaces "line up"
+ctrl - p : open_or_focus "PDFgear"   # replaces "line up"
     ctrl + cmd - p : open_or_focus "Passwords"
     ctrl + alt - p : open_or_focus "Pixelmator Pro"
 

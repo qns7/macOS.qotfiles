@@ -28,6 +28,19 @@ if [[ "${1:-}" == --cold-start ]]; then
 fi
 APP="${1:-Firefox}"
 
+# The name yabai lists the app under (.app) can differ from the name or path
+# `open -a` takes: another name, other upper/lower case, a path, or an
+# invisible U+200E in front (WhatsApp). Windows are matched against these
+# names ignoring case and U+200E; the first one is used for the yabai signal.
+APP_BASE="${APP##*/}"
+APP_BASE="${APP_BASE%.app}"
+case "$APP_BASE" in
+    "Visual Studio Code") YABAI_NAMES=("Code") ;;
+    Totalmix)             YABAI_NAMES=("TotalMix FX") ;;
+    OBS)                  YABAI_NAMES=("OBS" "OBS Studio") ;;
+    *)                    YABAI_NAMES=("$APP_BASE") ;;
+esac
+
 # ── helpers ─────────────────────────────────────────────────────────────────
 is_running() {
     osascript -e "application \"$APP\" is running" 2>/dev/null | grep -q "true"
@@ -99,12 +112,17 @@ ALL=$(yabai -m query --windows 2>/dev/null)
 CURRENT_SPACE=$(yabai -m query --spaces --space 2>/dev/null | jq -r '.index // empty')
 
 # prefer a window on the current space (or a sticky one), else any window
-WIN_ID=$(echo "$ALL" | jq -r --arg app "$APP" --argjson space "${CURRENT_SPACE:-0}" \
-    '[.[] | select(.app == $app and ."is-minimized" == false)]
-     | (map(select(.space == $space or ."is-sticky")) + .) | .[0].id // empty')
+# jq filter: the app's windows (names from YABAI_NAMES, passed with --args)
+# shellcheck disable=SC2016  # $ARGS / $names are jq variables
+APP_WINDOWS='[$ARGS.positional[] | ascii_downcase] as $names
+    | [.[] | select((.app | gsub("\u200e"; "") | ascii_downcase) as $a | any($names[]; . == $a))]'
 
-MINIMIZED_ID=$(echo "$ALL" | jq -r --arg app "$APP" \
-    '[.[] | select(.app == $app and ."is-minimized" == true)] | .[0].id // empty')
+WIN_ID=$(echo "$ALL" | jq -r --argjson space "${CURRENT_SPACE:-0}" \
+    "$APP_WINDOWS"' | map(select(."is-minimized" == false))
+     | (map(select(.space == $space or ."is-sticky")) + .) | .[0].id // empty' --args "${YABAI_NAMES[@]}")
+
+MINIMIZED_ID=$(echo "$ALL" | jq -r \
+    "$APP_WINDOWS"' | map(select(."is-minimized" == true)) | .[0].id // empty' --args "${YABAI_NAMES[@]}")
 
 # ── act ─────────────────────────────────────────────────────────────────────
 if [ -n "$WIN_ID" ]; then
@@ -122,7 +140,7 @@ else
     # shellcheck disable=SC2016  # $YABAI_WINDOW_ID is filled in by yabai when the signal fires
     yabai -m signal --add \
         event=window_created \
-        app="$APP" \
+        app="${YABAI_NAMES[0]}" \
         label="open_or_focus_once" \
         action='yabai -m signal --remove open_or_focus_once; \
                 sleep 0.1; \

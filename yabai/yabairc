@@ -38,7 +38,7 @@ yabai -m signal --add event=application_terminated action="sketchybar --trigger 
 
 # ── rules ───────────────────────────────────────────────────────────────────
 yabai -m rule --add app="SoundID Reference" display=last
-yabai -m rule --add app="thunderbird" display=first
+yabai -m rule --add app="^Thunderbird$" display=first
 yabai -m rule --add app="TextEdit" display=first
 
 # Shottr's pinned screenshots: on every space, not managed. The empty-space
