@@ -31,7 +31,8 @@ trap 'rm -f "$LIST"' EXIT
 } | sort -u > "$LIST"
 while read -r f; do bash -n "$f" 2>&1 || fail "bash -n $f"; done < "$LIST"
 if command -v shellcheck > /dev/null; then
-    shellcheck -x --files-from="$LIST" || fail "shellcheck (see above)"
+    # via xargs, not --files-from: older shellcheck (e.g. on GitHub's runner) lacks it
+    tr '\n' '\0' < "$LIST" | xargs -0 shellcheck -x || fail "shellcheck (see above)"
 else
     fail "shellcheck not installed"
 fi
