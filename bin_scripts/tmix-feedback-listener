@@ -19,6 +19,7 @@ while true; do
         VALUE="${line##* }"
 
         if [[ "$VALUE" =~ ^[0-9]+$ ]]; then
+            # shellcheck disable=SC2016  # $1 / $2 are expanded by the inner sh
             /usr/bin/lockf "$LOCK" /bin/sh -c \
                 'printf "%s\n" "$1" > "$2"' sh "$VALUE" "$STATE"
         fi
