@@ -13,12 +13,16 @@ source "$HOME/.config/lib/common.sh"
 
 BOOST_SAVE_FILE=/tmp/elgato_saved_brightness   # brightness to return to after a boost
 
+# Short timeouts: away from home the light's address doesn't answer, and
+# without them curl waits ~75 s per call.
+CURL=(curl -sf --connect-timeout 2 --max-time 4)
+
 # api_get — the light's current state as JSON.
-api_get() { curl -s "$KEYLIGHT_URL"; }
+api_get() { "${CURL[@]}" "$KEYLIGHT_URL"; }
 
 # api_put <json object> — change the light, e.g. api_put '{"on":1}'.
 api_put() {
-    curl -s -X PUT "$KEYLIGHT_URL" \
+    "${CURL[@]}" -X PUT "$KEYLIGHT_URL" \
         -d "{\"lights\":[$1]}" \
         -H "Content-Type: application/json" >/dev/null 2>&1
 }
@@ -34,8 +38,8 @@ case "${1:-}" in
 
     boost)
         if [[ -f "$BOOST_SAVE_FILE" ]]; then
-            api_put "{\"brightness\":$(cat "$BOOST_SAVE_FILE")}"
-            rm -f "$BOOST_SAVE_FILE"
+            # keep the saved value if the light didn't take it
+            api_put "{\"brightness\":$(cat "$BOOST_SAVE_FILE")}" && rm -f "$BOOST_SAVE_FILE"
         else
             current=$(api_get | grep -o '"brightness":[0-9]*' | grep -o '[0-9]*')
             # nothing to boost if the light is unreachable or already at 100
@@ -48,10 +52,11 @@ case "${1:-}" in
     set)
         brightness=${2:-}
         [[ -z "$brightness" ]] && read -r -p "Enter brightness percentage (0-100): " brightness
-        if ! [[ "$brightness" =~ ^[0-9]+$ ]] || (( brightness > 100 )); then
+        if ! [[ "$brightness" =~ ^[0-9]+$ ]] || (( 10#$brightness > 100 )); then
             echo "Please enter a valid number between 0 and 100."
             exit 1
         fi
+        brightness=$((10#$brightness))   # 08 → 8 (a leading 0 is octal to bash and invalid JSON)
         api_put "{\"brightness\":$brightness,\"on\":1}"
         ;;
 
