@@ -28,7 +28,7 @@ if ! pgrep -x thunderbird > /dev/null; then
     sketchybar --set front_app icon.color="$COLOR_TEXT"
 else
     # the main window, not a "Write:" compose window
-    yabai -m window --focus "$(yabai -m query --windows | jq -r '.[] | select(.app=="Thunderbird" and (.title | test("Write") | not)) | .id')"
+    yabai -m window --focus "$(yabai -m query --windows | jq -r '[.[] | select(.app=="Thunderbird" and (.title | test("Write") | not))][0].id // empty')"
     open_or_focus Thunderbird
     sleep 0.1
     cliclick_focus
