@@ -69,9 +69,10 @@ done_check "launchd PATH: $n scripts without lib/common.sh checked"
 bad=$(git ls-files bin_scripts skhd sketchybar lib | python3 -c '
 import re, sys
 tok = re.compile(r"(?<![A-Za-z0-9_$])(?:m|c|dc|rc|tc|dd|du):")
-def rel(c): return re.match(r"[+-][0-9]+(?![0-9.])", c) is not None
+END = r"(?=$|[\s\"\x27;|&)])"
+def rel(c): return re.match(r"[+-][0-9]+" + END, c) is not None      # +5 / -1, nothing glued on
 def ok(x, y):
-    if y is None: return x.startswith(".")
+    if y is None: return re.match(r"\." + END, x) is not None             # c:. = here
     return (x.startswith("=") and y.startswith("=")) or (rel(x) and rel(y))
 def split_pair(text):            # x up to the first comma outside ( ) and "…"
     depth, quoted = 0, False
@@ -85,8 +86,9 @@ def split_pair(text):            # x up to the first comma outside ( ) and "…"
     return text, None
 for path in sys.stdin.read().split():
     for n, line in enumerate(open(path, errors="replace"), 1):
-        if line.lstrip().startswith("#") or ("cliclick" not in line and not re.search(r"\"(?:m|c|dc|rc):", line)):
+        if line.lstrip().startswith("#") or ("cliclick" not in line and not re.search(r"\"(?:m|c|dc|rc|tc|dd|du):", line)):
             continue
+        line = re.sub(r"\s#\s.*$", "", line)        # drop a trailing # comment
         for m in tok.finditer(line):
             x, y = split_pair(line[m.end():])
             if not ok(x, y):
