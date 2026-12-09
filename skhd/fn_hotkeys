@@ -25,7 +25,7 @@ fn - 0x18 : return   # ´
 # ── Q W E R T Z U I O P Ü + ─────────────────────────────────────────────────
 fn - tab : return
 fn - q : skhd -k "alt - l"   # @  (also replaces Quick Note, switched off in System Settings)
-fn - w : skhd -k "ctrl + shift - w"   # custom_wake
+fn - w : ~/bin/custom_wake   # = ctrl + shift - w
 fn - e : skhd -k "alt - e"   # €
 fn - r : return   # used to send hyper - r, which nothing listens to (checked OBS and App Shortcuts)
 fn - t : open_or_focus "Strobe Tuner"; sleep 1; skhd -k "fn + ctrl - c"   # Strobe Tuner, centred
@@ -39,7 +39,7 @@ fn - 0x1E : skhd -k "alt - n"   # + → ~
 # ── A S D F G H J K L Ö Ä # ─────────────────────────────────────────────────
 fn - a : return   # blocked (replaces "show / hide the Dock")
 fn - s : return
-fn - d : skhd -k "shift + ctrl - d"   # show desktop (show_desktop); replaces "dictation"
+fn - d : ~/bin/show_desktop   # = ctrl + shift - d; replaces "dictation"
 # fn - f: native fullscreen (stock) — only works in TV; ctrl + cmd - f is used instead
 fn - g : return
 fn - h : return   # blocked (replaces "show desktop")

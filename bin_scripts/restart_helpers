@@ -9,6 +9,9 @@
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
-skhd -k 'fn - y'              # restart yabai          (skhd/fn_hotkeys)
-skhd -k 'ctrl + shift - m'    # restart Mouseless      (skhd/ctrl_hotkeys)
+# Direct commands, not skhd -k 'fn - y' / 'ctrl + shift - m': skhd ignores
+# the keys it sends itself while a .blacklist app (iTerm2, Ghostty, …) is in
+# front, so a click on space_info did nothing there.
+yabai --restart-service                                       # = fn - y
+killall mouseless; sleep 0.37; open -g -a Mouseless            # = ctrl + shift - m
 restart_karabiner_agent

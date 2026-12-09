@@ -1,0 +1,3 @@
+#!/bin/bash
+echo "thunderbird_start $*" >> "$LOG"
+exit 0
