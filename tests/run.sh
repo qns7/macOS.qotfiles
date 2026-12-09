@@ -23,7 +23,8 @@
 # Fake state:      FRONT_APP, PGREP_RUNNING, MOUSE_POS, MOUSE_DISPLAY, AUDIO_OUT,
 #                  AUDIO_DEVICES, VOLUME, YABAI_FAIL, KEYLIGHT_JSON, … (see stubs/)
 # Scenarios:       fixtures/ — base (external display focused), builtin, single
-#                  (laptop only), empty (empty space), fullscreen, fsfocused
+#                  (laptop only), empty (empty space), fullscreen, fsfocused,
+#                  clamshell (lid closed), leftexternal (display at negative x)
 # ─────────────────────────────────────────────────────────────────────────────
 
 TESTS="$(cd "$(dirname "$0")" && pwd)"
