@@ -5,8 +5,8 @@
 #   keyboard (MacBook or Q1 with QMK) → Karabiner-Elements → skhd → the app
 # Karabiner remaps keys and key combinations first (per rule it decides
 # whether extra modifiers may be held, e.g. ctrl + I → ↑ also with shift);
-# skhd then runs commands. Mod-tap tricks (caps lock = ctrl/esc, space = fn)
-# live in Karabiner.
+# skhd then runs commands. Mod-tap tricks (caps lock = ctrl/esc) live in
+# Karabiner.
 #
 # Works together with: AltTab (alt/cmd + tab, ^, esc, q, w; its "cursor
 # follows focus" is on — better with Zoom than yabai's mouse_follows_focus),
