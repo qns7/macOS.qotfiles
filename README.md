@@ -1,90 +1,256 @@
 # "maqOS / macOSmax" : My Custom macOS Setup
 
-Keyboard-driven macOS on a MacBook (built-in display + one external 1440p
-monitor) with a Keychron Q1: Karabiner-Elements, skhd, yabai, SketchyBar and a
-collection of small scripts. **The complete, always-current hotkey list is in
-[docs/hotkeys.md](docs/hotkeys.md)** — it's generated from the config files.
+Keyboard-driven macOS on a MacBook (built-in display + one external 27" 1440p
+monitor to the left) with a Keychron Q1: Karabiner-Elements, skhd, yabai,
+SketchyBar, a handful of small apps and a collection of scripts that glue it
+all together.
+
+This repo is my whole Mac: the configs, the scripts, my macOS settings and the
+settings of every app that matters, so a new (or wiped) Mac becomes *my* Mac
+again in a few steps ([see below](#rebuild)).
+
+**The complete, always-current hotkey list is in [docs/hotkeys.md](docs/hotkeys.md)**
+— it's generated from the config files, so it can't be outdated.
+
+![Screenshot 2025-05-01 at 17 24 59](https://github.com/user-attachments/assets/d9ab624a-3599-446c-871a-c95dfa9fd40e)
+*(screenshot may not reflect the current state)*
+
 ---
 
-## General Information & Philosophy
+## Contents
+
+- [Philosophy](#philosophy)
+- [What's in this repo](#repo)
+- [Rebuild a Mac](#rebuild)
+- [Keeping it up to date](#updates)
+- [How a key press travels](#keypress)
+- [Keyboard: Keychron Q1 with QMK](#keyboard)
+- [Hotkeys](#hotkeys)
+- [Mouse, trackball & trackpad](#mouse)
+- [System status bar (SketchyBar)](#sketchybar)
+- [The toolbox: apps I use](#apps)
+- [Kept in mind: tools I don't need right now](#kept-in-mind)
+- [Scripts](#scripts)
+- [Caveats](#caveats)
+
 ---
 
-- This description/readme is just an overview. For all the details please check the dotfiles directly, which get updated very often 😬
-- The following applies throughout: `alt = opt(ion)` and hotkeys = shortcuts.
-- I only used Windows and Linux all my life - until April 2024. Back then I bought my first MacBook; and since then I am continuously working on my setup, which I now want to share here.
-- I do not use macOS' hiding or minimizing at all, which is why I "deactivated" the corresponding hotkeys completely ([see below](#anchor1)).
-- I use my Dock at the left side with no permanent item in there besides the two non-removable stock items Finder and Trash. It is set to autohide with no delay ([OnyX](https://titanium-software.fr/en/onyx.html) or using the according terminal command).
-- For my mouse setup I use [Yabai](https://github.com/koekeishiya/yabai)'s [mouse support features](https://github.com/koekeishiya/yabai/wiki/Configuration#mouse-support) as well as [LinearMouse](https://linearmouse.app/). Every mouse with the widely available "5 buttons layout" will work.
-- Everywhere I can I use cable versions of my peripherals (or even of all my devices in general), since personally the general wireless hype makes mostly no sense to me: Batteries die, are bad for the environment and the performance is always worse than with their cable counterparts. And I don't care if there is a cable from my keyboard, mouse, speaker, headphones or ... to my computer or the corresponding device(s) involved. As long as all cables are well managed I am happy. Honestly... I like the look of well-organized cables more than no cables.
-- I don't like using [Raycast](https://www.raycast.com/), [Alfred](https://www.alfredapp.com/) or some similar "launcher" since the corresponding inbuilt macOS' features like Spotlight and the Emoji Picker are good enough for me.  
-  First Tip: Spotlight in use with DuckDuckGo as your default search engine gives you the ability to write for example "yt! Queens of the Stone Age Paper Machete" and by pressing `cmd - b` it will open your default browser with the corresponding results on YouTube. There are many such "shebangs" for DuckDuckGo.  
-  Second Tip: macOS' Emoji Picker is faster if you use it with the stock hotkey `ctrl + cmd - space` or any other custom hotkey other than macOS' "**Press 🌐 key to**" function. My guess is that the system needs time to check if you are holding or pressing Globe/fn and therefore there occurs this slight delay so many are annoyed by. Using it with another dedicated hotkey isn't as fast as [Raycast](https://www.raycast.com/)'s Emoji Picker or [Rocket](https://matthewpalmer.net/rocket/) for example, but fast enough for me.
-- Many people praise the use of the so called hyper key (`ctrl + shift + alt + cmd`) for app launching and other stuff, where they use [BetterTouchTool](https://folivora.ai/), [Keyboard Maestro](https://www.keyboardmaestro.com/main/), [Karabiner Elements](https://karabiner-elements.pqrs.org/), [Skhd](https://github.com/koekeishiya/skhd) or similar tools to remap the Capslock key to this hyper key and open/focus apps with it. I use the Control key for this instead, while reserving the hyper key for special cases.  
-  Another tip: Check out [Rcmd](https://lowtechguys.com/rcmd/) which seems to be a cool solution too.
-- I used to use [Keysmith](https://www.keysmith.app/) quite a bit for quick debugging and testing, since it's super convenient, but in the end I can implement all the stuff I came across within a year via bash or osascript (AppleScript) using jq, cliclick and all these awesome Homebrew formulae. Most of the time it's even faster this way.
-- I want to have my setup quite minimal in the sense that I want to use as few apps as possible and consume as few resources as possible. That said, I DO use quite a few apps to get my setup to the state I want it to be. 😂 It would be cool to have ONE all-in-one app, preferably just a "formula" like [Skhd](https://github.com/koekeishiya/skhd) + [Yabai](https://github.com/koekeishiya/yabai), with no UI but a very clean way to manage the config in dedicated dotfiles.
-- [Sketchybar](https://github.com/FelixKratz/SketchyBar) replaces the stock menubar and shows the system information I want to see up there while also having some other important "active"/clickable features I like. The stock menubar is set to autohide and also made invisible using Yabai. The visibility is quickly toggleable so that the menubar is still usable if needed. Also: 1. the "System Status Bar" is only visible on the inbuilt screen, while the external screen has no permanent bar at all. 2. Additionally you gain a few pixels under the notch on the inbuilt screen.
-- For hiding menubar icons I use Thaw (switched from [Ice](https://github.com/jordanbaird/Ice), which appears to no longer be actively developed).
-- BatFi handles battery charge management / charge limiting.
+<a id="philosophy"></a>
+## Philosophy
 
+- I only used Windows and Linux all my life — until April 2024. Back then I
+  bought my first MacBook, and since then I am continuously working on my setup,
+  which I want to share here.
+- **The goal: the control I have right now, with the least tools possible.**
+  Over the years this turned out to be the smallest setup that does everything
+  I want, while using the tools that are the most efficient *in total*. That
+  said, I DO use quite a few apps to get my setup to the state I want it to be. 😂
+  It would be cool to have ONE all-in-one app, preferably just a "formula" like
+  [skhd](https://github.com/asmvik/skhd) + [yabai](https://github.com/asmvik/yabai),
+  with no UI but a very clean way to manage the config in dedicated dotfiles.
+- **Scripts over apps.** I used to use [Keysmith](https://www.keysmith.app/)
+  quite a bit for quick debugging and testing, since it's super convenient, but
+  in the end I can implement everything I came across via bash or osascript
+  (AppleScript) using jq, cliclick and all these awesome Homebrew formulae.
+  Most of the time it's even faster this way. And where there was no tool for
+  what I wanted, I built one: [mkff](#own-apps) and [DragScroll](#own-apps).
+- **Why skhd *and* Karabiner?** Karabiner can technically do everything skhd
+  does. But skhd is SO nice to handle and so easy: quickly adding a thing takes
+  one line, and the config files are just beautiful — separate files, building
+  up "my thing" piece by piece. skhd and yabai are a nice team from the same
+  developer, written in C, small and efficient. So Karabiner does what only it
+  can (changing what a key *is*: caps lock → ctrl/esc, space → fn, …) and skhd
+  does the rest (what a key combination *does*).
+- **Floating windows, no tiling.** I don't use yabai's tiling, just its
+  floating window management plus a grid (halves, quarters, full screen) on
+  hotkeys.
+  > Why don't you use the newly available inbuilt window management features of macOS then?
 
-## Repository
+  Because they are, like the switching of spaces (virtual desktops), way too
+  slow for me because of their animations which cannot be disabled completely.
+  Warning: to use yabai to its fullest one has to partially disable SIP (e.g.
+  for fast space switching).
+- **Focus follows the mouse, the mouse follows the focus.** One main feature of
+  the whole setup — it makes everything super fast. (yabai's autoraise +
+  AltTab's "cursor follows focus")
+- **No hiding, no minimizing.** I don't use macOS' hide or minimize at all,
+  which is why those hotkeys are switched off completely ([see below](#blocked)).
+- **Control is my app key.** Many people praise the so-called hyper key
+  (`ctrl + shift + alt + cmd`) for app launching. I use the Control key for this
+  instead — it has basically no function in macOS other than in the terminal —
+  while reserving the hyper key for special cases. (Another tip: check out
+  [Rcmd](https://lowtechguys.com/rcmd/), which seems to be a cool solution too.)
+- **No launcher.** I don't use [Raycast](https://www.raycast.com/),
+  [Alfred](https://www.alfredapp.com/) or similar, since the inbuilt macOS
+  features like Spotlight and the Emoji Picker are good enough for me.
+  First tip: Spotlight with DuckDuckGo as your default search engine lets you
+  write e.g. "yt! Queens of the Stone Age Paper Machete" and `cmd - b` opens
+  your default browser with the results on YouTube. There are many such
+  "bangs" for DuckDuckGo.
+  Second tip: the Emoji Picker is faster with the stock hotkey
+  `ctrl + cmd - space` (or any other custom hotkey) than with macOS'
+  "**Press 🌐 key to**" function. My guess is that the system needs time to
+  check if you are holding or pressing Globe/fn, hence the slight delay so many
+  are annoyed by.
+- **The Dock** sits on the left, hides with no delay and holds nothing but
+  Finder, Trash and Clock. SketchyBar replaces the stock menu bar, which is
+  hidden (and quickly toggleable, so it's still there when I need it).
+- **Cables.** Everywhere I can I use cable versions of my peripherals (or of
+  all my devices in general), since personally the general wireless hype makes
+  mostly no sense to me: batteries die, are bad for the environment and the
+  performance is always worse than with their cable counterparts. As long as
+  all cables are well managed I am happy. Honestly... I like the look of
+  well-organized cables more than no cables.
+- **3's and 7's.** The waits and values in the scripts (`sleep 0.37`, `0.73`,
+  `1.37`, the time shown for `3.7` s, a keyboard backlight of 37 %, …) are
+  chosen by feel, not measured minimums. I just love 3's and 7's. A personal
+  touch.
+- This README is an overview. For all the details check the files directly —
+  every script starts with a comment saying what it does and why. They get
+  updated very often 😬
+- Throughout: `alt = opt(ion)` and hotkeys = shortcuts.
+
 ---
+
+<a id="repo"></a>
+## What's in this repo
 
 This repo *is* `~/.config`. Files that apps expect elsewhere are symlinked from
 here by `install.sh`, so editing either path edits the repo.
 
 | Path | What |
 |---|---|
-| `skhd/` | hotkeys ([skhd](https://github.com/koekeishiya/skhd)); `skhdrc` loads the other files |
+| `skhd/` | hotkeys ([skhd](https://github.com/asmvik/skhd)); `skhdrc` loads the other files |
 | `karabiner/karabiner.json` | key remapping ([Karabiner-Elements](https://karabiner-elements.pqrs.org/)) |
-| `yabai/yabairc` | window manager ([yabai](https://github.com/koekeishiya/yabai)) |
+| `yabai/yabairc` | window manager ([yabai](https://github.com/asmvik/yabai)) |
 | `sketchybar/` | status bar: `sketchybarrc`, `items/`, `plugins/` |
-| `bin_scripts/` | the scripts behind the hotkeys, linked into `~/bin` |
-| `lib/common.sh` | shared settings and helpers for all scripts (display ID, Key Light address, colours, …) |
+| `bin_scripts/` | the scripts behind the hotkeys, linked into `~/bin` ([overview](#scripts)) |
+| `lib/common.sh` | shared settings and helpers for all scripts (display ID, the 19 px menu-bar offset, Key Light address, colours, …) |
+| `macos/` | my macOS settings: `defaults.sh` (170 commented settings) and `symbolichotkeys.plist` (keyboard shortcuts) |
+| `app_settings/` | the settings of my vital apps, filtered: no licences, IDs or window positions (`app_settings list` shows what's in and what's left out) |
 | `zsh_configs/` | `.zshrc`, `.zprofile`, `.pydoro.ini`, `keyboard_info.txt` |
-| `launchagents/` | login items (`custom_start`, TotalMix feedback listener) |
-| `linearmouse/`, `btop/`, `mouseless_gh-backup/` | app settings |
-| `tools/` | Swift source of `capslock_off`; `hotkeys_doc.py` generates `docs/hotkeys.md` |
+| `launchagents/` | login items: `custom_start` and the TotalMix feedback listener |
+| `linearmouse/`, `btop/`, `ghostty/`, `mouseless_gh-backup/` | app configs that are plain files |
+| `qmk/` | my Keychron Q1 firmware: `keymap.c` + the compiled `.hex` ([qmk/README.md](qmk/README.md)) |
+| `tools/` | sources: [DragScroll](tools/DragScroll), `capslock_off`, `hotkeys_doc.py` (generates `docs/hotkeys.md`) |
+| `tests/` | old-vs-new test kit for scripts and hotkeys ([tests/README.md](tests/README.md)) |
 | `docs/` | [hotkeys.md](docs/hotkeys.md), [sudoers.md](docs/sudoers.md) |
 | `Brewfile` | everything installed via Homebrew and the App Store |
+| `githooks/`, `.gitleaks.toml` | the secret scan that runs before every commit |
 
-**Set up a Mac**
+---
+
+<a id="rebuild"></a>
+## Rebuild a Mac
+
+From a fresh macOS to my setup. Each step is safe to run again.
 
 ```bash
+# 1. the repo becomes ~/.config
 git clone https://github.com/qns7/macOS.qotfiles.git ~/.config
-~/.config/install.sh                       # links, launch agents, git hook (safe to re-run)
-brew bundle --file=~/.config/Brewfile      # apps and tools
+
+# 2. links, launch agents, git hook (changes no settings)
+~/.config/install.sh
+
+# 3. apps and tools
+brew bundle --file=~/.config/Brewfile
+
+# 4. macOS settings: compare first, then apply (asks y/N)
+~/.config/macos/defaults.sh --check
+~/.config/macos/defaults.sh --apply
+
+# 5. app settings: open each app once, quit it, then
+app_settings restore all
 ```
 
-Then add the sudo rules from [docs/sudoers.md](docs/sudoers.md). Private,
-machine-specific settings (e.g. the weather location) go in `~/.zshrc.local`,
-which is never committed.
+Then the parts that can't (or shouldn't) be scripted:
 
-**Save changes:** `ug` (or `ug -n` for a dry run) — refreshes the Brewfile, the
-launch agents, the Mouseless config and `docs/hotkeys.md`, then commits and
-pushes. A pre-commit hook ([gitleaks](https://github.com/gitleaks/gitleaks),
-rules in `.gitleaks.toml`) blocks commits that contain secrets, passwords, MAC
+- **Permissions**: Accessibility / Input Monitoring for skhd, yabai,
+  Karabiner, AltTab, LinearMouse, Mouseless, MiddleClick, Menuwhere,
+  DragScroll, mkff, Handy, …
+- **yabai's scripting addition**: partially disable SIP and add the sudo rules
+  from [docs/sudoers.md](docs/sudoers.md). After macOS updates, `razpatch` if
+  the scripting addition stops loading.
+- **My own apps**: [mkff](https://github.com/qns7/mkff/releases/latest)
+  (release download) and DragScroll (build from [tools/DragScroll](tools/DragScroll)).
+  Both as login items.
+- **[brightness](https://github.com/nriley/brightness)**, built from source
+  into `/usr/local/bin` ([why](#caveats)).
+- **The Screenshots volume** (`/Volumes/Screenshots`): screenshots and the
+  bar's `S` disk value expect it.
+- **Licences** (Shottr, BetterDisplay Pro, …) — they never go into the repo.
+- **Private, machine-specific settings** (e.g. the weather location) go into
+  `~/.zshrc.local`, which is never committed.
+- **Left out of `app_settings` on purpose**: SoundID Reference (calibration via
+  the Sonarworks account), foobar2000 (back up `~/Library/foobar2000-v2` by
+  hand), Logi Tune and Elgato Control Center (nothing worth keeping in their
+  preferences).
+- **The keyboard**: the Q1 keeps its firmware; to flash it again see
+  [qmk/README.md](qmk/README.md).
+
+---
+
+<a id="updates"></a>
+## Keeping it up to date
+
+**`ug`** (or `ug -n` for a dry run) saves the current state and pushes it:
+
+1. refreshes the copies of files that live outside the repo (Mouseless config,
+   launch agents)
+2. `brew bundle dump` → `Brewfile`
+3. `app_settings snapshot` → `app_settings/`, and the keyboard shortcuts →
+   `macos/symbolichotkeys.plist`
+4. notes when a setting changed in System Settings that `macos/defaults.sh`
+   doesn't know yet (`macos/defaults.sh --check` shows which)
+5. regenerates `docs/hotkeys.md`
+6. commits ("date · areas that changed") and pushes
+
+A pre-commit hook ([gitleaks](https://github.com/gitleaks/gitleaks), rules in
+`.gitleaks.toml`) blocks commits that contain secrets, passwords, MAC
 addresses or GPS coordinates.
 
+**Testing a change**: `tests/run.sh` runs a script old (last commit) vs. new
+against fake commands — nothing moves on screen, nothing gets launched — and
+shows exactly what changed. `tests/run.sh --skhd` does the same for every
+hotkey, `--shell` for the shell config, `--suite` for all of it
+([tests/README.md](tests/README.md)).
+
+---
+
+<a id="keypress"></a>
 ## How a key press travels
----
 
 ```
-keyboard (MacBook or Q1/QMK)  →  Karabiner-Elements  →  skhd  →  app
+keyboard (MacBook or Q1/QMK)  →  Karabiner-Elements  →  skhd  →  script / app
+                                                                  ↘ yabai, SketchyBar
 ```
 
-Karabiner changes keys first: **caps lock** = ctrl when held / esc when tapped,
-**tab** = ctrl / tab, **space** = fn / space, the physical **ctrl** key = fn,
-**esc** = F19, ctrl + **I J K L** = arrow keys (the arrow keys themselves are
-switched off). skhd then turns key combinations into commands. So in this
-README, `ctrl` means caps lock (or tab) held, and `fn` the physical ctrl key
-(or space held).
+Karabiner changes keys first:
 
-## Keyboard Setup
+| Key | Becomes |
+|---|---|
+| **caps lock** | ctrl when held, esc when tapped |
+| **tab** | ctrl when held, tab when tapped |
+| **space** | fn when held, space when tapped |
+| the physical **ctrl** key | fn |
+| **esc** | F19 |
+| ctrl + **I J K L** | arrow keys (the arrow keys themselves are switched off) |
+
+skhd then turns key combinations into commands. So in this README, `ctrl`
+means caps lock (or tab) held, and `fn` the physical ctrl key (or space held).
+With `.blacklist` in `skhdrc` (Ghostty, iTerm2, Maccy, Terminal, Windows App)
+I keep a normal Control key where I need it.
+
 ---
 
-I use a Keychron Q1 (V1, ISO Germany) as my external keyboard beside my laptop when I'm at home since 2022. Its QMK keymap mimics the built-in keyboard as closely as possible:
+<a id="keyboard"></a>
+## Keyboard: Keychron Q1 with QMK
+
+I use a Keychron Q1 (V1, ISO German) as my external keyboard beside my laptop
+when I'm at home since 2022. Its QMK keymap mimics the built-in keyboard as
+closely as possible. The source (`qmk/keymap.c`) and the compiled firmware are
+in [qmk/](qmk/README.md) — the last source was lost, so it was rebuilt from the
+firmware, key for key.
 
 ```
 ESC               F1       F2       F3       F4       F5       F6       F7       F8       F9       F10      F11      F12      F13      F14
@@ -102,6 +268,10 @@ ____     C(____)  C(____)  C(____)  C(____)  C(____)  C(____)  C(____)  C(____) 
 ____     ____     ____                                         C(____)                    ____     ____     ____     HOME     PGDN     END
 ```
 
+`C(____)` = ctrl + that key, `S(____)` = shift + that key, `____` = unchanged.
+So on the fn layer the whole keyboard becomes the ctrl layer — exactly like
+holding caps lock.
+
 The extra keys (`skhd/q1_specific`):
 
 | Key | Action |
@@ -113,38 +283,36 @@ The extra keys (`skhd/q1_specific`):
 | `P3` | right shift when held, return when tapped (Karabiner) |
 | `F15`–`F18` (fn layer) | Mission Control, Spotlight, Dictation, Do Not Disturb |
 
-The option "Use F1, F2, etc. keys as standard function keys" can be toggled with a SketchyBar item ([see below](#anchor2)). It only affects the built-in keyboard, which honestly is a feature and not a bug in my case.
+The option "Use F1, F2, etc. keys as standard function keys" can be toggled
+with a SketchyBar item ([see below](#fn-item)). It only affects the built-in
+keyboard, which honestly is a feature and not a bug in my case.
 
+---
+
+<a id="hotkeys"></a>
 ## Hotkeys
----
 
-Since the _Control_ key has basically no function in macOS other than inside the Terminal I use it as my main "appswitcher-key" and for other stuff, while dedicating the few system functions & features which use the _Control_ key in macOS' stock config to other hotkeys. With `.blacklist` in skhdrc (Ghostty, iTerm2, Maccy, Terminal, Windows App) I keep a functioning _Control_ key where I need it.
-
-My goal is to have a few modifiers (or modifier-pairs) which together with the available "action keys" control my whole system in kind of a layer-like setup:
+My goal is a few modifiers (or modifier pairs) which, together with the
+available "action keys", control my whole system in a layer-like setup:
 `Control`, `Option + Command`, `Option`, `Command` and `Globe/fn`.
-That's in theory not at all different from the goal of basically every keyboard usage or "layout", I agree, but having your own system and building it "from the ground up" seemed logical to me, since I myself can choose placements, priorities and modifier layering and depth; while making it very easy for me to experiment, maintain and bugfix quickly.
-Another benefit of this is that one basically doesn't have to achingly remember hotkeys as usual, because choosing and setting them up does half the job for you imho.
+That's in theory not at all different from the goal of basically every
+keyboard layout, I agree, but building my own system "from the ground up"
+seemed logical to me: I choose placements, priorities and modifier layering
+myself, which makes it very easy to experiment, maintain and bugfix quickly.
+Another benefit: one basically doesn't have to achingly remember hotkeys,
+because choosing and setting them up does half the job for you imho.
 
-One main feature of the whole setup is that the mouse follows the focus and also the focus follows the mouse, which makes everything super fast. ([Yabai](https://github.com/koekeishiya/yabai) & [AltTab](https://github.com/lwouis/alt-tab-macos))
+<a id="blocked"></a>
+Many stock macOS hotkeys are either switched off in
+`System Settings > Keyboard > Keyboard Shortcuts…` (91 of 109 — saved in
+`macos/symbolichotkeys.plist`) or, where macOS doesn't let you change them,
+overwritten in skhd with a new function or with `return`
+(`skhd/deactivation_of_stock_hotkeys`), e.g. `alt + cmd - h : return   # hide others`.
 
-<a id="anchor1"></a>
+Below is a selection to give an idea of the "system"; **everything** is in
+[docs/hotkeys.md](docs/hotkeys.md).
 
-Many of the stock macOS' hotkeys I have either deactivated directly in `System Settings > Keyboard > Keyboard Shortcuts...` or (in case of the ones that are "stock" and not changeable UI-wise) I overwrote them with skhd, either with new functions or with `return` (`skhd/deactivation_of_stock_hotkeys`), e.g. `alt + cmd - h : return   # hide others`.
-
-Below is a selection to give an idea of the "system"; **everything** is in [docs/hotkeys.md](docs/hotkeys.md).
-
-#### Remark
-
-I don't use [Yabai](https://github.com/koekeishiya/yabai)'s tiling feature, instead I just use the floating window management.
-
-> Why don't you use the newly available inbuilt window management features of macOS then?
-
-Because they are, like the switching of spaces (virtual desktops), way too slow for me because of their animations which cannot be disabled completely.
-Warning: To use [Yabai](https://github.com/koekeishiya/yabai) to its fullest one has to deactivate SIP (e.g. for fast space switching).
-
----
-### Window Management
----
+### Window management
 
 | Hotkey | Laptop keyboard | Action |
 |---|---|---|
@@ -156,10 +324,10 @@ Warning: To use [Yabai](https://github.com/koekeishiya/yabai) to its fullest one
 | `ctrl + alt - down` | `fn + alt - k` | centre |
 | `ctrl + cmd - left` / `right` | `fn + cmd - j` / `l` | to the previous / next display, maximised |
 
+All grid layouts go through one script, `win_grid <layout>` (`fill`, `left`,
+`top-right`, …), which also moves the mouse onto the window.
 
----
-### Space and Display Management
----
+### Spaces and displays
 
 | Hotkey | Action |
 |---|---|
@@ -172,26 +340,24 @@ Warning: To use [Yabai](https://github.com/koekeishiya/yabai) to its fullest one
 | `alt + cmd - d` | next native-fullscreen space, or remove all empty spaces if there is none |
 | `ctrl - -` / `fn - y` | restart yabai |
 
----
-### Window (and App) Switching
----
+### Window (and app) switching
 
-`alt + cmd - tab` : **Move Focus To Next Window** (`fn + alt - tab` also maximises it)
+| Hotkey | Action |
+|---|---|
+| `alt + cmd - tab` | **move focus to the next window** (`fn + alt - tab` also maximises it) |
+| `cmd - tab` | [AltTab](https://github.com/lwouis/alt-tab-macos): all apps, **visible spaces, this screen**, recently focused first |
+| `alt - tab` | AltTab: all apps, **all spaces, all screens**, alphabetical |
+| (in AltTab) `^` / `q` / `w` / `esc` | go up the list / quit the app / close the window / cancel |
 
-`cmd - tab / ^ / q / w / esc` : Show windows from applications : All apps, Show windows from Spaces : Visible Spaces, Show windows from screens : Screen showing AltTab, Show minimized windows : Show, Show hidden windows : Show, Show fullscreen windows : Show, Order windows by : Recently Focused First / go up instead of down listwise / quit app / close window / exit listview ([AltTab](https://github.com/lwouis/alt-tab-macos))
-
-`alt - tab / ^ / q / w / esc` : Show windows from applications : All apps, Show windows from Spaces : All Spaces, Show windows from screens : All screens, Show minimized windows : Show, Show hidden windows : Show, Show fullscreen windows : Show, Order windows by : Alphabetical Order / go up instead of down listwise / quit app / close window / exit listview ([AltTab](https://github.com/lwouis/alt-tab-macos))
-
----
 ### Apps: the ctrl layer
----
 
-`ctrl` + key opens or focuses an app; with `cmd`, `alt` or `alt + cmd` the same key opens related apps.
+`ctrl` + key opens or focuses an app (`open_or_focus`); with `cmd`, `alt` or
+`alt + cmd` the same key opens related apps.
 
 | Key | `ctrl` | `ctrl + cmd` | `ctrl + alt` | `ctrl + alt + cmd` |
 |---|---|---|---|---|
 | 1 2 3 | ChatGPT · Claude · Helium | previous · play/pause · next track | | |
-| 4 | texmaker | DiffChecker | | |
+| 4 5 | texmaker · PDFGear | DiffChecker | | |
 | Q | **Notes** | **quit the app in front** (`quit_script`) | | |
 | W | **TextEdit** | close the window | **Pages** | move app to a new space |
 | E | **Finder** at ~/Shelf | Finder to the front | Karabiner-Elements | other display (yabai) |
@@ -200,10 +366,10 @@ Warning: To use [Yabai](https://github.com/koekeishiya/yabai) to its fullest one
 | Z | Zoom | | | |
 | O | OBS | | | |
 | P | PDFGear | **Passwords** | Pixelmator Pro | |
-| A | [Foobar2000](https://www.foobar2000.org/mac) | | play / pause Foobar2000 | |
+| A | [foobar2000](https://www.foobar2000.org/mac) | | play / pause foobar2000 | |
 | S | **Safari** | Finder at Screenshots | **System Settings** | |
 | D | show the Dock (`mouse_dock`) | | DeepL | Finder at Downloads |
-| F | Firefox | **Native Fullscreen** | **Freeform** | **Feedback Assistant** |
+| F | Firefox | **native fullscreen** | **Freeform** | **Feedback Assistant** |
 | H | Helium | | | |
 | < | mouse to the focused window | **Screenshot Options** | | |
 | Y | [Shottr](https://shottr.cc/) fullscreen screenshot | focus the window under the mouse | | Ipe |
@@ -215,96 +381,245 @@ Warning: To use [Yabai](https://github.com/koekeishiya/yabai) to its fullest one
 | M | **FaceTime** | | | |
 | space | | **Character Viewer** | **Spotlight** | |
 
-`ctrl + shift` + key: **Quick Note** (Q) · wake-up routine `custom_wake` (W) · radio (R) · paste date / time (T) · **Photos** (P) · restart AltTab (A) · show desktop (D) · download the browser tab's video with yt-dlp (Y) · paste the clipboard URL shortened (V) · background rain sounds (B) · restart Mouseless (M) · menu bar on/off (return)
+`ctrl + shift` + key: **Quick Note** (Q) · wake-up routine `custom_wake` (W) ·
+radio (R) · paste date / time (T) · **Photos** (P) · restart AltTab (A) ·
+download the browser tab's video with yt-dlp (Y) · paste the clipboard URL
+shortened (V) · background rain sounds (B) · restart Mouseless (M) · menu bar
+on/off (return)
 
----
+App-specific keys: in DeepL `cmd - d` deletes the translated text and `cmd - s`
+switches the languages; in foobar2000 `cmd - d` focuses the library and
+`cmd - f` the search bar.
+
 ### The fn layer and Karabiner keys
----
 
 | Hotkey | Action |
 |---|---|
 | `fn - 2` `3` `8` `9` `ß` `q` `e` `+` `<` `m` | ² ³ [ ] \ @ € ~ \| µ (`fn - 7` → \ via Karabiner) |
+| `fn - d` | show desktop |
+| `fn - w` | wake-up routine (`custom_wake`) |
 | `fn - y` / `fn - x` | restart yabai / reload SketchyBar |
 | `fn - b` | set the Key Light brightness |
 | `fn - t` | Strobe Tuner |
-| `fn - f*` | **F\* / Special Function** |
+| `fn - f*` | **F\* / special function** |
 | `fn - left / up / down / right` | **Home / Page Up / Page Down / End** |
+| `fn - return` | debug script (`yabai_debug`) |
 | `esc` (= F19) / `fn - esc` / `alt - esc` | keyboard backlight / sleep now / built-in display on/off |
-| `alt - f1` / `f2`, `alt - f11` / `f12` | **Brightness / Volume** in fine steps |
-| `alt - f10` | **Mute** |
+| `alt - f1` / `f2`, `alt - f11` / `f12` | **brightness / volume** in fine steps |
+| `alt - f10` | **mute** |
 | hyper + `J` `K` `L` | rewind · play/pause · fast-forward |
-| right `cmd` + `U I O J K L` / `M , .` / `- ö ä #` | scroll / left, middle, right click / move the mouse |
-| left `cmd` tapped alone | Mouseless overlay |
-| hyper + mouse buttons 2 / 3 | headphone volume (TotalMix FX fader) |
 | `alt - delete` / `cmd - delete` | delete the word / the rest of the line to the right |
-| `space` (Finder) | "pimped" Quick Look ([Folder Preview](https://apps.apple.com/de/app/folder-preview/id6698876601?l=en-GB&mt=12), 2$) |
+| `space` (Finder) | "pimped" Quick Look ([Folder Preview](https://apps.apple.com/de/app/folder-preview/id6698876601?l=en-GB&mt=12)) |
 
-### Mouse and Trackpad Actions & Gestures
----
-
-`ctrl - left_button` (drag) : move window ([Yabai](https://github.com/koekeishiya/yabai))
-
-`ctrl - right_button` (drag) : resize window ([Yabai](https://github.com/koekeishiya/yabai))
-
-`cmd - right_button` : left menubar content ([Menuwhere](https://manytricks.com/menuwhere/))
-
-`scrollwheel_button / three_finger` : classic "middle_click-functions" like opening and closing tabs in the browser, pasting marked text in the terminal, etc.. ([MiddleClick](https://github.com/artginzburg/MiddleClick))
-
-`shift + scrolling` : horizontal scrolling
-
-`alt (+ shift) + scrolling` : faster (horizontal) scrolling ([LinearMouse](https://linearmouse.app/))
-
-`forwards_button / backwards_button` : "universal back and forward" ([LinearMouse](https://linearmouse.app/))
-
-`alt - forwards_button` : smart zoom ([LinearMouse](https://linearmouse.app/)) (only mouse)
-
-`alt - backwards_button` : `cmd - 0` = often zooms out ([LinearMouse](https://linearmouse.app/)) (only mouse)
-
-`alt + cmd - left_button` = `alt + cmd - left_arrow` : often moves to the tab on the left ([LinearMouse](https://linearmouse.app/)) (only mouse)
-
-`alt + cmd - right_button` = `alt + cmd - right_arrow` : often moves to the tab on the right ([LinearMouse](https://linearmouse.app/)) (only mouse)
-
-`alt + cmd - forwards_button` : toggle stock menubar visibility (cf. [last Sketchybar item](#anchor3)) ([Yabai](https://github.com/koekeishiya/yabai)) (only mouse)
-
-`three_finger_up` : **Mission Control** (only trackpad)
-
-`three_finger_down` : **App Exposé** (only trackpad)
+`keyboard_info.txt` (in `zsh_configs/`) is my cheat sheet for which modifiers
+make which bracket on the German layout.
 
 ---
 
----
-### Caveats
+<a id="mouse"></a>
+## Mouse, trackball & trackpad
+
+Every mouse with the widely available "5 buttons layout" works. I use a
+Microsoft Pro IntelliMouse and a Kensington trackball; the settings live in
+[LinearMouse](https://linearmouse.app/) (`linearmouse/linearmouse.json`, one
+scheme per device).
+
+| Action | What it does |
+|---|---|
+| `ctrl` + left button (drag) / right button (drag) | move / resize the window (yabai) |
+| hold `ctrl + cmd` and move the mouse | **scroll** without touching the wheel — the pointer stays put ([DragScroll](#own-apps)); with `shift`: horizontally |
+| hold left `shift` | the trackball scrolls (Karabiner) |
+| right `cmd` + `U O` / `I K` / `J L` | scroll (Karabiner, replaces Mouseless' free mode) |
+| right `cmd` + `M` `,` `.` | left / middle / right click |
+| right `cmd` + `N` | mouse to the focused window |
+| right `cmd` + `-` `ö` `ä` `#` | move the mouse |
+| left `cmd` tapped alone | [Mouseless](https://mouseless.click/) overlay: click anything by typing |
+| scroll-wheel button / three fingers | middle click: open/close tabs, paste in the terminal, … ([MiddleClick](https://github.com/artginzburg/MiddleClick)) |
+| `cmd` + right button | the app's menu at the pointer ([Menuwhere](https://manytricks.com/menuwhere/)) |
+| forward / back buttons | universal forward / back |
+| `alt` + forward / back | smart zoom / `cmd - 0` (often: zoom out) |
+| `alt + cmd` + left / right button | tab to the left / right |
+| `ctrl` + back / forward button | restart yabai / menu bar on/off |
+| `alt` (+ `shift`) + scrolling | faster (horizontal) scrolling |
+| hyper + mouse buttons 2 / 3 | headphone volume (TotalMix FX fader, Karabiner) |
+| three fingers up / down (trackpad) | **Mission Control** / **App Exposé** |
+
 ---
 
-- **Display/Monitor-Setups** : designed for two displays at most, the internal one and one external 27" 1440p display (to the left). The built-in display's ID and the 19 px menu-bar offset are in `lib/common.sh`; window sizes like 1800 × 1131 are in `skhd/`.
-- **Dependencies** : many apps are needed and mentioned all over this readme; the `Brewfile` installs them. They are all free except [Menuwhere](https://manytricks.com/menuwhere/) (3$) and [Folder Preview](https://apps.apple.com/de/app/folder-preview/id6698876601?l=en-GB&mt=12) (2$).
-- **Timing** : the waits in the scripts (`sleep 0.37`, `0.73`, `1.37`, `3.7` …) are chosen by feel, not measured minimums — I just like 3s and 7s. A personal touch.
-- [Brightness](https://github.com/nriley/brightness) has to be ["installed from source"](https://github.com/nriley/brightness/pull/36#issuecomment-2835998750) to work. Installing it via Homebrew the normal way doesn't work.
-- **`razpatch`** : a helper script that patches `yabai.osax`'s capability flags (`0x81` → `0x80`) and re-signs the binary. Run this after macOS updates if Yabai's scripting addition stops working.
+<a id="sketchybar"></a>
+## System status bar ([SketchyBar](https://github.com/FelixKratz/SketchyBar))
 
-## System Status Bar ([Sketchybar](https://github.com/FelixKratz/SketchyBar))
----
+SketchyBar replaces the stock menu bar and shows the system information I want
+to see up there, plus some clickable features I like. The stock menu bar is
+hidden (yabai makes it invisible) and quickly toggleable. The bar is only on
+the built-in screen — the external screen has no permanent bar at all — and
+you gain a few pixels under the notch.
 
-Screenshot-Example (may not reflect current state):
-![Screenshot 2025-05-01 at 17 24 59](https://github.com/user-attachments/assets/d9ab624a-3599-446c-871a-c95dfa9fd40e)
+The bar is **event-driven**: a window or space change redraws only the space
+item, an app launch or quit only the app items (`space_refresh` /
+`apps_changed`, triggered by yabai and the hotkeys). That cut the bar's CPU
+use per window event by about 88 %.
 
----
-### Explanation of [Sketchybar](https://github.com/FelixKratz/SketchyBar) items (left to right)
----
-- **_Monitor / MacBook_**: external or built-in display focused (dimmed if there are empty spaces, orange if there are fullscreen spaces) [clickable: restart yabai, Mouseless and Karabiner]
-- **Numbers**: spaces on the current display . current space : windows on the current space . apps on the current space (above 9 as letters: A = 10, …)
+Items from left to right:
+
+- **_Monitor / MacBook_**: external or built-in display focused (dimmed if
+  there are empty spaces, orange if there are fullscreen spaces)
+  [click: restart yabai, Mouseless and Karabiner (`restart_helpers`)]
+- **Numbers**: spaces on the current display . current space : windows on the
+  current space . apps on the current space (above 9 as letters: A = 10, …)
 - **Text**: the app in front (orange: iTerm2)
 - **Battery**: percent, `C` charging / `B` on battery, `FF` = 100 %
-- **Disks**: used percent of the internal disk `I` . the external disk `E` . the Screenshots volume `S` [clickable: Disk Utility]
-- **Memory**: swap in tenths of a GB `S` . used memory in percent `R`, coloured by memory pressure [clickable: Activity Monitor]
-- <a id="anchor2"></a>**FN / SF**: "Use F1, F2, etc. keys as standard function keys" [clickable: toggle]
-- **KC**: [KeyboardCleanTool](https://folivora.ai/keyboardcleantool/) cleaning mode [clickable: on/off]
-- "**Behind the notch**": shut down and restart [clickable]
-- **Audio** (right of the notch): volume, `AI` for the audio interface, `XX` muted, `FF` 100 % : output device [clickable: SoundID Reference]
-- **_Envelope_ / XX**: new mail / [Thunderbird](https://www.thunderbird.net/) not running [clickable: open Thunderbird]
-- **CAM**: [Logi Tune](https://www.logitech.com/en-us/video-collaboration/software/logi-tune-software.html) [clickable: open]
-- **ELG**: [Elgato Control Center](https://formulae.brew.sh/cask/elgato-control-center) [clickable: open/quit]
-- **REM**: [Remote for Mac](https://cherpake.com/apps/remote-mouse-keyboard/) [clickable: start/quit]
-- **CFW**: [Cloudflare WARP](https://formulae.brew.sh/cask/cloudflare-warp) [clickable: connect/disconnect]
-- **VPN**: [Viscosity](https://formulae.brew.sh/cask/viscosity#default) [clickable: connect/quit]
-- <a id="anchor3"></a>**Numbers**: date (DD.MM) [clickable: show the time] : day of the week : week of the year (orange while the menu bar is shown) [clickable: menu bar on/off]
+- **Disks**: used percent of the internal disk `I` . the external disk `E` .
+  the Screenshots volume `S` [click: Disk Utility]
+- **Memory**: swap in tenths of a GB `S` . used memory in percent `R`,
+  coloured by memory pressure [click: Activity Monitor]
+- <a id="fn-item"></a>**FN / SF**: "Use F1, F2, etc. keys as standard function
+  keys" [click: toggle]
+- **KC**: [KeyboardCleanTool](https://folivora.ai/keyboardcleantool/) cleaning
+  mode [click: on/off]
+- "**Behind the notch**": shut down and restart [click]
+- **Audio** (right of the notch): volume, `AI` for the audio interface, `XX`
+  muted, `FF` 100 % : output device [click: SoundID Reference]
+- **_Envelope_ / XX**: new mail / [Thunderbird](https://www.thunderbird.net/)
+  not running [click: open Thunderbird]
+- **CAM**: [Logi Tune](https://www.logitech.com/en-us/video-collaboration/software/logi-tune-software.html) [click: open]
+- **ELG**: [Elgato Control Center](https://formulae.brew.sh/cask/elgato-control-center) [click: open/quit]
+- **REM**: [Remote for Mac](https://cherpake.com/apps/remote-mouse-keyboard/) [click: start/quit]
+- **CFW**: [Cloudflare WARP](https://formulae.brew.sh/cask/cloudflare-warp) [click: connect/disconnect]
+- **VPN**: [Viscosity](https://formulae.brew.sh/cask/viscosity#default) [click: connect/quit]
+- **Numbers**: date (DD.MM) [click: show the time] : day of the week : week of
+  the year (orange while the menu bar is shown) [click: menu bar on/off]
+
+---
+
+<a id="apps"></a>
+## The toolbox: apps I use
+
+<a id="own-apps"></a>
+**My own apps** — built because there was no alternative out there:
+
+| App | What for |
+|---|---|
+| [**mkff**](https://github.com/qns7/mkff) | Media Key Forwarder for foobar2000: the media keys *always* go to foobar2000 — even when Safari or a browser is playing — and do nothing when it isn't running (no accidental Apple Music). |
+| [**DragScroll**](tools/DragScroll) | hold `ctrl + cmd` and move the mouse to scroll (with `shift`: sideways), the pointer stays where it is. My rewrite of [emreyolcu/drag-scroll](https://github.com/emreyolcu/drag-scroll). |
+| `capslock_off` | tiny Swift tool that switches caps lock off (`tools/capslock_off`) |
+
+**The core** — what the setup is built on:
+
+| App | What for |
+|---|---|
+| [Karabiner-Elements](https://karabiner-elements.pqrs.org/) | changes what keys *are* |
+| [skhd](https://github.com/asmvik/skhd) | changes what key combinations *do* |
+| [yabai](https://github.com/asmvik/yabai) | windows, spaces, displays — floating, with a grid |
+| [SketchyBar](https://github.com/FelixKratz/SketchyBar) | the status bar |
+| [AltTab](https://github.com/lwouis/alt-tab-macos) | window switching with previews, cursor follows focus |
+| [LinearMouse](https://linearmouse.app/) | per-device mouse/trackball settings and button mappings |
+| [Mouseless](https://mouseless.click/) | click anything with the keyboard |
+| [MiddleClick](https://github.com/artginzburg/MiddleClick) | middle click with three fingers |
+| [Menuwhere](https://manytricks.com/menuwhere/) | an app's menus at the pointer |
+| [cliclick](https://github.com/BlueM/cliclick), jq, [SwitchAudioSource](https://github.com/deweller/switchaudio-osx), [SendMIDI](https://github.com/gbevin/SendMIDI), nowplaying-cli, mac-brightnessctl | the small formulae the scripts use |
+
+**Everyday tools:**
+
+| App | What for |
+|---|---|
+| [iTerm2](https://iterm2.com/) | my main terminal (hotkey window on `ctrl - t`) |
+| [Ghostty](https://ghostty.org/) | testing it further — I may switch completely later (config in `ghostty/`) |
+| [Shottr](https://shottr.cc/) | screenshots — just THE BEST screenshot app |
+| [TRex](https://github.com/amebalabs/TRex) | text recognition (OCR) — better than Shottr's in most tasks, and so small. If Shottr catches up, I'll drop it. |
+| [Maccy](https://maccy.app/) | clipboard history |
+| [BetterDisplay](https://betterdisplay.pro/) | display control: resolutions, DDC brightness, colour |
+| [BatFi](https://micropixels.software/apps/batfi) | battery charge limit |
+| [Handy](https://handy.computer/) | speech to text, on the Mac |
+| [ProNotes](https://www.pronotes.app/) | Apple Notes add-on |
+| [Folder Preview](https://apps.apple.com/de/app/folder-preview/id6698876601?l=en-GB&mt=12) | Quick Look for folders |
+| [AdGuard for Safari](https://adguard.com/adguard-safari/overview.html) | ad blocking in Safari |
+| [KeyboardCleanTool](https://folivora.ai/keyboardcleantool/) | locks the keyboard for cleaning (KC in the bar) |
+| [OnyX](https://titanium-software.fr/en/onyx.html) | maintenance |
+| [btop](https://github.com/aristocratos/btop) | system monitor in the terminal |
+| [Keysmith](https://www.keysmith.app/) | stays installed — handy sometimes, but I mostly do it with scripts now |
+
+**Audio & video:** RME Babyface Pro with [TotalMix FX](https://www.rme-audio.de/totalmix-fx.html)
+(faders on hotkeys via MIDI, mixer state in `app_settings/`) ·
+[SoundID Reference](https://www.sonarworks.com/soundid-reference) for
+headphone/speaker calibration · [foobar2000](https://www.foobar2000.org/mac)
+for music · [Logi Tune](https://www.logitech.com/en-us/video-collaboration/software/logi-tune-software.html)
+for my camera settings (its background service starts at login) ·
+[Elgato Control Center](https://formulae.brew.sh/cask/elgato-control-center)
+and the Key Light (also scriptable: `keylight`).
+
+---
+
+<a id="kept-in-mind"></a>
+## Kept in mind: tools I don't need right now
+
+Not installed (or not used) in my setup today, but good to know — for other
+setups, or if something changes:
+
+- **[Thaw](https://github.com/stonerl/Thaw)** — hides menu bar icons. A fork
+  of [Ice](https://github.com/jordanbaird/Ice), and the only one that does it
+  all, for free, and is maintained. I used Hidden Bar, Ice, Bartender and
+  others before (plus a few I uninstalled right away). Needs a newer macOS, and
+  with SketchyBar and a hidden menu bar I don't need it right now.
+- **[OnlySwitch](https://github.com/jacklandrin/OnlySwitch)** — lots of system
+  toggles in one menu. Interesting, but not needed with my custom setup
+  anymore. **[Vorssaint](https://vorssaint.com/)** might be a better
+  alternative today.
+- **[Keysmith](https://www.keysmith.app/)** — still on the Mac (see above).
+- **Raycast / Alfred / [Rcmd](https://lowtechguys.com/rcmd/)** — see
+  [Philosophy](#philosophy).
+
+---
+
+<a id="scripts"></a>
+## Scripts
+
+Everything in `bin_scripts/` is linked into `~/bin`. Shared settings and
+helpers are in `lib/common.sh`; every script starts with a comment saying what
+it does and who calls it.
+
+| Script | What it does |
+|---|---|
+| `open_or_focus [--cold-start <s>] <app>` | bring an app to the front (and the mouse onto it), or open it |
+| `win_grid <layout>` | put the focused window on the grid, mouse onto it |
+| `quit_script` | quit the frontmost app the way that app needs, then put focus in order |
+| `custom_start` | tidy up after login (launch agent) |
+| `custom_wake` | bring the whole setup back to a known state after waking up — incl. restarting Core Audio, which fixes a Babyface ↔ SoundID glitch on (dis)connecting |
+| `restart_helpers` | restart yabai, Mouseless and Karabiner's user agent |
+| `change_and_focus_display`, `move_current_window_to_display`, `yabai_space_on_display` | displays and spaces |
+| `create_and_focus_new_space`, `move_current_app_to_new_space_and_focus`, `del_empty_spaces`, `cycle_fullscreens_or_del_empty_spaces` | more spaces |
+| `cliclick_focus`, `mouse_dock`, `mouse_display`, `show_desktop` | mouse and focus |
+| `open_folder`, `open_in_new_window.applescript`, `focused_finder_path.applescript` | Finder |
+| `keylight`, `keyboard_backlight`, `toggle_brightness` | lights |
+| `tmix-volume`, `tmix-feedback-listener`, `tmx_hotkey`, `close_soundid`, `foobar_play` | audio |
+| `radio`, `macos_background_noise`, `yt-clip.sh`, `qdl`, `update_qobuz_env` | media |
+| `thunderbird_start`, `threema_start`, `quit_all_apps.applescript`, `paste_shortened_url.applescript` | apps |
+| `app_settings`, `ug`, `brewup` | keeping the setup saved and up to date |
+| `razpatch`, `yabaitoggle`, `yabai_debug` | yabai maintenance and debugging |
+
+---
+
+<a id="caveats"></a>
+## Caveats
+
+- **Displays**: designed for two displays at most — the internal one and one
+  external 27" 1440p display (to the left). The built-in display's ID and the
+  19 px offset that compensates for the menu bar / SketchyBar / the notch are
+  in `lib/common.sh`; window sizes like 1800 × 1131 are in `skhd/`. Some click
+  positions are fixed on purpose — I change them when an app changes.
+- **Dependencies**: many apps are needed; the `Brewfile` installs them. Most
+  are free; [Menuwhere](https://manytricks.com/menuwhere/) and
+  [Folder Preview](https://apps.apple.com/de/app/folder-preview/id6698876601?l=en-GB&mt=12)
+  are paid, Shottr and BetterDisplay have paid licences.
+- **Timing**: chosen by feel — 3's and 7's ([Philosophy](#philosophy)).
+- **[brightness](https://github.com/nriley/brightness)** (used by
+  `toggle_brightness`) has to be
+  ["installed from source"](https://github.com/nriley/brightness/pull/36#issuecomment-2835998750)
+  to work. Installing it via Homebrew the normal way doesn't work.
+- **`razpatch`**: patches yabai's scripting-addition loader (`yabai.osax`'s
+  capability flags `0x81` → `0x80`) and re-signs it. Run it after macOS
+  updates if yabai's scripting addition stops working.
+- **SIP**: partially disabled for yabai's scripting addition.
+- **Workarounds**: some lines exist only because an app misbehaves (a wait
+  here, a second focus there). They're commented where they live; when an app
+  fixes its bug, the workaround can go.
