@@ -61,3 +61,4 @@ step "$BLUE" "mas upgrade.."
 mas upgrade
 sleep 1
 step "$GREY" "DONE"
+printf '%b' "$RESET"   # don't leave the terminal grey
