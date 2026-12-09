@@ -64,7 +64,7 @@ of from scratch. When one is done, delete it here and say so in the commit.
   in a blacklisted app the original key doesn't fire either.)
 - **Audio item**: a tiny CoreAudio listener (default-output and volume
   changes → `sketchybar --trigger`) instead of reading the volume with
-  osascript on every `space_refresh`.
+  osascript on a `space_refresh` after the output device changed.
 - **`change_and_focus_display`**: if the other display's window doesn't cover
   its centre, the focus stays on the old display and `cliclick_focus` moves
   the mouse back there (Gemini, F19(5)). A fix (focus the display under the
