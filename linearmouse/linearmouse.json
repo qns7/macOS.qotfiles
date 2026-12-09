@@ -26,7 +26,7 @@
           },
           {
             "action" : {
-              "run" : "\/bin\/bash -c '\/Users\/q\/.config\/sketchybar\/plugins\/click_week.sh'"
+              "run" : "\/bin\/bash -c '$HOME\/.config\/sketchybar\/plugins\/click_week.sh'"
             },
             "button" : 4,
             "control" : true
@@ -142,7 +142,7 @@
         "mappings" : [
           {
             "action" : {
-              "run" : "\/bin\/bash -c '\/Users\/q\/bin\/foobar_play'"
+              "run" : "\/bin\/bash -c '$HOME\/bin\/foobar_play'"
             },
             "button" : 1,
             "command" : false,
@@ -232,7 +232,7 @@
           },
           {
             "action" : {
-              "run" : "\/bin\/bash -c '\/Users\/q\/bin\/foobar_play'"
+              "run" : "\/bin\/bash -c '$HOME\/bin\/foobar_play'"
             },
             "button" : 3,
             "command" : false,
@@ -339,7 +339,7 @@
           },
           {
             "action" : {
-              "run" : "\/bin\/bash -c '\/Users\/q\/.config\/sketchybar\/plugins\/click_week.sh'"
+              "run" : "\/bin\/bash -c '$HOME\/.config\/sketchybar\/plugins\/click_week.sh'"
             },
             "button" : 4,
             "control" : true
