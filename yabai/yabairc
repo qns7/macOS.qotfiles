@@ -24,8 +24,9 @@ yabai -m config window_origin_display cursor      # new windows open on the disp
 
 # ── signals ─────────────────────────────────────────────────────────────────
 # Mission Control open? (scripts check this file; yabai can't switch spaces then)
+rm -f /tmp/mission_control.open   # a leftover from before a restart would invert alt + cmd - 3
 yabai -m signal --add event=mission_control_enter action="touch /tmp/mission_control.open"
-yabai -m signal --add event=mission_control_exit  action="sketchybar --trigger space_refresh; rm /tmp/mission_control.open"
+yabai -m signal --add event=mission_control_exit  action="sketchybar --trigger space_refresh; rm -f /tmp/mission_control.open"
 
 # sketchybar: windows changed → redraw space_info; apps changed → also the app items
 yabai -m signal --add event=window_created         action="sketchybar --trigger space_refresh"
