@@ -13,12 +13,14 @@ source "$HOME/.config/lib/common.sh"
 # not from a native-fullscreen space
 [[ "$(yabai -m query --spaces --space | jq '.["is-native-fullscreen"]')" == "false" ]] || exit 0
 
+# nothing focused (empty space): don't create an empty space
+APP_NAME=$(yabai -m query --windows --window 2>/dev/null | jq -r '.app // empty')
+[[ -n "$APP_NAME" ]] || exit 0
+
 yabai -m space --create
 NEW_SPACE="$(yabai -m query --spaces --display | jq 'map(select(.["is-native-fullscreen"] == false))[-1].index')"
-APP_NAME=$(yabai -m query --windows --window | jq -r '.app')
 
-yabai -m query --windows | jq -c ".[] | select(.app == \"$APP_NAME\")" | while read -r win; do
-    WIN_ID=$(echo "$win" | jq -r '.id')
+yabai -m query --windows | jq -r --arg app "$APP_NAME" '.[] | select(.app == $app) | .id' | while read -r WIN_ID; do
     yabai -m window "$WIN_ID" --space "$NEW_SPACE"
 done
 yabai -m space --focus "$NEW_SPACE"
