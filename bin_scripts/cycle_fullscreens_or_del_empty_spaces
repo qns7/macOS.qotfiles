@@ -18,7 +18,7 @@ if [[ -z "$FULLSCREENS" || "$(echo "$FULLSCREENS" | jq 'length')" -eq 0 ]]; then
     sleep 0.1
     cliclick_focus
     sleep 0.1
-    sketchybar --update
+    sketchybar --trigger space_refresh
     exit 0
 fi
 

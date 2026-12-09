@@ -66,6 +66,6 @@ alt + cmd - d : cycle_fullscreens_or_del_empty_spaces   # next fullscreen space,
 # ── displays ────────────────────────────────────────────────────────────────
 alt + cmd - e : change_and_focus_display   # other display (release the keys quickly: clashes with drag-scrolling)
 # alternative using yabai's display focus instead of moving the mouse
-ctrl + alt + cmd - e : trap 'yabai -m config mouse_follows_focus off' EXIT; yabai -m config mouse_follows_focus on; yabai -m display --focus next || yabai -m display --focus prev; sleep 0.1; ~/bin/cliclick_focus; [[ $(yabai -m query --spaces --display "$(mouse_display)" | jq '.[] | select(."is-visible" == true) | ."windows" | length') == 0 ]] && cliclick c:. && osascript -e 'tell application "System Events" to set visible of every process whose visible is false to true'; sketchybar --update
+ctrl + alt + cmd - e : trap 'yabai -m config mouse_follows_focus off' EXIT; yabai -m config mouse_follows_focus on; yabai -m display --focus next || yabai -m display --focus prev; sleep 0.1; ~/bin/cliclick_focus; [[ $(yabai -m query --spaces --display "$(mouse_display)" | jq '.[] | select(."is-visible" == true) | ."windows" | length') == 0 ]] && cliclick c:. && osascript -e 'tell application "System Events" to set visible of every process whose visible is false to true'; sketchybar --trigger space_refresh
 
 # TODO: moving a whole space to the other display

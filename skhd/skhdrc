@@ -82,8 +82,8 @@ alt + cmd - 0x0A : cliclick m:+0,+1 && cliclick m:+0,-1 && ~/bin/cliclick_focus 
 # of the first display. Pressing again while it is open closes it.
 alt + cmd - 0x14 : skhd -k "0xA0"; sleep 0.1; [[ ! -f /tmp/mission_control.open ]] && { cliclick m:$(($(yabai -m query --displays | jq -r 'min_by(.index) | .frame.w | floor') / 2)),0 && sleep 0.21 && cliclick m:$(($(yabai -m query --displays | jq -r 'min_by(.index) | .frame.w | floor') / 2)),0 } || { rm /tmp/mission_control.open && sleep 0.21 && cliclick_focus }
 # next window (hyper - tab); fn + alt also maximises it
-alt + cmd - tab : skhd -k "hyper - tab"; sleep 0.07; ~/bin/cliclick_focus; sketchybar --update
-fn + alt - tab : skhd -k "hyper - tab"; sleep 0.07; yabai -m window --grid 1:1:0:0:1:1; sleep 0.01; ~/bin/cliclick_focus; sketchybar --update
+alt + cmd - tab : skhd -k "hyper - tab"; sleep 0.07; ~/bin/cliclick_focus; sketchybar --trigger space_refresh
+fn + alt - tab : skhd -k "hyper - tab"; sleep 0.07; yabai -m window --grid 1:1:0:0:1:1; sleep 0.01; ~/bin/cliclick_focus; sketchybar --trigger space_refresh
 # (a custom script once replaced this to stop macOS jumping across displays,
 #  but it was buggy with Firefox / LibreOffice Writer — it's in git history)
 

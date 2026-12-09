@@ -37,7 +37,7 @@ case "$CURRENT_APP_ALT" in
     "LogiTune")
         sketchybar --set logi icon.color="$COLOR_DIM"
         osascript -e 'tell application "Logi Tune" to quit'
-        sketchybar --update
+        sketchybar --trigger space_refresh
         # Logi Tune lives on the built-in display: return the mouse there
         CURRENT_DISPLAY_INDEX=$(echo "$DISPLAYS" | jq -r --arg uuid "$BUILTIN_DISPLAY_UUID" '.[] | select(.uuid == $uuid) | .index')
         ;;
@@ -98,4 +98,4 @@ sleep 0.37
 safe_cliclick_focus
 
 yabai -m window --focus mouse >/dev/null 2>&1 || true
-sketchybar --update
+sketchybar --trigger space_refresh

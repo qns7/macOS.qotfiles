@@ -17,4 +17,4 @@ CURRENT=$(defaults read -g com.apple.keyboard.fnState)
 defaults write -g com.apple.keyboard.fnState -bool "$NEW"
 /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
 sleep 0.37
-sketchybar --update
+"$HOME/.config/sketchybar/plugins/fn.sh"   # re-read the setting

@@ -9,4 +9,5 @@ sketchybar --add item remote right \
                         icon.font.family="SF Mono" \
                         icon.font.style="Medium" \
                         icon.width=34 \
-                        icon.y_offset=0
+                        icon.y_offset=0 \
+           --subscribe remote apps_changed

@@ -31,6 +31,12 @@ default=(
 )
 sketchybar --default "${default[@]}"
 
+# Custom events, so a change only redraws what it affects (not every item):
+#   space_refresh  a window or space changed (yabai signals, window/space hotkeys)
+#   apps_changed   an app was launched or quit (yabai signals)
+sketchybar --add event space_refresh \
+           --add event apps_changed
+
 # ── left ────────────────────────────────────────────────────────────────────
 source "$ITEM_DIR/space_info.sh"
 source "$ITEM_DIR/front_app.sh"

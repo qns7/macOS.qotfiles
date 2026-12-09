@@ -1,67 +1,46 @@
-## content of sudoers file: q ALL=(root) NOPASSWD: sha256:1042a454424c6255dfa89286fe0bde05a2416887bda6dad7e84f615ba2e8a499 /opt/homebrew/bin/yabai --load-sa
-## update the sudoers file (1-liner) [alias in zshrc/iTerm is 'uy']:
-## echo "$(whoami) ALL=(root) NOPASSWD: sha256:$(shasum -a 256 $(which yabai) | cut -d " " -f 1) $(which yabai) --load-sa" | sudo tee /private/etc/sudoers.d/yabai
-## https://github.com/koekeishiya/yabai/wiki/Installing-yabai-(latest-release)#configure-scripting-addition
-## [   Update Snippet Script (only works with --HEAD, which I do not use!):
-##     https://github.com/koekeishiya/yabai/wiki/Tips-and-tricks
-##     YABAI_CERT=yabai-cert sh -c "$(curl -sSL "https://git.io/update-yabai")" & # YABAI_CERT=yabai-cert sh -c "$(curl -fsSL "https://git.io/update-yabai")" &
-## ]
+#!/usr/bin/env sh
+# ─────────────────────────────────────────────────────────────────────────────
+# yabairc — window manager: floating windows (no tiling), focus follows the
+# mouse, and signals that keep sketchybar up to date.
+#
+# The scripting addition needs a sudo rule pinned to the yabai binary — refresh
+# it after every yabai update with the `uy` alias (see docs/sudoers.md).
+# ─────────────────────────────────────────────────────────────────────────────
 
+# ── scripting addition (also reload it whenever the Dock restarts) ──────────
 yabai -m signal --add event=dock_did_restart action="sudo yabai --load-sa"
 sudo yabai --load-sa
 
-yabai -m config menubar_opacity 0.00 # 1.00
+# ── look and mouse ──────────────────────────────────────────────────────────
+yabai -m config menubar_opacity 0.00              # macOS menu bar hidden (toggle: week item in sketchybar)
 
-yabai -m config mouse_modifier ctrl
-# yabai -m config mouse_follows_focus on # alttab (better e.g. Zoom, cf. 'skhdrc')
-yabai -m config focus_follows_mouse autoraise
+yabai -m config mouse_modifier ctrl               # ctrl + drag: left button moves, right button resizes
 yabai -m config mouse_action1 move
-yabai -m config mouse_action2 resize # laggy
+yabai -m config mouse_action2 resize              # a bit laggy
+yabai -m config focus_follows_mouse autoraise
+# mouse_follows_focus stays off: AltTab's "cursor follows focus" works better (e.g. with Zoom)
 
-yabai -m config window_origin_display cursor
+yabai -m config window_origin_display cursor      # new windows open on the display with the mouse
 
-# yabai -m signal --add event=space_changed action="..." # in sketchybar again
-# yabai -m signal --add event=display_changed action="..." # in sketchybar again
-#yabai -m signal --add event=space_changed action="/Users/q/bin/custom_wake"
-#yabai -m signal --add event=display_changed action="/Users/q/bin/custom_wake"
-
+# ── signals ─────────────────────────────────────────────────────────────────
+# Mission Control open? (scripts check this file; yabai can't switch spaces then)
 yabai -m signal --add event=mission_control_enter action="touch /tmp/mission_control.open"
-yabai -m signal --add event=mission_control_exit action="sketchybar --update; rm /tmp/mission_control.open" # "~/bin/del_empty_spaces"
+yabai -m signal --add event=mission_control_exit  action="sketchybar --trigger space_refresh; rm /tmp/mission_control.open"
 
-yabai -m signal --add event=application_launched action="/opt/homebrew/bin/sketchybar --update" # ; sleep 1.73; skhd -k 'alt + cmd - d'" # /opt/homebrew/bin/sketchybar --update"
-yabai -m signal --add event=application_terminated action="/opt/homebrew/bin/sketchybar --update" # ; sleep 1.73; skhd -k 'alt + cmd - d'" # /opt/homebrew/bin/sketchybar --update"
-yabai -m signal --add event=window_created action="/opt/homebrew/bin/sketchybar --update" # ; sleep 1.73; skhd -k 'alt + cmd - d'" # /opt/homebrew/bin/sketchybar --update"
-yabai -m signal --add event=window_destroyed action="/opt/homebrew/bin/sketchybar --update" # ; sleep 1.73; skhd -k 'alt + cmd - d'" # /opt/homebrew/bin/sketchybar --update"
-# doesn't quite work ... still have to push alt + cmd - d sometimes ... AUTOMATE? - especially firefox
-# enetering native fullscreen : move mouse slightly for dissapperance
+# sketchybar: windows changed → redraw space_info; apps changed → also the app items
+yabai -m signal --add event=window_created         action="/opt/homebrew/bin/sketchybar --trigger space_refresh"
+yabai -m signal --add event=window_destroyed       action="/opt/homebrew/bin/sketchybar --trigger space_refresh"
+yabai -m signal --add event=application_launched   action="/opt/homebrew/bin/sketchybar --trigger apps_changed"
+yabai -m signal --add event=application_terminated action="/opt/homebrew/bin/sketchybar --trigger apps_changed"
 
-#-------------------------------------------------------------------------------------------------------------------------
+# Running custom_wake on display_added / display_removed was tried and wasn't
+# reliable — it's started by hand (ctrl + shift - w).
 
-# # yabai -m signal --add event=system_woke action="pgrep -f "$HOME/.config/sketchybar/clock" && kill $(pgrep -f "$HOME/.config/sketchybar/clock"); sketchybar --update" # "~/bin/custom_wake"
-# # only manually from now on :
-# yabai -m signal --add event=display_added action="if mkdir /tmp/custom_wake_lock 2>/dev/null; then trap 'rmdir /tmp/custom_wake_lock' EXIT; sleep 3.7; /opt/homebrew/bin/skhd -k 'shift + ctrl - w'; fi" # "~/bin/custom_wake"
-# yabai -m signal --add event=display_removed action="if mkdir /tmp/custom_wake_lock 2>/dev/null; then trap 'rmdir /tmp/custom_wake_lock' EXIT; sleep 3.7; /opt/homebrew/bin/skhd -k 'shift + ctrl - w'; fi" # "~/bin/custom_wake"
-# 18:43, 22.06.26, MON : JUST DOESN'T QUITE WORKS THE WAY I WANT IT TO WORK :( DO IT MANUALLY!
-# yabai -m signal --add event=display_added action="~/bin/custom_wake"
-# yabai -m signal --add event=display_removed action="~/bin/custom_wake"
-
-# yabai -m config window_opacity_duration 0.073
-# yabai -m signal --add label="flash_focus" event="window_focused" action="yabai -m window \$YABAI_WINDOW_ID --opacity 0.73 && sleep $(yabai -m config window_opacity_duration) && yabai -m window \$YABAI_WINDOW_ID --opacity 0.0"
-
+# ── rules ───────────────────────────────────────────────────────────────────
 yabai -m rule --add app="SoundID Reference" display=last
 yabai -m rule --add app="thunderbird" display=first
 yabai -m rule --add app="TextEdit" display=first
 
-yabai -m rule --add app="^Shottr$" sticky=on manage=off # with this deleting spaces doesn't work anymore... is there a fix for this? ---> 13:18, 02.10.26, FRI : changed cycle_fullscreens_or_del_empty_spaces : now nice?
-
-# yabai -m rule --add app="Passwords" display=first
-# yabai -m rule --add app="rain.today" space=first
-
-# yabai -m config top_padding 3
-# yabai -m config bottom_padding 3
-# yabai -m config left_padding 3
-# yabai -m config right_padding 3
-# yabai -m config window_gap 3
-# borders active_color=0xffff9500 inactive_color=0x00000000 width=3.0 &
-
-# yabai -m config external_bar all:38:0
+# Shottr's pinned screenshots: on every space, not managed. The empty-space
+# cleanup ignores them (lib/common.sh: destroy_empty_spaces).
+yabai -m rule --add app="^Shottr$" sticky=on manage=off

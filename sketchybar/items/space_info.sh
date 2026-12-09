@@ -10,5 +10,5 @@ sketchybar --add item space_info left \
                             label.color="$COLOR_TEXT" \
                             label.padding_left=10 \
                             label.width=102 \
-           --subscribe space_info display_change space_change space_windows_change
+           --subscribe space_info display_change space_change space_windows_change space_refresh apps_changed
 # Trigger it with space_windows_change OR a yabai signal — both together didn't work.

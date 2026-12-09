@@ -10,4 +10,4 @@ sketchybar --add item audio e \
                        label.font.family="SF Pro" \
                        label.font.style="Medium" \
                        label.padding_right=3 \
-           --subscribe audio volume_change
+           --subscribe audio volume_change space_refresh   # space_refresh keeps the device name current

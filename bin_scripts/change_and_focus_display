@@ -26,5 +26,5 @@ else
     sleep 0.1
     cliclick_focus
     sleep 0.1
-    sketchybar --update
+    sketchybar --trigger space_refresh
 fi

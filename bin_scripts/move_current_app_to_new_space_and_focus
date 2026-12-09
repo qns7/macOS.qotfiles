@@ -26,6 +26,6 @@ yabai -m space --focus "$NEW_SPACE"
 sleep 1
 cliclick_focus
 sleep 0.1
-sketchybar --update
+sketchybar --trigger space_refresh
 sleep 2.1          # update the bar again once macOS has settled the spaces
-sketchybar --update
+sketchybar --trigger space_refresh
