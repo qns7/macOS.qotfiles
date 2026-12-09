@@ -1,6 +1,6 @@
 # tests/suite.txt — the checks `tests/run.sh --suite` runs.
 # One check per line: <script (glob allowed)> <scenario> [VAR=value …]
-# Scenarios: base builtin single empty fullscreen fsfocused (see fixtures/)
+# Scenarios: base builtin single empty fullscreen fsfocused clamshell leftexternal (see fixtures/)
 
 # ── spaces, displays, desktop ──
 bin_scripts/del_empty_spaces empty
@@ -64,3 +64,16 @@ sketchybar/plugins/*.sh base
 sketchybar/plugins/*.sh base PGREP_RUNNING=Elgato
 sketchybar/plugins/*.sh base SENDER=volume_change INFO=37
 sketchybar/plugins/*.sh base SENDER=front_app_switched INFO=iTerm2
+
+# ── lid closed (no built-in display) / external display left of the main one
+#    (negative x: cliclick needs =x,=y there) ──
+sketchybar/plugins/space_info.sh clamshell
+bin_scripts/change_and_focus_display clamshell
+bin_scripts/show_desktop clamshell
+bin_scripts/cliclick_focus leftexternal
+bin_scripts/mouse_display leftexternal MOUSE_POS=-1280,720
+bin_scripts/win_grid leftexternal ARGS=left
+bin_scripts/close_soundid leftexternal MOUSE_POS=-1280,720
+bin_scripts/tmx_hotkey leftexternal ARGS=f6 MOUSE_POS=-1280,720
+bin_scripts/foobar_play leftexternal PGREP_RUNNING=foobar2000 MOUSE_POS=-1280,720
+bin_scripts/yabaitoggle leftexternal ARGS=fakecfg FAKEVAL=0.0000

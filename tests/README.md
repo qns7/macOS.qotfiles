@@ -5,6 +5,7 @@ commit against the file as it is now. Scripts run against fake commands, so
 nothing moves on screen and nothing gets launched.
 
 ```bash
+tests/lint.sh                              # static checks (fast, no old vs. new)
 tests/run.sh --suite                       # all checks in suite.txt
 tests/run.sh --skhd                        # every skhd binding, old vs. new
 tests/run.sh --shell                       # aliases, function bodies, PATH, options
@@ -17,9 +18,10 @@ fine when it's the change you meant — the point is that you see it.
 | Path | What |
 |---|---|
 | `run.sh` | the runner (options are explained at the top of the file) |
+| `lint.sh` | static checks of the whole repo: `bash -n`, shellcheck, `~/bin` names under launchd's PATH, absolute cliclick positions, JSON/plist — also run on GitHub for every push (`.github/workflows/checks.yml`, plus gitleaks) |
 | `suite.txt` | the list of checks, one per line: script, scenario, fake state |
 | `stubs/` | fake `yabai`, `cliclick`, `sketchybar`, `osascript`, `skhd`, `curl`, … — they only log what a script would do |
-| `fixtures/` | yabai states: `base` (external display focused), `builtin`, `single` (laptop only), `empty`, `fullscreen`, `fsfocused` |
+| `fixtures/` | yabai states: `base` (external display focused), `builtin`, `single` (laptop only), `empty`, `fullscreen`, `fsfocused`, `clamshell` (lid closed: no built-in display), `leftexternal` (external display left of the built-in one: negative x) |
 | `skhd_bindings.py` | turns the skhd files into one line per binding |
 
 **Safety:** before running, every script copy is rewritten so commands go to
