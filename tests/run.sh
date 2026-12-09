@@ -30,6 +30,10 @@ TESTS="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(dirname "$TESTS")"
 REF="${REF:-HEAD}"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-tests.XXXX")"
+# Scripts keep their state in /tmp (click_date's PID file, mouse_dock's saved
+# position, …). prep points them at $WORK/tmp instead, so a test run can't
+# kill or reset the real ones.
+mkdir -p "$WORK/tmp"
 
 # ── one script ──────────────────────────────────────────────────────────────
 
@@ -45,6 +49,7 @@ prep() {
         -e 's#/System/Library/PrivateFrameworks/SystemAdministration\.framework/Resources/##g' \
         -e "s#'/Library/Application Support/org\.pqrs/Karabiner-Elements/bin/karabiner_cli'#karabiner_cli#g" \
         -e 's#/Applications/Karabiner-Elements\.app/Contents/Helpers/karabiner_cli#karabiner_cli#g' \
+        -e "s#/tmp/#$WORK/tmp/#g" \
         > "$1"
     if grep -vE '^\s*#' "$1" | grep -vE 'common\.sh|df -H' \
         | grep -nE '(/opt/|/usr/local/|/Users/|/Library/|/System/|/Applications/|~/|\$HOME/)'; then
