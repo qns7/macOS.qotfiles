@@ -3,7 +3,8 @@
 # ug — "update GitHub": commit and push this setup (~/.config) to GitHub.
 #
 #   ug        snapshot, commit, push
-#   ug -n     dry run: snapshot and show what would be committed, then stop
+#   ug -n     dry run: refresh the snapshots in the work tree and show what
+#             would be committed — no pull, no commit, no push
 #
 # Most files are edited in place (they live in ~/.config or are symlinked
 # there by install.sh). Only a few must be copied in, because their app
@@ -18,16 +19,21 @@ DRY_RUN=0
 [[ "${1:-}" == "-n" || "${1:-}" == "--dry-run" ]] && DRY_RUN=1
 
 cd "$REPO"
-git pull --ff-only --quiet origin main
+(( DRY_RUN )) || git pull --ff-only --quiet origin main
 
 # ── snapshots: files that live outside the repo ─────────────────────────────
 # Mouseless is sandboxed and only reads its config from its own container.
-cp -p "$HOME/Library/Containers/net.sonuscape.mouseless/Data/.mouseless/configs/config.yaml" \
-      mouseless_gh-backup/config.yaml
+MOUSELESS_CONFIG="$HOME/Library/Containers/net.sonuscape.mouseless/Data/.mouseless/configs/config.yaml"
+[[ -f "$MOUSELESS_CONFIG" ]] && cp -p "$MOUSELESS_CONFIG" mouseless_gh-backup/config.yaml
 
 # launchd wants real files in ~/Library/LaunchAgents, so these are copies.
+# The repo copies keep their /Users/<name>/ paths (install.sh adapts them to
+# the account), so on another account this account's home goes back to that.
 for agent in launchagents/*.plist; do
-    cp -p "$HOME/Library/LaunchAgents/$(basename "$agent")" launchagents/
+    src="$HOME/Library/LaunchAgents/$(basename "$agent")"
+    [[ -f "$src" ]] || continue
+    repo_home=$(grep -o -m1 '/Users/[^/]*/' "$agent" || echo "$HOME/")
+    sed "s#$HOME/#$repo_home#g" "$src" > "$agent.new" && mv "$agent.new" "$agent"
 done
 
 # Everything installed via Homebrew / the App Store.
