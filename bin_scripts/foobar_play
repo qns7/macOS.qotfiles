@@ -19,17 +19,17 @@ pgrep -x foobar2000 && {
 
     open -a foobar2000
     sleep 0.1
-    PLAY_BUTTON=$(yabai -m query --windows --window | jq -r '.frame | "c:\(.x + (.w/2) | floor),\(.y + .h - 49 | floor)"')
+    PLAY_BUTTON=$(yabai -m query --windows --window | jq -r '.frame | "\(.x + (.w/2) | floor),\(.y + .h - 49 | floor)"')
     if [[ -z "$PLAY_BUTTON" ]]; then
         # yabai lost track of the window: restart it and refresh the bar
         yabai --restart-service; sleep 0.37; sketchybar --trigger space_refresh
     else
-        cliclick "$PLAY_BUTTON"
+        cliclick_at c "$PLAY_BUTTON"
     fi
     sleep 0.01
 
     yabai -m space --focus "$PREV_SPACE"
-    cliclick m:"$PREV_MOUSE"
+    cliclick_at m "$PREV_MOUSE"
     # back on an empty space: show the desktop instead of a hidden app
     [[ $(yabai -m query --spaces --space | jq -r '.windows | length') == 0 ]] && reveal_desktop
     sleep 0.01

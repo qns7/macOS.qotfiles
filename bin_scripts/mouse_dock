@@ -26,7 +26,7 @@ now() { perl -MTime::HiRes=time -e 'printf "%.6f\n", time'; }   # seconds, sub-s
 
 # ── second press: go back now ───────────────────────────────────────────────
 if [ -f "$POS_FILE" ]; then
-    cliclick m:"$(cat "$POS_FILE")"
+    cliclick_at m "$(cat "$POS_FILE")"
     rm -f "$POS_FILE"
     if [ -f "$WATCHER_PID_FILE" ]; then
         WATCHER_PID=$(cat "$WATCHER_PID_FILE")
@@ -56,7 +56,7 @@ echo "$PREV_MOUSE" > "$POS_FILE"
             exit 0
         fi
         if awk "BEGIN { exit !($(now) - $START >= 1) }"; then   # 1 s untouched
-            cliclick m:"$(cat "$POS_FILE")"
+            cliclick_at m "$(cat "$POS_FILE")"
             rm -f "$POS_FILE" "$WATCHER_PID_FILE"
             nudge
             exit 0

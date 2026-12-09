@@ -17,7 +17,7 @@ CMD=$1
 
 # mouse_to_top <x offset from the right edge> <y> — on the focused display
 mouse_to_top() {
-    cliclick m:"$(yabai -m query --displays | jq -r --argjson dx "$1" --argjson dy "$2" \
+    cliclick_at m "$(yabai -m query --displays | jq -r --argjson dx "$1" --argjson dy "$2" \
         '.[] | select(.["has-focus"] == true) | "\((.frame.x + .frame.w - $dx) | floor),\((.frame.y + $dy) | floor)"')"
 }
 

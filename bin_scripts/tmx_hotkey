@@ -20,5 +20,5 @@ if [[ "$(sketchybar --query front_app | jq -r '.icon.value')" == "TotalMix FX" ]
     skhd -k "cmd - q"
 fi
 
-cliclick m:"$PREV_MOUSE"
+cliclick_at m "$PREV_MOUSE"
 yabai -m window --focus mouse

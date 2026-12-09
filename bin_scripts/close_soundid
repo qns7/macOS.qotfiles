@@ -16,7 +16,7 @@ WINDOW=$(yabai -m query --windows --window)
 WIN_X=$(echo "$WINDOW" | jq '.frame.x | floor')
 WIN_Y=$(echo "$WINDOW" | jq '.frame.y | floor')
 
-cliclick c:$((WIN_X + 14)),$((WIN_Y + 14))
+cliclick_at c "$((WIN_X + 14)),$((WIN_Y + 14))"
 sleep 0.1
-cliclick m:"$PREV_MOUSE"
+cliclick_at m "$PREV_MOUSE"
 cliclick_focus
