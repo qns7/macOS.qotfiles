@@ -174,14 +174,6 @@
 	<integer>1512</integer>
 	<key>defaultWidth@Display:30</key>
 	<integer>1920</integer>
-	<key>displayConfigurationId</key>
-	<integer>5353</integer>
-	<key>displayConfigurationId@Display:2</key>
-	<integer>5353</integer>
-	<key>displayConfigurationId@Display:3</key>
-	<integer>5353</integer>
-	<key>displayConfigurationId@Display:30</key>
-	<integer>5342</integer>
 	<key>displayIsTV@v9933m26160</key>
 	<integer>0</integer>
 	<key>displayIsTV_overrideUndo@v9933m26160</key>
@@ -583,11 +575,11 @@
 	<key>storedDisplayID@Display:3</key>
 	<integer>1</integer>
 	<key>storedIdentifiers@Display:2</key>
-	<string>[{"alphanumericSerialNumber":"1152184001855","productName":"PL2792Q","yearOfManufacture":2018,"infoDictionaryVendorNumber":9933,"infoDictionarySerial":1855,"infoDictionaryModelNumber":26160,"ioDisplayLocation":"IOService:\/AppleARMPE\/arm-io@10F00000\/AppleH16GFamilyIO\/dispext0@A0000000\/IOMobileFramebufferShim","edidData":"AP\/\/\/\/\/\/\/wAmzTBmPwcAACgcAQOAPCJ46gydq1VMoCQNUlQlSwCVAKnAqUCzANHA0QDhAAEBVl4AoKCgKVAwIDUAVVAhAAAaAAAA\/wAxMTUyMTg0MDAxODU1AAAA\/QAyTB5ZGwAKICAgICAgAAAA\/ABQTDI3OTJRCiAgICAgAasCAyTxTxAFBAMCARESExQGBxUWHyMJBweDAQAAZwMMABAAODYCOoAYcTgtQFgsRQBVUCEAAB4BHYAYcRwWIFgsJQBVUCEAAJ4BHQByUdAeIG4oVQBVUCEAAB6MCtCKIOAtEBA+lgBVUCEAABgAAAAAAAAAAAAAAAAAAAAAAAAAWw==","portID":16,"vendorNumber":9933,"weekOfManufacture":40,"systemUUID":"BD0F0441-710F-46A8-8E7F-6DD95CA85A78","modelNumber":26160,"serial":1855,"edidProductName":"PL2792Q"}]</string>
+	<string>[{"alphanumericSerialNumber":"1152184001855","edidData":"AP///////wAmzTBmPwcAACgcAQOAPCJ46gydq1VMoCQNUlQlSwCVAKnAqUCzANHA0QDhAAEBVl4AoKCgKVAwIDUAVVAhAAAaAAAA/wAxMTUyMTg0MDAxODU1AAAA/QAyTB5ZGwAKICAgICAgAAAA/ABQTDI3OTJRCiAgICAgAasCAyTxTxAFBAMCARESExQGBxUWHyMJBweDAQAAZwMMABAAODYCOoAYcTgtQFgsRQBVUCEAAB4BHYAYcRwWIFgsJQBVUCEAAJ4BHQByUdAeIG4oVQBVUCEAAB6MCtCKIOAtEBA+lgBVUCEAABgAAAAAAAAAAAAAAAAAAAAAAAAAWw==","edidProductName":"PL2792Q","infoDictionaryModelNumber":26160,"infoDictionarySerial":1855,"infoDictionaryVendorNumber":9933,"ioDisplayLocation":"IOService:/AppleARMPE/arm-io@10F00000/AppleH16GFamilyIO/dispext0@A0000000/IOMobileFramebufferShim","modelNumber":26160,"portID":16,"productName":"PL2792Q","serial":1855,"systemUUID":"BD0F0441-710F-46A8-8E7F-6DD95CA85A78","vendorNumber":9933,"weekOfManufacture":40,"yearOfManufacture":2018}]</string>
 	<key>storedIdentifiers@Display:3</key>
-	<string>[{"serial":4251086178,"productName":"Color LCD","modelNumber":41057,"vendorNumber":1552,"systemUUID":"37D8832A-2D66-02CA-B9F7-8F30A301B230","infoDictionarySerial":4251086178,"edidProductName":"Color LCD","infoDictionaryModelNumber":41057,"infoDictionaryVendorNumber":1552,"ioDisplayLocation":"IOService:\/AppleARMPE\/arm-io@10F00000\/AppleH16GFamilyIO\/disp0@0\/IOMobileFramebufferShim"}]</string>
+	<string>[{"edidProductName":"Color LCD","infoDictionaryModelNumber":41057,"infoDictionarySerial":4251086178,"infoDictionaryVendorNumber":1552,"ioDisplayLocation":"IOService:/AppleARMPE/arm-io@10F00000/AppleH16GFamilyIO/disp0@0/IOMobileFramebufferShim","modelNumber":41057,"productName":"Color LCD","serial":4251086178,"systemUUID":"37D8832A-2D66-02CA-B9F7-8F30A301B230","vendorNumber":1552}]</string>
 	<key>storedIdentifiers@Display:30</key>
-	<string>[{"serial":1700927114,"portID":16,"vendorNumber":9861,"edidData":"AP\/\/\/\/\/\/\/wAmhYSFihZiZRwaAQOANR54Jn51p1VSnCcPUFQhCADRwAEBAQEBAQEBAQEBAQEBAjqAGHE4LUBYLEUADyghAAAeGh0AclHQHiBuKFUAQLQQAAAeAAAA\/ABIRE1JIDE4NTAgCiAgAAAA\/QA4Ph5TEQAKICAgICAgAU0CAxfBRJAEAwIjCQcHgwEAAGUDDAAQAIwK0Iog4C0QED6WALR4AAAAGAEdAHJR0B4gbihVAKBaAAAAHgI6gBhxOC1AWCxFAA8oIQAAHgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlA==","systemUUID":"99A9150D-BB8B-4938-8AD0-9135E8C42F2F","weekOfManufacture":28,"yearOfManufacture":2016,"productName":"HDMI 1850","ioDisplayLocation":"IOService:\/AppleARMPE\/arm-io@10F00000\/AppleH16GFamilyIO\/dispext0@A0000000\/IOMobileFramebufferShim","modelNumber":34180,"infoDictionaryVendorNumber":9861,"infoDictionarySerial":1700927114,"edidProductName":"HDMI 1850","infoDictionaryModelNumber":34180}]</string>
+	<string>[{"edidData":"AP///////wAmhYSFihZiZRwaAQOANR54Jn51p1VSnCcPUFQhCADRwAEBAQEBAQEBAQEBAQEBAjqAGHE4LUBYLEUADyghAAAeGh0AclHQHiBuKFUAQLQQAAAeAAAA/ABIRE1JIDE4NTAgCiAgAAAA/QA4Ph5TEQAKICAgICAgAU0CAxfBRJAEAwIjCQcHgwEAAGUDDAAQAIwK0Iog4C0QED6WALR4AAAAGAEdAHJR0B4gbihVAKBaAAAAHgI6gBhxOC1AWCxFAA8oIQAAHgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlA==","edidProductName":"HDMI 1850","infoDictionaryModelNumber":34180,"infoDictionarySerial":1700927114,"infoDictionaryVendorNumber":9861,"ioDisplayLocation":"IOService:/AppleARMPE/arm-io@10F00000/AppleH16GFamilyIO/dispext0@A0000000/IOMobileFramebufferShim","modelNumber":34180,"portID":16,"productName":"HDMI 1850","serial":1700927114,"systemUUID":"99A9150D-BB8B-4938-8AD0-9135E8C42F2F","vendorNumber":9861,"weekOfManufacture":28,"yearOfManufacture":2016}]</string>
 	<key>supportsHDR@Display:2</key>
 	<false/>
 	<key>supportsHDR@Display:3</key>

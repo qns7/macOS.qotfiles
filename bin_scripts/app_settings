@@ -46,9 +46,11 @@ VOLATILE = (
 class Domain:
     """An app whose settings live in one preferences domain."""
 
-    def __init__(self, name, domain, drop="", why=""):
+    def __init__(self, name, domain, drop="", why="", sort_json=None):
         self.name, self.domain, self.why = name, domain, why
         self.drop = re.compile(VOLATILE + (f"|{drop}" if drop else ""))
+        # keys holding JSON text that the app rewrites in a random key order
+        self.sort_json = re.compile(sort_json) if sort_json else None
         self.file = os.path.join(OUT, f"{name}.plist")
 
     def current(self):
@@ -60,6 +62,13 @@ class Domain:
 
     def snapshot(self):
         settings = {k: v for k, v in self.current().items() if self.keep(k, v)}
+        if self.sort_json:
+            for k, v in settings.items():
+                if self.sort_json.search(k) and isinstance(v, str):
+                    try:
+                        settings[k] = json.dumps(json.loads(v), sort_keys=True, separators=(",", ":"))
+                    except ValueError:
+                        pass
         if settings:
             write_plist(settings, self.file)
         return len(settings)
@@ -158,8 +167,9 @@ APPS = [
            r"^(Paddle-|allowLicensing|showProLicense|connected@|lastConnected@|lastUnseen@|firstAdded@"
            r"|appDisconnected@|isUnavailable@|update(Found|Version|Build)|buildNumber|appAlreadyLaunched"
            r"|settings(PaneId|DisplayPaneSelectedTagID|DisplayGroupPaneSelectedTagID)|sheetSizeSaveEntries"
-           r"|value@(hardware|combined)Brightness)",
-           why="displays — minus licence, connection state and current brightness"),
+           r"|value@(hardware|combined)Brightness|displayConfigurationId)",
+           why="displays — minus licence, connection state and current brightness",
+           sort_json=r"^storedIdentifiers@"),
     Domain("ProNotes", "com.dexterleng.ProNotes", why="Apple Notes add-on"),
     JsonFile("Handy", "Library/Application Support/com.pais.handy/settings_store.json",
              ["settings.post_process_api_keys", "settings.whats_new_last_seen_version", "settings.onboarding_completed"],
