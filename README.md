@@ -155,7 +155,7 @@ here by `install.sh`, so editing either path edits the repo.
 | `qmk/` | my Keychron Q1 firmware: `keymap.c` + the compiled `.hex` ([qmk/README.md](qmk/README.md)) |
 | `tools/` | sources: [DragScroll](tools/DragScroll), `capslock_off`, `hotkeys_doc.py` (generates `docs/hotkeys.md`) |
 | `tests/` | old-vs-new test kit for scripts and hotkeys ([tests/README.md](tests/README.md)) |
-| `docs/` | [hotkeys.md](docs/hotkeys.md), [sudoers.md](docs/sudoers.md) |
+| `docs/` | [hotkeys.md](docs/hotkeys.md), [sudoers.md](docs/sudoers.md), [ideas.md](docs/ideas.md) (later work) |
 | `Brewfile` | everything installed via Homebrew and the App Store |
 | `githooks/`, `.gitleaks.toml` | the secret scan that runs before every commit |
 
@@ -637,6 +637,9 @@ setups, or if something changes:
   installed, never really set up.
 - **Raycast / Alfred / [Rcmd](https://lowtechguys.com/rcmd/)** — see
   [Philosophy](#philosophy).
+
+Ideas for improving this setup itself (looked at, not done yet, and why):
+[docs/ideas.md](docs/ideas.md).
 
 ---
 
