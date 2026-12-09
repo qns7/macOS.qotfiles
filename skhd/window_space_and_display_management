@@ -9,7 +9,7 @@
 # "replaces …" = the macOS shortcut a binding overrides.
 # ─────────────────────────────────────────────────────────────────────────────
 
-ctrl - 0x2C : skhd -k "fn - y"   # ctrl + - : restart yabai (fn - y) when window management acts up
+ctrl - 0x2C : yabai --restart-service   # ctrl + - : restart yabai (= fn - y) when window management acts up
 
 # ── window size and position ────────────────────────────────────────────────
 ctrl - up : win_grid fill   # replaces "focus next control"
