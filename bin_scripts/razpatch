@@ -7,6 +7,11 @@
 # and re-signs the file ad hoc. Run after a macOS update if yabai's scripting
 # addition stops working.
 #
+# Background: in arm64e binaries this byte holds the pointer-authentication
+# ABI flag (0x80) plus the ABI version (low bits): 0x81 = version 1,
+# 0x80 = version 0. Marking the loader as version 0 is what makes macOS load
+# it again when an update stops accepting the version it was built with.
+#
 # Run as: sudo razpatch  (writes to /Library/ScriptingAdditions)
 # ─────────────────────────────────────────────────────────────────────────────
 

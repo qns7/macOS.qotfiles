@@ -19,7 +19,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `alt + cmd - 0x2A` |  | alt + cmd + # : the same |
 | `alt + cmd - 0x1E` |  | alt + cmd + + : the same |
 | `hyper - e` |  | `open_folder /Users/q/Developer` |
-| `space` | in OBS Studio | `skhd -k "hyper - r"` |
+| `space` | in OBS Studio | *blocked* |
 | `space` | elsewhere | *passes through* |
 | `cmd - s` | in DeepL | `cliclick $(yabai -m query --windows --window \| jq -r '.frame \| "c:\…` |
 | `cmd - s` | elsewhere | *passes through* |
@@ -247,7 +247,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `fn - q` |  | @  (also replaces Quick Note, switched off in System Settings) |
 | `fn - w` |  | custom_wake |
 | `fn - e` |  | € |
-| `fn - r` |  | sends hyper - r (space does the same in OBS, see skhdrc) |
+| `fn - r` |  | used to send hyper - r, which nothing listens to (checked OBS and App Shortcuts) |
 | `fn - t` |  | Strobe Tuner, centred |
 | `fn - z` |  | *blocked* |
 | `fn - u` |  | *blocked* |

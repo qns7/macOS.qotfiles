@@ -4,7 +4,7 @@
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
-sleep 3
+sleep 3   # give an app a click just started or quit time to show up in (or vanish from) pgrep
 
 STATUS=$(pgrep -x KeyboardCleanTool)
 

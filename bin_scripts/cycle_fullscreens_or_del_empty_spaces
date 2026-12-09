@@ -32,4 +32,6 @@ yabai -m space --focus "$NEXT_FULLSCREEN"
 sleep 0.1
 cliclick_focus
 sleep 0.1
+# move the mouse a bit, so it hides over a fullscreen video (without any
+# movement it sometimes stays visible on top of the video)
 cliclick m:+0,+137

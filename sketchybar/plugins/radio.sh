@@ -4,7 +4,7 @@
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
-sleep 3
+sleep 3   # give the radio a click just started or stopped time to settle
 
 PID_FILE="/tmp/mpv_radio.pid"
 if [[ -f "$PID_FILE" ]]; then

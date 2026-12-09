@@ -278,6 +278,7 @@ Warning: To use [Yabai](https://github.com/koekeishiya/yabai) to its fullest one
 
 - **Display/Monitor-Setups** : designed for two displays at most, the internal one and one external 27" 1440p display (to the left). The built-in display's ID and the 19 px menu-bar offset are in `lib/common.sh`; window sizes like 1800 × 1131 are in `skhd/`.
 - **Dependencies** : many apps are needed and mentioned all over this readme; the `Brewfile` installs them. They are all free except [Menuwhere](https://manytricks.com/menuwhere/) (3$) and [Folder Preview](https://apps.apple.com/de/app/folder-preview/id6698876601?l=en-GB&mt=12) (2$).
+- **Timing** : the waits in the scripts (`sleep 0.37`, `0.73`, `1.37`, `3.7` …) are chosen by feel, not measured minimums — I just like 3s and 7s. A personal touch.
 - [Brightness](https://github.com/nriley/brightness) has to be ["installed from source"](https://github.com/nriley/brightness/pull/36#issuecomment-2835998750) to work. Installing it via Homebrew the normal way doesn't work.
 - **`razpatch`** : a helper script that patches `yabai.osax`'s capability flags (`0x81` → `0x80`) and re-signs the binary. Run this after macOS updates if Yabai's scripting addition stops working.
 

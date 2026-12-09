@@ -3,7 +3,8 @@
 # threema_start — open Threema, or focus it if it's already running.
 #
 # On a cold start the app name in sketchybar is dimmed until Threema is up,
-# and the separate launcher process is quit afterwards.
+# and the separate launcher process is quit afterwards (needed — the exact
+# reason is no longer known).
 #
 # Bound to: ctrl - n  (skhd/ctrl_hotkeys)
 # ─────────────────────────────────────────────────────────────────────────────

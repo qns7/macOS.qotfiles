@@ -18,7 +18,8 @@ source "$HOME/.config/lib/common.sh"
 POS_FILE="/tmp/mouse_dock.pos"                # saved mouse position
 WATCHER_PID_FILE="/tmp/mouse_dock_watcher.pid"
 
-# nudge — move the mouse 1 px down and back up
+# nudge — move the mouse 1 px down and back up. A workaround that is needed
+# (the exact reason is no longer known) — don't remove it.
 nudge() { cliclick m:+0,+1 && cliclick m:+0,-1; }
 
 now() { perl -MTime::HiRes=time -e 'printf "%.6f\n", time'; }   # seconds, sub-second precision

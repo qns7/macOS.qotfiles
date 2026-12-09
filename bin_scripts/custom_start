@@ -2,8 +2,11 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # custom_start — tidy up after login.
 #
-# Quits Logi Tune and Cloudflare WARP, restarts Finder, reloads sketchybar,
-# and leaves the mouse and focus in a clean state.
+# Logi Tune and Cloudflare WARP have to start at login (Logi Tune loads the
+# camera settings; turning its autostart off caused problems, and WARP is
+# similar) but aren't needed open afterwards — so they start, then get quit
+# here. Also restarts Finder, reloads sketchybar and leaves the mouse and focus
+# in a clean state.
 #
 # Started by: launchagents/com.q.custom_start.plist (RunAtLoad)
 # ─────────────────────────────────────────────────────────────────────────────

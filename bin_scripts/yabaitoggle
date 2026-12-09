@@ -5,9 +5,9 @@
 #
 #   on ↔ off,  1.0000 ↔ 0.0000
 #
-# Used for yabai's menu bar opacity. When it is switched to 1.0000 (macOS
-# menu bar visible) the mouse is moved along the top edge of the focused
-# display.
+# Used for yabai's menu bar opacity. When it is switched to 1.0000, the mouse
+# is moved along the top edge of the focused display to make the hidden
+# macOS menu bar actually appear.
 #
 # Called by: the week and sec_dot items in sketchybar
 # ─────────────────────────────────────────────────────────────────────────────

@@ -27,7 +27,7 @@ fn - tab : return
 fn - q : skhd -k "alt - l"   # @  (also replaces Quick Note, switched off in System Settings)
 fn - w : skhd -k "ctrl + shift - w"   # custom_wake
 fn - e : skhd -k "alt - e"   # €
-fn - r : skhd -k "hyper - r"   # sends hyper - r (space does the same in OBS, see skhdrc)
+fn - r : return   # used to send hyper - r, which nothing listens to (checked OBS and App Shortcuts)
 fn - t : open_or_focus "Strobe Tuner"; sleep 1; skhd -k "fn + ctrl - c"   # Strobe Tuner, centred
 fn - z : return
 fn - u : return

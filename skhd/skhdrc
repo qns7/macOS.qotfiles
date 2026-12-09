@@ -48,14 +48,15 @@ alt + cmd - 0x1E : skhd -k "fn + alt - 0x2A"   # alt + cmd + + : the same
 
 # ── apps ────────────────────────────────────────────────────────────────────
 hyper - e : open_folder /Users/q/Developer
-# space in OBS sends hyper - r
+# space does nothing in OBS (it used to send hyper - r, which nothing listens to)
 space [
-    "OBS Studio" : skhd -k "hyper - r"
+    "OBS Studio" : return
     * ~
 ]
 
-# ── app-specific: click fixed spots in the front window ─────────────────────
-# (positions are relative to the window; see the questions list for what they hit)
+# ── app-specific: click buttons at fixed spots in the front window ──────────
+# DeepL: cmd - s swaps the languages, cmd - d deletes the translated text.
+# Foobar2000: cmd - d focuses the library, cmd - f the search field.
 cmd - s [
     "DeepL" : cliclick $(yabai -m query --windows --window | jq -r '.frame | "c:\(.x + (.w/2) - 10 | floor),\(.y + 210 | floor)"')
     * ~
@@ -106,5 +107,9 @@ fn + alt - tab : skhd -k "hyper - tab"; sleep 0.07; yabai -m window --grid 1:1:0
 #                                Open in New Window alt + cmd - o (not "down":
 #                                that broke back / forward — see alt + cmd - down)
 #  Everything else there (e.g. ctrl - F1…F8) is switched off.
-#
-# Note: shift: ( )   fn/ctrl: [ ]   alt: { }   — . < >
+
+# ── reminder: brackets on the German keyboard ───────────────────────────────
+#   ( )   shift + 8 / 9
+#   [ ]   fn or ctrl + 8 / 9        (= alt + 5 / 6, see fn_hotkeys / Karabiner)
+#   { }   alt + 8 / 9
+#   < >   the key left of Y, shift for >
