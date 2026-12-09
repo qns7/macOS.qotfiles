@@ -149,8 +149,9 @@ ctrl + shift - t [
     "Finder" : echo -n "$(date +"%d.%m.%y" | tr '[:lower:]' '[:upper:]')" | pbcopy; skhd -k "cmd - v"
     * : echo -n "$(date +"%H:%M, %d.%m.%y, %a" | tr '[:lower:]' '[:upper:]')" | pbcopy; skhd -k "cmd - v"
 ]
-    # like ctrl + alt + cmd - t, but in the iTerm window that ctrl - t opens
-    ctrl + shift + alt - t : osascript ~/bin/focused_finder_path.applescript && skhd -k "ctrl - t" && sleep 0.37 && osascript -e 'tell application "System Events" to keystroke "cd \"$(cat /tmp/finder_path)\"; clear;"' && osascript -e 'tell application "System Events" to key code 36'
+    # like ctrl + alt + cmd - t, but types the cd into the iTerm window that ctrl - t opens
+    # (skhd -k sends hyper - t itself: Karabiner never sees keys that skhd sends)
+    ctrl + shift + alt - t : osascript ~/bin/focused_finder_path.applescript && skhd -k "hyper - t" && sleep 0.37 && osascript -e 'tell application "System Events" to keystroke "cd \"$(cat /tmp/finder_path)\"; clear;"' && osascript -e 'tell application "System Events" to key code 36'
 
 ctrl + shift - p : open_or_focus "Photos"
 ctrl + shift - a : killall AltTab &> /dev/null; sleep 1; open_or_focus "AltTab"   # restart AltTab when it misses windows (Firefox)
