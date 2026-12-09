@@ -1,17 +1,24 @@
 #!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# tmx_hotkey <key> — send one key to TotalMix FX, then quit it again.
+#
+# Opens TotalMix, presses the key (skhd syntax, e.g. "f6") if TotalMix really
+# is in front, quits it, and puts the mouse back.
+#
+# Called by: custom_wake ("f6")
+# ─────────────────────────────────────────────────────────────────────────────
+source "$HOME/.config/lib/common.sh"
 
-tmx_hotkey() {
-    local KEY_COMMAND=$1
-    local POS
-    POS=$(cliclick p)
-    open -a "Totalmix"
-    sleep 1.37 #0.73
-    open_or_focus "Totalmix"
-    if [[ "$(sketchybar --query front_app | jq -r '.icon.value')" == "TotalMix FX" ]]; then
-        skhd -k "$KEY_COMMAND"
-        skhd -k "cmd - q"
-    fi
-    cliclick m:$POS
-    yabai -m window --focus mouse
-}
-tmx_hotkey "$1"
+KEY=$1
+PREV_MOUSE=$(cliclick p)
+
+open -a "Totalmix"
+sleep 1.37
+open_or_focus "Totalmix"
+if [[ "$(sketchybar --query front_app | jq -r '.icon.value')" == "TotalMix FX" ]]; then
+    skhd -k "$KEY"
+    skhd -k "cmd - q"
+fi
+
+cliclick m:"$PREV_MOUSE"
+yabai -m window --focus mouse

@@ -1,4 +1,10 @@
--- set the clipboard to short date string of (current date) as text
+-- ─────────────────────────────────────────────────────────────────────────────
+-- paste_time_n_date — put the current time and date on the clipboard as
+--                     "HH:MM, DD.MM.YY, DAY" (e.g. "09:25, 08.05.25, THU").
+--
+-- Not bound any more: ctrl + shift - t in skhd/ctrl_hotkeys builds the same
+-- text with `date` directly.
+-- ─────────────────────────────────────────────────────────────────────────────
 
 set currentDate to current date
 
@@ -49,4 +55,3 @@ set finalString to timeFormatted & ", " & dayStr & "." & monthStr & "." & yearSh
 
 -- Copy to clipboard
 set the clipboard to finalString
-

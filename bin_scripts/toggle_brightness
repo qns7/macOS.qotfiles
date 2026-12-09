@@ -1,10 +1,17 @@
 #!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# toggle_brightness — built-in display brightness 47 % ↔ off.
+#
+# Bound to: alt - f19  (Karabiner), alias tb
+# Needs:    brightness, built from source into /usr/local/bin
+#           (the Homebrew install doesn't work, see README)
+# ─────────────────────────────────────────────────────────────────────────────
 
-# if [[ "$(/usr/local/bin/brightness -l 2>/dev/null | sed -n '3p' | awk '{print $4}')" == "0.470000" ]]; then
-if [[ "$(/usr/local/bin/brightness -l 2>/dev/null | awk '/brightness/ { print $NF }')" == "0.470000" ]]; then
-    /usr/local/bin/brightness 0.000000
+BRIGHTNESS=/usr/local/bin/brightness
+ON_LEVEL=0.470000
+
+if [[ "$($BRIGHTNESS -l 2>/dev/null | awk '/brightness/ { print $NF }')" == "$ON_LEVEL" ]]; then
+    $BRIGHTNESS 0.000000
 else
-    /usr/local/bin/brightness 0.470000
+    $BRIGHTNESS "$ON_LEVEL"
 fi
-
-# Erinnerung, dass die Installation über Homebrew nicht funktionierte..

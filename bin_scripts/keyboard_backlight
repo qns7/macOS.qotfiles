@@ -1,7 +1,15 @@
 #!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# keyboard_backlight — MacBook keyboard backlight 37 % ↔ off.
+#
+# Bound to: f19  (Karabiner)
+# ─────────────────────────────────────────────────────────────────────────────
 
-if [[ "$(/opt/homebrew/bin/mac-brightnessctl | awk '{print $NF}')" == "0.37" ]]; then # 0.49 # 0.00
-    /opt/homebrew/bin/mac-brightnessctl 0.00 # 0.49 # 0.37
+CTL=/opt/homebrew/bin/mac-brightnessctl
+ON_LEVEL=0.37
+
+if [[ "$($CTL | awk '{print $NF}')" == "$ON_LEVEL" ]]; then
+    $CTL 0.00
 else
-    /opt/homebrew/bin/mac-brightnessctl 0.37 # 0.49 # 0.00
+    $CTL "$ON_LEVEL"
 fi

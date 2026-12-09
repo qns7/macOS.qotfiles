@@ -7,8 +7,8 @@ ctrl - right : yabai -m window --grid 1:2:1:1:1:2; sleep 0.01; ~/bin/cliclick_fo
 
 ctrl + cmd - up : yabai -m window --grid 2:1:0:0:1:1; sleep 0.01; ~/bin/cliclick_focus # snap current window top half, Notes: move line up (stock), Open the folder that contains the current folder in a new window. (stock?)
 ctrl + cmd - down : yabai -m window --grid 2:1:1:1:1:1; sleep 0.01; ~/bin/cliclick_focus # snap current window bottom half, Notes: move line down (stock)
-ctrl + cmd - left : move_current_window_to_previous_display
-ctrl + cmd - right : move_current_window_to_next_display
+ctrl + cmd - left : move_current_window_to_display prev
+ctrl + cmd - right : move_current_window_to_display next
 
 ctrl - 0x27 : yabai -m window --grid 2:2:0:1:1:2; sleep 0.01; ~/bin/cliclick_focus # snap current window bottom left quarter, ä
 ctrl - 0x2A : yabai -m window --grid 2:2:1:1:2:2; sleep 0.01; ~/bin/cliclick_focus # snap current window bottom right quarter, #
@@ -28,12 +28,12 @@ ctrl + alt - down : skhd -k "ctrl + fn - c"; sleep 0.37; ~/bin/cliclick_focus # 
 
     # fn + cmd - k : yabai -m window --grid 2:1:0:0:1:1; sleep 0.01; ~/bin/cliclick_focus
     # fn + cmd - j : yabai -m window --grid 2:1:1:1:1:1; sleep 0.01; ~/bin/cliclick_focus
-    # fn + cmd - h : move_current_window_to_previous_display
-    # fn + cmd - l : move_current_window_to_next_display
+    # fn + cmd - h : move_current_window_to_display prev
+    # fn + cmd - l : move_current_window_to_display next
     fn + cmd - i : yabai -m window --grid 2:1:0:0:1:1; sleep 0.01; ~/bin/cliclick_focus
     fn + cmd - k : yabai -m window --grid 2:1:1:1:1:1; sleep 0.01; ~/bin/cliclick_focus
-    fn + cmd - j : move_current_window_to_previous_display
-    fn + cmd - l : move_current_window_to_next_display
+    fn + cmd - j : move_current_window_to_display prev
+    fn + cmd - l : move_current_window_to_display next
 
     fn - 0x29 : yabai -m window --grid 2:2:0:1:1:2; sleep 0.01; ~/bin/cliclick_focus
     fn - 0x27 : yabai -m window --grid 2:2:1:1:2:2; sleep 0.01; ~/bin/cliclick_focus
@@ -43,16 +43,16 @@ ctrl + alt - down : skhd -k "ctrl + fn - c"; sleep 0.37; ~/bin/cliclick_focus # 
     # fn + alt - j : skhd -k "ctrl + fn - c"; sleep 0.37; ~/bin/cliclick_focus
     fn + alt - k : skhd -k "ctrl + fn - c"; sleep 0.37; ~/bin/cliclick_focus
 
-alt + cmd - 0x12 : yabai_prev_space_on_display; del_empty_spaces; ~/bin/cliclick_focus # ; sleep 0.1; ~/bin/cliclick_focus #  ctrl + alt + cmd - 0x12 : move left a space (changed in systemSettings/Keyboard/KeyboardShortcuts/.. from ctrl - left), 1
-# alt + cmd - 0x12 : yabai_prev_space_on_display; del_empty_spaces; open -g "mouseless://enter-free-mode"; open -g "mouseless://exit-free-mode"; open -g "mouseless://show-overlay"; ~/bin/cliclick_focus
-    ctrl + alt + cmd - 0x12 : yabai_prev_space_on_display; ~/bin/cliclick_focus # ; sleep 0.1; ~/bin/cliclick_focus # ctrl + alt + cmd - 0x12 : move left a space (changed in systemSettings/Keyboard/KeyboardShortcuts/.. from ctrl - left), 1
-alt + cmd - 0x13 : yabai_next_space_on_display; del_empty_spaces; ~/bin/cliclick_focus # ; sleep 0.1; ~/bin/cliclick_focus # ctrl + alt + cmd - 0x13 : move right a space (changed in systemSettings/Keyboard/KeyboardShortcuts/.. from ctrl - right), 2
-    ctrl + alt + cmd - 0x13 : yabai_next_space_on_display; ~/bin/cliclick_focus # ; sleep 0.1; ~/bin/cliclick_focus # ctrl + alt + cmd - 0x13 : move right a space (changed in systemSettings/Keyboard/KeyboardShortcuts/.. from ctrl - right), 2
+alt + cmd - 0x12 : yabai_space_on_display prev; del_empty_spaces; ~/bin/cliclick_focus # ; sleep 0.1; ~/bin/cliclick_focus #  ctrl + alt + cmd - 0x12 : move left a space (changed in systemSettings/Keyboard/KeyboardShortcuts/.. from ctrl - left), 1
+# alt + cmd - 0x12 : yabai_space_on_display prev; del_empty_spaces; open -g "mouseless://enter-free-mode"; open -g "mouseless://exit-free-mode"; open -g "mouseless://show-overlay"; ~/bin/cliclick_focus
+    ctrl + alt + cmd - 0x12 : yabai_space_on_display prev; ~/bin/cliclick_focus # ; sleep 0.1; ~/bin/cliclick_focus # ctrl + alt + cmd - 0x12 : move left a space (changed in systemSettings/Keyboard/KeyboardShortcuts/.. from ctrl - left), 1
+alt + cmd - 0x13 : yabai_space_on_display next; del_empty_spaces; ~/bin/cliclick_focus # ; sleep 0.1; ~/bin/cliclick_focus # ctrl + alt + cmd - 0x13 : move right a space (changed in systemSettings/Keyboard/KeyboardShortcuts/.. from ctrl - right), 2
+    ctrl + alt + cmd - 0x13 : yabai_space_on_display next; ~/bin/cliclick_focus # ; sleep 0.1; ~/bin/cliclick_focus # ctrl + alt + cmd - 0x13 : move right a space (changed in systemSettings/Keyboard/KeyboardShortcuts/.. from ctrl - right), 2
 
 alt + cmd - w : create_and_focus_new_space
 ctrl + alt + cmd - w [
     "System Settings" : return
-    * :  move_current_window_to_new_space_and_focus
+    * :  move_current_app_to_new_space_and_focus
     ]
 alt + cmd - e : change_and_focus_display # schnell loslassen wegen dragscroll-wechselwirkung !!
  # doesn't work well : if [ "$(yabai -m query --windows --space | jq 'length')" -eq 0 ]; then trap 'yabai -m config mouse_follows_focus off' EXIT; yabai -m config mouse_follows_focus on; yabai -m display --focus next || yabai -m display --focus prev; sleep 0.1; ~/bin/cliclick_focus; [ "$(yabai -m query --spaces --display "$(display_query_cliclick)" | jq '.[] | select(."is-visible" == true) | ."windows" | length')" -eq 0 ] && cliclick c:. && osascript -e 'tell application "System Events" to set visible of every process whose visible is false to true'; sketchybar --update; else change_and_focus_display; fi

@@ -1,0 +1,25 @@
+#!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# move_current_window_to_display next|prev — send the focused window to the
+#                                            next/previous display, maximised.
+#
+# The mouse follows the window. cliclick_focus runs twice because the window
+# is sometimes still being resized the first time.
+#
+# Bound to: ctrl + cmd - right / left, fn + cmd - l / j
+#           (skhd/window_space_and_display_management)
+# ─────────────────────────────────────────────────────────────────────────────
+source "$HOME/.config/lib/common.sh"
+
+case "${1:-}" in
+    next|prev) ;;
+    *) echo "usage: move_current_window_to_display next|prev" >&2; exit 1 ;;
+esac
+
+yabai -m window --display "$1" --focus
+sleep 0.1
+yabai -m window --grid 1:1:0:0:1:1
+sleep 0.1
+cliclick_focus
+sleep 0.21
+cliclick_focus

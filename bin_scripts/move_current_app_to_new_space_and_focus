@@ -1,0 +1,28 @@
+#!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# move_current_app_to_new_space_and_focus — give the focused app a space of
+#                                            its own and go there.
+#
+# Moves ALL windows of the focused app, from every space and display, to a new
+# space on the current display.
+#
+# Bound to: ctrl + alt + cmd - w  (skhd/window_space_and_display_management)
+# ─────────────────────────────────────────────────────────────────────────────
+source "$HOME/.config/lib/common.sh"
+
+yabai -m space --create
+NEW_SPACE="$(yabai -m query --spaces --display | jq 'map(select(.["is-native-fullscreen"] == false))[-1].index')"
+APP_NAME=$(yabai -m query --windows --window | jq -r '.app')
+
+yabai -m query --windows | jq -c ".[] | select(.app == \"$APP_NAME\")" | while read -r win; do
+    WIN_ID=$(echo "$win" | jq -r '.id')
+    yabai -m window "$WIN_ID" --space "$NEW_SPACE"
+done
+yabai -m space --focus "$NEW_SPACE"
+
+sleep 1
+cliclick_focus
+sleep 0.1
+sketchybar --update
+sleep 2.1          # update the bar again once macOS has settled the spaces
+sketchybar --update

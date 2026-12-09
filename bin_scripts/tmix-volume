@@ -1,9 +1,18 @@
 #!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# tmix-volume up|down — move a TotalMix FX fader by one step over MIDI.
+#
+# The current fader position comes from TotalMix's MIDI feedback, which
+# tmix-feedback-listener writes to a state file. This script adds/subtracts
+# one step, sends the new value as MIDI pitch bend and stores it.
+#
+# Called by: Karabiner "Hyper + mouse buttons: DT770 volume control"
+# ─────────────────────────────────────────────────────────────────────────────
 
 STATE="$HOME/.config/tmix-volume/current"
 LOCK="$HOME/.config/tmix-volume/lock"
 SENDMIDI="/opt/homebrew/bin/sendmidi"
-STEP=416
+STEP=416      # of 16383 (14-bit MIDI) ≈ 2.5 % per step
 
 # Serialize simultaneous scroll events.
 if [ "${1:-}" != "--locked" ]; then

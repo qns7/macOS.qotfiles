@@ -1,16 +1,18 @@
--- set unshortenedURL to (get the clipboard)
--- set shortenedURL to (do shell script "curl --url \"https://tinyurl.com/api-create.php?url=" & unshortenedURL & "\"")
--- set the clipboard to shortenedURL
+-- ─────────────────────────────────────────────────────────────────────────────
+-- paste_shortened_url — replace a URL on the clipboard with a tinyurl link.
+--
+-- Does nothing unless the clipboard starts with http:// or https://. The URL
+-- is passed to curl quoted and URL-encoded, so a crafted link can't run shell
+-- commands, and links containing "&" arrive complete.
+--
+-- Bound to: ctrl + shift - v  (skhd/ctrl_hotkeys pastes right after)
+-- ─────────────────────────────────────────────────────────────────────────────
 
-set unshortenedURL to (get the clipboard)
+set longURL to (get the clipboard)
 
--- Regex-like URL check using offset (primitive but works for common URLs)
-if unshortenedURL starts with "http://" or unshortenedURL starts with "https://" then
+if longURL starts with "http://" or longURL starts with "https://" then
 	try
-		set shortenedURL to (do shell script "curl --url \"https://tinyurl.com/api-create.php?url=" & unshortenedURL & "\"")
-		set the clipboard to shortenedURL
+		set shortURL to (do shell script "curl -s --get --data-urlencode " & quoted form of ("url=" & longURL) & " https://tinyurl.com/api-create.php")
+		set the clipboard to shortURL
 	end try
 end if
--- If clipboard doesn't start with http(s), do nothing and exit silently
-
-

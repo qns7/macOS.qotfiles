@@ -1,7 +1,12 @@
 #!/bin/bash
-# Fetches the latest Qobuz auth token from firehawk52.com
-# and updates QOBUZ_AUTH_TOKENS in ~/Qobuz-DL/.env
-# Mirrors the pattern of ~/bin/update_qobuz_env
+# ─────────────────────────────────────────────────────────────────────────────
+# update_qobuz_token — fetch the latest Qobuz auth token from firehawk52.com
+#                      and update QOBUZ_AUTH_TOKENS in ~/Qobuz-DL/.env.
+#
+# Same pattern as update_qobuz_env (runs the project's update_token.py).
+# Note: qdl says this refresh is blocked by Cloudflare — the token is
+# currently updated by hand.
+# ─────────────────────────────────────────────────────────────────────────────
 
 PROJECT_DIR="$HOME/Qobuz-DL"
 VENV_DIR="$PROJECT_DIR/venv"

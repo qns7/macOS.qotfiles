@@ -1,11 +1,33 @@
 #!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# custom_wake — bring the whole setup back to a known state after waking up
+#               or after (un)plugging the external display.
+#
+#   1. quit foobar2000 and SoundID Reference, restart AltTab
+#   2. bounce display focus twice so yabai re-detects the displays
+#   3. at the desk (external display connected):
+#        make sure the RME Babyface is visible (restart coreaudiod if not),
+#        start SoundID Reference, route audio through it, set TotalMix
+#      laptop only:
+#        MacBook speakers at 50 % volume
+#   4. restart yabai, Mouseless and Karabiner's user agent, reload sketchybar
+#
+# Run by hand on purpose: yabai's display signals were too unreliable to
+# trigger it automatically.
+#
+# Bound to: ctrl + shift - w  (skhd/ctrl_hotkeys)
+# Needs:    passwordless `sudo killall coreaudiod`  (docs/sudoers.md)
+# ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
 LOCK=/tmp/custom_wake.lock
 SOUNDID="SoundID Reference"
-RME_PATTERN="Babyface"
-FORCE_COREAUDIO_RESTART=0
+RME_PATTERN="Babyface"          # part of the audio interface's device name
+FORCE_COREAUDIO_RESTART=0       # 1 = restart coreaudiod at the desk every time
 
+# ── one run at a time ───────────────────────────────────────────────────────
+# A second press while a run is active does nothing. A lock left behind by a
+# run that died (its PID is gone) is taken over.
 if ! mkdir "$LOCK" 2>/dev/null; then
     sleep 0.2
     pid=$(cat "$LOCK/pid" 2>/dev/null)
@@ -17,6 +39,8 @@ if ! mkdir "$LOCK" 2>/dev/null; then
 fi
 echo $$ > "$LOCK/pid"
 
+# However the run ends: mouse_follows_focus off, lock removed, and sketchybar
+# reloaded if the run didn't get to its own reload at the end.
 DONE=0
 cleanup() {
     t 5 yabai -m config mouse_follows_focus off &>/dev/null
@@ -26,11 +50,13 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
-running()     { pgrep -qf "/$1\.app/Contents/MacOS/"; }
+# ── helpers ─────────────────────────────────────────────────────────────────
+running()     { pgrep -qf "/$1\.app/Contents/MacOS/"; }   # app bundle is running
 stopped()     { ! running "$1"; }
-audio_ready() { t 3 SwitchAudioSource -c &>/dev/null; }
+audio_ready() { t 3 SwitchAudioSource -c &>/dev/null; }  # coreaudiod answers again
 has_output()  { t 3 SwitchAudioSource -a -t output 2>/dev/null | grep -qi "$1"; }
 
+# quit_app <name> — ask the app to quit, then killall, then kill -9.
 quit_app() {
     running "$1" || return 0
     t 3 osascript -e "tell application \"$1\" to quit" &>/dev/null
@@ -46,6 +72,7 @@ restart_coreaudio() {
     wait_for 15 audio_ready
 }
 
+# ── 1. apps ─────────────────────────────────────────────────────────────────
 t 5 sketchybar --set audio drawing=off &>/dev/null
 
 quit_app foobar2000
@@ -53,17 +80,22 @@ quit_app "$SOUNDID"
 
 killall AltTab &>/dev/null
 wait_for 5 stopped AltTab
-t 5 /Users/q/bin/open_or_focus "AltTab"
+t 5 open_or_focus "AltTab"
 
+# ── 2. let yabai re-detect the displays ─────────────────────────────────────
 t 5 yabai -m config mouse_follows_focus on
 for _ in 1 2; do
     t 5 yabai -m display --focus next || t 5 yabai -m display --focus prev
     sleep 0.1
 done
 
+# ── 3. audio ────────────────────────────────────────────────────────────────
+# At the desk unless the built-in screen is the only display.
 desk=1
 t 5 yabai -m query --displays 2>/dev/null | jq -e --arg u "$BUILTIN_DISPLAY_UUID" 'length == 1 and .[0].uuid == $u' >/dev/null 2>&1 && desk=0
 
+# The Babyface sometimes doesn't show up after sleep until coreaudiod restarts.
+# If it still isn't there, fall back to the laptop settings.
 if (( desk )); then
     if (( FORCE_COREAUDIO_RESTART )) || ! wait_for 10 has_output "$RME_PATTERN"; then
         restart_coreaudio
@@ -76,10 +108,11 @@ if (( desk )); then
     wait_for 15 running "$SOUNDID"
     wait_for 15 has_output "$SOUNDID"
     sleep 4
-    t 5 /Users/q/bin/open_or_focus "$SOUNDID"
+    t 5 open_or_focus "$SOUNDID"
     sleep 0.37
-    t 5 /Users/q/bin/close_soundid
+    t 5 close_soundid
     sleep 0.37
+    # MIDI to SoundID via the IAC bus (same messages as the Q1's 0x53 key)
     t 5 sendmidi dev "IAC Driver SID" cc 1 1
     sleep 0.37
     t 5 sendmidi dev "IAC Driver SID" cc 0 127
@@ -93,384 +126,19 @@ fi
 
 sleep 1.73
 
+# Audio really goes through SoundID: press F6 in TotalMix FX and set the
+# display brightness for the desk.
 if [[ "$(t 5 SwitchAudioSource -c)" == "$SOUNDID" ]]; then
-    t 5 /Users/q/bin/tmx_hotkey "f6"
+    t 5 tmx_hotkey "f6"
     t 5 /usr/local/bin/brightness 0.470000
 fi
 
+# ── 4. restart the helpers ──────────────────────────────────────────────────
+# fn - y restarts yabai, ctrl + shift - m restarts Mouseless (skhd/fn_hotkeys,
+# skhd/ctrl_hotkeys), then Karabiner's user agent.
 t 5 yabai -m config mouse_follows_focus off
 t 5 skhd -k 'fn - y' && t 5 skhd -k 'ctrl + shift - m' && t 10 launchctl kickstart -k "gui/$(id -u)/org.pqrs.service.agent.karabiner_console_user_server"
 
 sleep 1
 t 10 sketchybar --reload
 DONE=1
-
-# UPDATE from 19:08, 05.11.26, THU above!
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-# #!/bin/bash
-
-# LOCK=/tmp/custom_wake.lock
-# mkdir "$LOCK" 2>/dev/null || exit 0
-# cleanup() {
-#     rm -rf "$LOCK"
-#     /opt/homebrew/bin/yabai -m config mouse_follows_focus off
-# }
-# trap cleanup EXIT
-
-# t() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-
-# BUILTIN_UUID="37D8832A-2D66-02CA-B9F7-8F30A301B230"
-
-# /opt/homebrew/bin/sketchybar --set audio drawing=off
-
-# killall foobar2000 &>/dev/null
-
-# killall AltTab &>/dev/null
-# sleep 1
-# t 5 /Users/q/bin/open_or_focus "AltTab"
-
-# /opt/homebrew/bin/yabai -m config mouse_follows_focus on
-# for _ in 1 2; do
-#     /opt/homebrew/bin/yabai -m display --focus next || /opt/homebrew/bin/yabai -m display --focus prev
-#     sleep 0.1
-# done
-
-# if /opt/homebrew/bin/yabai -m query --displays | /opt/homebrew/bin/jq -e --arg u "$BUILTIN_UUID" 'length == 1 and .[0].uuid == $u' >/dev/null; then
-#     killall "SoundID Reference" &>/dev/null
-#     sleep 0.5
-#     t 5 /opt/homebrew/bin/SwitchAudioSource -s "MacBook Pro Speakers" &>/dev/null
-#     sleep 0.37
-#     t 5 osascript -e 'set volume output volume 50'
-# else
-#     killall "SoundID Reference" &>/dev/null
-#     sleep 0.1
-#     open -a "SoundID Reference" &>/dev/null
-#     sleep 4.9
-#     t 5 /Users/q/bin/open_or_focus "SoundID Reference"
-#     sleep 0.37
-#     t 5 /Users/q/bin/close_soundid
-#     sleep 0.37
-#     t 5 /opt/homebrew/bin/sendmidi dev "IAC Driver SID" cc 1 1
-#     sleep 0.37
-#     t 5 /opt/homebrew/bin/sendmidi dev "IAC Driver SID" cc 0 127
-#     sleep 0.37
-#     t 5 osascript -e 'set volume output volume 100'
-# fi
-
-# sleep 1.73
-
-# if [[ "$(t 5 /opt/homebrew/bin/SwitchAudioSource -c)" == "SoundID Reference" ]]; then
-#     t 5 /Users/q/bin/tmx_hotkey "f6"
-#     /usr/local/bin/brightness 0.470000
-# fi
-
-# sleep 3
-
-# sudo -n killall coreaudiod
-# sleep 4
-
-# /opt/homebrew/bin/yabai -m config mouse_follows_focus off
-# /opt/homebrew/bin/skhd -k 'fn - y' && /opt/homebrew/bin/skhd -k 'ctrl + shift - m' && /bin/launchctl kickstart -k "gui/$(id -u)/org.pqrs.service.agent.karabiner_console_user_server"
-
-# sleep 1
-# /opt/homebrew/bin/sketchybar --reload
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-# #!/bin/bash
-
-# /opt/homebrew/bin/sketchybar --set audio drawing=off
-
-# # sleep 1
-
-# # osascript -e 'quit app "foobar2000"' &>/dev/null
-# killall foobar2000 &> /dev/null
-
-# # sleep 1
-
-# killall AltTab &> /dev/null
-# sleep 1
-# open_or_focus "AltTab"
-
-# # from below
-
-# /opt/homebrew/bin/yabai -m config mouse_follows_focus on
-
-# /opt/homebrew/bin/yabai -m display --focus next || /opt/homebrew/bin/yabai -m display --focus prev
-# sleep 0.1
-
-# /opt/homebrew/bin/yabai -m display --focus next || /opt/homebrew/bin/yabai -m display --focus prev
-# sleep 0.1
-
-# # /opt/homebrew/bin/sketchybar --set audio drawing=off
-
-# if [ "$(/opt/homebrew/bin/yabai -m query --displays | /opt/homebrew/bin/jq -r '.[0].uuid')" = "37D8832A-2D66-02CA-B9F7-8F30A301B230" ]; then
-#     /opt/homebrew/bin/SwitchAudioSource -s "MacBook Pro Speakers" &>/dev/null
-#     sleep 0.37
-#     osascript -e 'set volume output volume 50'
-# else
-#     killall "SoundID Reference" &>/dev/null
-#     sleep 0.1
-
-#     open -a "SoundID Reference" &>/dev/null
-#     sleep 4.9
-
-#     /Users/q/bin/open_or_focus "SoundID Reference"
-#     sleep 0.37
-
-#     /Users/q/bin/close_soundid
-#     sleep 0.37
-
-#     /opt/homebrew/bin/sendmidi dev "IAC Driver SID" cc 1 1
-#     sleep 0.37
-
-#     /opt/homebrew/bin/sendmidi dev "IAC Driver SID" cc 0 127
-#     sleep 0.37
-
-#     osascript -e 'set volume output volume 100'
-# fi
-
-# sleep 1.73
-
-# if [[ "$(/opt/homebrew/bin/SwitchAudioSource -c)" == "SoundID Reference" ]]; then
-#     /Users/q/bin/tmx_hotkey "f6"
-#     /usr/local/bin/brightness 0.470000
-# fi
-
-# sleep 3 # 1
-
-# # osascript -e 'quit app "foobar2000"' &>/dev/null
-# # sleep 0.1
-
-# sudo killall coreaudiod
-# #sleep 0.1
-# sleep 1
-
-# # /opt/homebrew/bin/yabai --restart-service
-# # 
-# # sleep 1
-# # 
-# # /opt/homebrew/bin/skhd -k "ctrl + shift - m"
-# # 
-# ###   sleep 1
-# ###   
-# ###   # /opt/homebrew/bin/sketchybar --reload # unten!
-# ###   
-# ###   # /bin/launchctl kickstart -k gui/$(id -u)/org.pqrs.service.agent.karabiner_console_user_server
-# ###   # /opt/homebrew/bin/skhd -k 'fn - y' && /opt/homebrew/bin/skhd -k 'ctrl + shift - m' && /bin/launchctl kickstart -k gui/$(id -u)/org.pqrs.service.agent.karabiner_console_user_server
-# ###   /opt/homebrew/bin/skhd -k 'fn - y' && \
-# ###   /opt/homebrew/bin/skhd -k 'ctrl + shift - m' && \
-# ###   /bin/launchctl kickstart -k "gui/$(id -u)/org.pqrs.service.agent.karabiner_console_user_server"
-
-# /opt/homebrew/bin/yabai -m config mouse_follows_focus off
-
-# # sleep 1 #sleep 0.73
-
-# # /opt/homebrew/bin/sketchybar --reload
-
-# sleep 3
-
-# /opt/homebrew/bin/skhd -k 'fn - y' && /opt/homebrew/bin/skhd -k 'ctrl + shift - m' && /bin/launchctl kickstart -k gui/$(id -u)/org.pqrs.service.agent.karabiner_console_user_server
-
-# # sleep 1
-
-# # # osascript -e 'quit app "foobar2000"' &>/dev/null
-# # killall foobar2000 &> /dev/null
-
-# # sleep 1
-
-# # killall AltTab &> /dev/null
-# # sleep 1
-# # open_or_focus "AltTab"
-
-# sleep 1
-
-# /opt/homebrew/bin/sketchybar --reload
-
-# # --------------------------------------------------------------------- MANUAL ONLY FROM NOW!
-
-# # #!/bin/bash
-
-# # LOCK=/tmp/custom_wake.lock
-
-# # cleanup() {
-# #     rm -rf "$LOCK"
-# #     /opt/homebrew/bin/yabai -m config mouse_follows_focus off
-# # }
-
-# # mkdir "$LOCK" 2>/dev/null || exit 0
-# # trap cleanup EXIT
-
-# # if [[ "$(stat -f '%Su' /dev/console)" == "loginwindow" ]]; then
-# #     exit 0
-# # fi
-
-# # sleep 3.7
-
-# # /opt/homebrew/bin/yabai -m config mouse_follows_focus on
-# # /opt/homebrew/bin/yabai -m display --focus next || /opt/homebrew/bin/yabai -m display --focus prev
-# # sleep 0.1
-# # /opt/homebrew/bin/yabai -m display --focus next || /opt/homebrew/bin/yabai -m display --focus prev
-# # sleep 0.1
-
-# # /opt/homebrew/bin/sketchybar --set audio drawing=off
-
-# # if [ "$(/opt/homebrew/bin/yabai -m query --displays | /opt/homebrew/bin/jq -r '.[0].uuid')" = "37D8832A-2D66-02CA-B9F7-8F30A301B230" ]; then
-# #     /opt/homebrew/bin/SwitchAudioSource -s "MacBook Pro Speakers" &>/dev/null
-# #     sleep 0.37
-# #     osascript -e 'set volume output volume 50'
-# # else
-# #     killall "SoundID Reference" &>/dev/null
-# #     sleep 0.1
-# #     open -a "SoundID Reference" &>/dev/null
-# #     sleep 4.9
-
-# #     /Users/q/bin/open_or_focus "SoundID Reference"
-# #     sleep 0.37
-
-# #     /Users/q/bin/close_soundid
-# #     sleep 0.37
-
-# #     /opt/homebrew/bin/sendmidi dev "IAC Driver SID" cc 1 1
-# #     sleep 0.37
-
-# #     /opt/homebrew/bin/sendmidi dev "IAC Driver SID" cc 0 127
-# #     sleep 0.37
-
-# #     osascript -e 'set volume output volume 100'
-# # fi
-
-# # sleep 1.73
-
-# # if [[ "$(/opt/homebrew/bin/SwitchAudioSource -c)" == "SoundID Reference" ]]; then
-# #     /Users/q/bin/tmx_hotkey "f6"
-# #     /usr/local/bin/brightness 0.470000
-# # fi
-
-# # sleep 1
-
-# # sudo killall coreaudiod
-# # sleep 0.1
-
-# # /opt/homebrew/bin/yabai --restart-service
-
-# # sleep 1
-
-# # /opt/homebrew/bin/skhd -k "ctrl + shift - m"
-
-# # sleep 1
-
-# # /opt/homebrew/bin/sketchybar --reload
-
-# # /bin/launchctl kickstart -k gui/$(id -u)/org.pqrs.service.agent.karabiner_console_user_server
-
-# #-----------------------------------------------------------------------------------------------------------------------
-
-# # #!/bin/bash
-
-# # # exec 200>/tmp/custom_wake.lock
-# # # flock -n 200 || exit 0
-
-# # # add change_and_focus_display two times to fix the "bug" with yabais display recognition and all in intricacies... soundid, ...
-
-# # trap 'yabai -m config mouse_follows_focus off' EXIT
-# # /opt/homebrew/bin/yabai -m config mouse_follows_focus on
-# # /opt/homebrew/bin/yabai -m display --focus next || yabai -m display --focus prev
-# # sleep 0.1
-# # /opt/homebrew/bin/yabai -m display --focus next || yabai -m display --focus prev
-# # sleep 0.1
-
-# # /opt/homebrew/bin/sketchybar --set audio drawing=off
-# # if [ "$(/opt/homebrew/bin/yabai -m query --displays | /opt/homebrew/bin/jq -r '.[0]."uuid"')" = "37D8832A-2D66-02CA-B9F7-8F30A301B230" ]; then
-# #     /opt/homebrew/bin/SwitchAudioSource -s "MacBook Pro Speakers" &> /dev/null
-# #     sleep 0.37 # 1
-# #     osascript -e "set volume output volume 50"
-# # else
-# #     killall "SoundID Reference" &> /dev/null
-# #     sleep 0.1
-# #     open -a "SoundID Reference" &> /dev/null
-# #     sleep 4.9 # 4.2 # 3.7
-# #     # /opt/homebrew/bin/SwitchAudioSource -s "SoundID Reference" &> /dev/null
-# #     /Users/q/bin/open_or_focus "SoundID Reference"
-# #     sleep 0.37
-# #     /Users/q/bin/close_soundid
-# #     sleep 0.37 # 1
-# #     /opt/homebrew/bin/sendmidi dev "IAC Driver SID" cc 1 1
-# #     sleep 0.37
-# #     /opt/homebrew/bin/sendmidi dev "IAC Driver SID" cc 0 127
-# #     sleep 0.37 # 1
-# #     osascript -e "set volume output volume 100"
-# # fi
-# # sleep 1.73 #0.37 # 0.17
-# # if [[ "$(/opt/homebrew/bin/SwitchAudioSource -c)" == "SoundID Reference" ]]; then
-# #     # /opt/homebrew/bin/skhd -k "shift + alt - previous"
-# #     /Users/q/bin/tmx_hotkey "f6"
-# #     /usr/local/bin/brightness 0.470000
-# # fi
-# # sleep 1 # .37 # 0.1
-# # sudo killall coreaudiod # what's systemsoundserverd doing?
-# # sleep 0.1
-# # /opt/homebrew/bin/yabai --restart-service
-# # sleep 1 # 0.73
-# # /opt/homebrew/bin/skhd -k "ctrl + shift - m" # restart mouseless
-# # sleep 1 # 1.73 # 3.7 # 7.3
-# # /opt/homebrew/bin/sketchybar --reload
-# # /bin/launchctl kickstart -k gui/$(id -u)/org.pqrs.service.agent.karabiner_console_user_server
-# # # sleep 1
-# # # /opt/homebrew/bin/sketchybar --reload

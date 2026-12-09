@@ -1,28 +1,15 @@
 #!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# del_empty_spaces — remove every space that has no real windows left.
+#
+# Sticky windows, Shottr and tooltips don't count as real windows (see
+# destroy_empty_spaces in lib/common.sh). Does nothing while a native-
+# fullscreen space exists, because yabai can't destroy spaces then.
+#
+# Called by: alt + cmd - 1 / 2  (skhd/window_space_and_display_management)
+#            thunderbird_badge
+# ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
-# yabai can't destroy spaces while a native-fullscreen space exists.
 has_native_fullscreen || destroy_empty_spaces
-# sleep 0.1
 sketchybar --update
-
-# #!/bin/bash
-
-# SPACES=$(yabai -m query --spaces)
-# IGNORED=$(yabai -m query --windows | jq '[.[] | select(."is-sticky" or .app == "Shottr") | .id]')
-# FULLSCREEN_COUNT=$(echo "$SPACES" | jq '[.[] | select(."is-native-fullscreen")] | length')
-# if [[ "$FULLSCREEN_COUNT" -eq 0 ]]; then
-#     echo "$SPACES" | jq -r --argjson ign "$IGNORED" '.[] | select((.windows - $ign) == []) | .index' | sort -nr | xargs -I {} yabai -m space {} --destroy
-# fi
-# # sleep 0.1
-# sketchybar --update
-
-# #!/bin/bash
-
-# SPACES=$(yabai -m query --spaces)
-# FULLSCREEN_COUNT=$(echo "$SPACES" | jq '[.[] | select(."is-native-fullscreen")] | length')
-# if [[ "$FULLSCREEN_COUNT" -eq 0 ]]; then
-#     echo "$SPACES" | jq -r '.[] | select(.windows == []) | .index' | sort -nr | xargs -I {} yabai -m space {} --destroy
-# fi
-# # sleep 0.1
-# sketchybar --update

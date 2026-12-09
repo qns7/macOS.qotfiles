@@ -166,7 +166,7 @@ ctrl - v : open_or_focus "Visual Studio Code"
     ctrl + cmd - v : open_or_focus "IINA"
     ctrl + alt - v : open -a "Windows App"; sleep 0.37; ~/bin/cliclick_focus
     ctrl + alt + cmd - v : skhd -k "hyper - v" # for obs virtual cam
-ctrl - b : thunderbird_badge # move one character backward (stock)
+ctrl - b : thunderbird_start # move one character backward (stock)
     ctrl + cmd - b : return
     ctrl + alt - b : return
     ctrl + alt + cmd - b : return

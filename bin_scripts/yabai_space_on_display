@@ -1,0 +1,42 @@
+#!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# yabai_space_on_display next|prev — go to the next/previous space of the
+#                                    current display only (wraps around).
+#
+# macOS's own "move left/right a space" crosses displays; this stays on one.
+# In Mission Control yabai can't switch spaces, so there it sends the system
+# shortcut instead (hyper - 1 / 2, set in System Settings).
+#
+# Bound to: alt + cmd - 1 / 2 and ctrl + alt + cmd - 1 / 2
+#           (skhd/window_space_and_display_management)
+# ─────────────────────────────────────────────────────────────────────────────
+source "$HOME/.config/lib/common.sh"
+
+case "${1:-}" in
+    next) MC_KEY="hyper - 0x13" ;;   # 0x13 = key 2
+    prev) MC_KEY="hyper - 0x12" ;;   # 0x12 = key 1
+    *) echo "usage: yabai_space_on_display next|prev" >&2; exit 1 ;;
+esac
+
+if [ -f /tmp/mission_control.open ]; then     # set by a yabai signal (yabairc)
+    skhd -k "$MC_KEY"
+    exit 0
+fi
+
+CURRENT_SPACE=$(yabai -m query --spaces --space | jq '.index')
+CURRENT_DISPLAY=$(yabai -m query --displays --display | jq '.index')
+SPACES=$(yabai -m query --spaces --display "$CURRENT_DISPLAY")
+ALL=$(echo "$SPACES" | jq ".[].index")
+
+# shellcheck disable=SC2086  # word splitting of the index lists is intended
+if [ "$1" = next ]; then
+    # first space after the current one, else wrap to the first
+    HIGHER=$(echo "$SPACES" | jq ".[] | select(.index > $CURRENT_SPACE) | .index")
+    if [ -n "$HIGHER" ]; then set -- $HIGHER; else set -- $ALL; fi
+    yabai -m space --focus "$1"
+else
+    # last space before the current one, else wrap to the last
+    LOWER=$(echo "$SPACES" | jq ".[] | select(.index < $CURRENT_SPACE) | .index")
+    if [ -n "$LOWER" ]; then set -- $LOWER; else set -- $ALL; fi
+    yabai -m space --focus "${@: -1}"
+fi

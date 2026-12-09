@@ -1,8 +1,17 @@
 #!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# show_desktop — macOS "Show Desktop", then put focus back in order.
+#
+# hyper - d is the system "Show Desktop" shortcut (System Settings). Afterwards
+# focus the window under the mouse; if there is none, click the middle of the
+# focused display's desktop instead (hold ctrl for its context menu: feature,
+# not bug).
+#
+# Bound to: ctrl + shift - d  (skhd/ctrl_hotkeys)
+# ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
 skhd -k "hyper - d"
 sleep 0.37
-# Focus the window under the mouse. If there is none, click the middle of the
-# focused display's desktop instead (hold ctrl for its context menu: feature, not bug).
-yabai -m window --focus mouse && cliclick_focus || cliclick "c:$(display_center)"
+# shellcheck disable=SC2015  # intended: also click the desktop if cliclick_focus fails
+yabai -m window --focus mouse && cliclick_focus || cliclick_at c "$(display_center)"

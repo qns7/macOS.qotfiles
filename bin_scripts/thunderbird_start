@@ -1,0 +1,35 @@
+#!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# thunderbird_start — open Thunderbird on a fresh space of the first display,
+#                     or jump to its main window if it's already running.
+#
+# On a cold start the app name in sketchybar is dimmed until Thunderbird is
+# up, then the unread badge is refreshed and leftover empty spaces removed.
+# Note: if ctrl is still held when Thunderbird opens, it sometimes shows no
+# emails — release the key quickly.
+#
+# Bound to: ctrl - b  (skhd/ctrl_hotkeys); also the badge item in sketchybar
+# ─────────────────────────────────────────────────────────────────────────────
+source "$HOME/.config/lib/common.sh"
+
+if ! pgrep -x thunderbird > /dev/null; then
+    sketchybar --set front_app icon.color="$COLOR_DIM"
+    yabai -m display --focus first
+    sleep 0.1
+    # create the space here instead of create_and_focus_new_space: that one
+    # clicks the desktop, which opens a context menu while ctrl is held
+    yabai -m space --create
+    yabai -m space --focus "$(yabai -m query --spaces --display | jq 'map(select(.["is-native-fullscreen"] == false))[-1].index')"
+    sleep 0.1
+    open_or_focus thunderbird
+    sleep 2
+    ~/.config/sketchybar/plugins/badge.sh
+    del_empty_spaces
+    sketchybar --set front_app icon.color="$COLOR_TEXT"
+else
+    # the main window, not a "Write:" compose window
+    yabai -m window --focus "$(yabai -m query --windows | jq -r '.[] | select(.app=="Thunderbird" and (.title | test("Write") | not)) | .id')"
+    open_or_focus thunderbird
+    sleep 0.1
+    cliclick_focus
+fi

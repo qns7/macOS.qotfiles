@@ -1,13 +1,20 @@
 #!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# threema_start — open Threema, or focus it if it's already running.
+#
+# On a cold start the app name in sketchybar is dimmed until Threema is up,
+# and the separate launcher process is quit afterwards.
+#
+# Bound to: ctrl - n  (skhd/ctrl_hotkeys)
+# ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
-TOQ=$(pgrep -x ThreemaDesktop)
-if [ -z "$TOQ" ]; then
-    sketchybar --set front_app icon.color=$COLOR_DIM
+if ! pgrep -x ThreemaDesktop > /dev/null; then
+    sketchybar --set front_app icon.color="$COLOR_DIM"
     open_or_focus "Threema Beta"
     sleep 3
     killall ThreemaDesktopLauncher
-    sketchybar --set front_app icon.color=$COLOR_TEXT
+    sketchybar --set front_app icon.color="$COLOR_TEXT"
 else
     open_or_focus "Threema Beta"
 fi

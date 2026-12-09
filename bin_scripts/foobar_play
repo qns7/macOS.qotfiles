@@ -1,23 +1,37 @@
 #!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# foobar_play — press foobar2000's play/pause button without leaving the
+#               current space or losing the mouse position.
+#
+# Brings foobar2000 forward, clicks 49 px above the bottom centre of its
+# window (where the play button sits), then returns to the previous space and
+# mouse position. Does nothing if foobar2000 isn't running.
+#
+# Bound to: ctrl + alt - a  (skhd/ctrl_hotkeys), alias fbplay
+# ─────────────────────────────────────────────────────────────────────────────
+source "$HOME/.config/lib/common.sh"
 
-/opt/homebrew/bin/yabai -m window --focus mouse >/dev/null 2>&1 || true
+yabai -m window --focus mouse >/dev/null 2>&1 || true
+
 pgrep -x foobar2000 && {
-  # killall mpv
-  OSPA=$(/opt/homebrew/bin/yabai -m query --spaces --space | /opt/homebrew/bin/jq -r '."index"')
-  OPOS=$(/opt/homebrew/bin/cliclick p)
-  open -a foobar2000
-  sleep 0.1
-  CLICLICK_DATA=$(/opt/homebrew/bin/yabai -m query --windows --window | /opt/homebrew/bin/jq -r '.frame | "c:\(.x + (.w/2) | floor),\(.y + .h - 49 | floor)"')
-  if [[ -z "$CLICLICK_DATA" ]]; then
-     /opt/homebrew/bin/yabai --restart-service, sleep 0.37; /opt/homebrew/bin/sketchybar --update # /Users/q/bin/custom_wake
-                       # "yabai: '--restart-service,' is not a valid option!"" ???
-  else
-    /opt/homebrew/bin/cliclick "$CLICLICK_DATA"
-  fi
-  sleep 0.01
-  /opt/homebrew/bin/yabai -m space --focus "$OSPA"
-  /opt/homebrew/bin/cliclick m:"$OPOS"
-  [[ $(/opt/homebrew/bin/yabai -m query --spaces --space | /opt/homebrew/bin/jq -r '.windows | length') == 0 ]] && /opt/homebrew/bin/cliclick c:. && osascript -e 'tell application "System Events" to set visible of every process whose visible is false to true'
-  sleep 0.01
-  /opt/homebrew/bin/sketchybar --update
+    PREV_SPACE=$(yabai -m query --spaces --space | jq -r '."index"')
+    PREV_MOUSE=$(cliclick p)
+
+    open -a foobar2000
+    sleep 0.1
+    PLAY_BUTTON=$(yabai -m query --windows --window | jq -r '.frame | "c:\(.x + (.w/2) | floor),\(.y + .h - 49 | floor)"')
+    if [[ -z "$PLAY_BUTTON" ]]; then
+        # yabai lost track of the window: restart it and refresh the bar
+        yabai --restart-service; sleep 0.37; sketchybar --update
+    else
+        cliclick "$PLAY_BUTTON"
+    fi
+    sleep 0.01
+
+    yabai -m space --focus "$PREV_SPACE"
+    cliclick m:"$PREV_MOUSE"
+    # back on an empty space: show the desktop instead of a hidden app
+    [[ $(yabai -m query --spaces --space | jq -r '.windows | length') == 0 ]] && reveal_desktop
+    sleep 0.01
+    sketchybar --update
 }

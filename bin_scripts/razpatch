@@ -1,16 +1,27 @@
 #!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# razpatch — patch yabai's scripting-addition loader so it loads again.
+#
+# Finds the architecture slice whose CPU subtype capability byte is 0x81,
+# changes it to 0x80 both in the fat header and in that slice's Mach-O header,
+# and re-signs the file ad hoc. Run after a macOS update if yabai's scripting
+# addition stops working.
+#
+# Run as: sudo razpatch  (writes to /Library/ScriptingAdditions)
+# ─────────────────────────────────────────────────────────────────────────────
 
 patch_caps() {
     [ ! -f "$1" ] && echo "Error: '$1' not found" && return 1
 
-    # Get index (I) and offset (O) for caps 0x81
-    read I O <<< $(otool -f "$1" | awk '/architecture/{i=$2} /capabilities 0x81/{f=1} f&&/offset/{print i, $2; exit}')
+    # index (I) of the architecture and file offset (O) of its slice
+    read -r I O <<< "$(otool -f "$1" | awk '/architecture/{i=$2} /capabilities 0x81/{f=1} f&&/offset/{print i, $2; exit}')"
 
     if [ -n "$O" ]; then
-        # Patch Fat (offset+4) and Mach-O (slice+11) -> 0x80
+        # fat_arch entry I: 8-byte fat header + 20 bytes per entry, capability byte at +4
         printf '\x80' | dd of="$1" bs=1 seek=$((8 + I*20 + 4)) count=1 conv=notrunc 2>/dev/null
+        # the slice's own Mach-O header: capability byte at +11
         printf '\x80' | dd of="$1" bs=1 seek=$((O + 11)) count=1 conv=notrunc 2>/dev/null
-        
+
         echo "Patched $1 (Arch $I). Resigning..."
         codesign -f -s - "$1" &>/dev/null
     else

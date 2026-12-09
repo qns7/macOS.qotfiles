@@ -1,4 +1,12 @@
 #!/bin/zsh
+# ─────────────────────────────────────────────────────────────────────────────
+# yt-clip.sh — download the URL on the clipboard with yt-dlp in a new iTerm
+#              window, which closes itself when done.
+#
+# `ytc` is a function in .zshrc (yt-dlp, best quality, to ~/Desktop).
+#
+# Bound to: ctrl + shift - y  (skhd/ctrl_hotkeys copies the browser URL first)
+# ─────────────────────────────────────────────────────────────────────────────
 osascript <<'OSA'
 tell application "iTerm"
   activate
@@ -8,12 +16,3 @@ tell application "iTerm"
   end tell
 end tell
 OSA
-
-# #!/bin/zsh
-# export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-# url="$(pbpaste)"
-# if yt-dlp -f "bv*+ba/b" -P ~/Desktop/ --cookies-from-browser firefox "$url"; then
-#   osascript -e 'display notification "done" with title "yt-dlp"'
-# else
-#   osascript -e 'display notification "failed" with title "yt-dlp"'
-# fi

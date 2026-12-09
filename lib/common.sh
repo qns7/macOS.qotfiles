@@ -76,11 +76,16 @@ display_center() {
             | .frame | "\((.x + .w / 2) | floor),\((.y + .h / 2 + $dy) | floor)"'
 }
 
+# cliclick_at <action> <x,y> — run a cliclick action (m = move, c = click)
+# at absolute coordinates. The "=" keeps negative coordinates (a display left
+# of or above the main one) from being read as a relative move.
+cliclick_at() { cliclick "$1:=${2%,*},=${2#*,}"; }
+
 # center_cursor_on_display [selector] — move the mouse to a display's centre.
 center_cursor_on_display() {
     local pos
     pos=$(display_center "${1:-}")
-    [[ -n "$pos" ]] && cliclick "m:$pos"
+    [[ -n "$pos" ]] && cliclick_at m "$pos"
 }
 
 # visible_space_is_empty <display> — no windows on the display's visible space.

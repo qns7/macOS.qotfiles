@@ -1,10 +1,22 @@
 #!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# close_soundid — close the (focused) SoundID Reference window and put the
+#                 mouse back where it was.
+#
+# Clicks the window's close button, 14 px in from its top-left corner.
+# SoundID keeps running in the background and keeps processing audio.
+#
+# Called by: ctrl + cmd - w in SoundID (skhd), custom_wake, the audio item
+#            in sketchybar
+# ─────────────────────────────────────────────────────────────────────────────
+source "$HOME/.config/lib/common.sh"
 
-OPOS=$(cliclick p: | tr -d '[:space:]')
-SIDPOS=$(yabai -m query --windows --window)
-SIDPOS_X=$(echo "$SIDPOS" | jq '.frame.x | floor')
-SIDPOS_Y=$(echo "$SIDPOS" | jq '.frame.y | floor')
-cliclick c:$((SIDPOS_X + 14)),$((SIDPOS_Y + 14))
+PREV_MOUSE=$(cliclick p: | tr -d '[:space:]')
+WINDOW=$(yabai -m query --windows --window)
+WIN_X=$(echo "$WINDOW" | jq '.frame.x | floor')
+WIN_Y=$(echo "$WINDOW" | jq '.frame.y | floor')
+
+cliclick c:$((WIN_X + 14)),$((WIN_Y + 14))
 sleep 0.1
-cliclick m:$OPOS
+cliclick m:"$PREV_MOUSE"
 cliclick_focus

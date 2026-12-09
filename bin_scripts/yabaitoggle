@@ -1,17 +1,36 @@
 #!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# yabaitoggle "<command>" — flip a setting that the command prints when run
+#                           without a value and sets when given one.
+#
+#   on ↔ off,  1.0000 ↔ 0.0000
+#
+# Used for yabai's menu bar opacity. When it is switched to 1.0000 (macOS
+# menu bar visible) the mouse is moved along the top edge of the focused
+# display.
+#
+# Called by: the week and sec_dot items in sketchybar
+# ─────────────────────────────────────────────────────────────────────────────
+source "$HOME/.config/lib/common.sh"
 
-if [ "$($1)" = "on" ]; then
-    $1 off
-elif [ "$($1)" = "off" ]; then
-    $1 on
-elif [ "$($1)" = "1.0000" ]; then
-    $1 0.0000
-    # /Users/q/bin/cliclick_focus
-else
-    $1 1.0000
-    # sleep 0.37
-    /opt/homebrew/bin/cliclick m:"$(/opt/homebrew/bin/yabai -m query --displays | jq -r '.[] | select(.["has-focus"] == true) | "\((.frame.x + .frame.w - 149) | floor),\((.frame.y) | floor)"')" # ; sleep 0.37; cliclick c:.    
-    /opt/homebrew/bin/cliclick m:"$(/opt/homebrew/bin/yabai -m query --displays | jq -r '.[] | select(.["has-focus"] == true) | "\((.frame.x + .frame.w - 149) | floor),\((.frame.y + 37) | floor)"')"
-    sleep 0.37
-    /opt/homebrew/bin/cliclick m:"$(/opt/homebrew/bin/yabai -m query --displays | jq -r '.[] | select(.["has-focus"] == true) | "\((.frame.x + .frame.w - 167) | floor),\((.frame.y) | floor)"')"
-fi
+CMD=$1
+
+# mouse_to_top <x offset from the right edge> <y> — on the focused display
+mouse_to_top() {
+    cliclick m:"$(yabai -m query --displays | jq -r --argjson dx "$1" --argjson dy "$2" \
+        '.[] | select(.["has-focus"] == true) | "\((.frame.x + .frame.w - $dx) | floor),\((.frame.y + $dy) | floor)"')"
+}
+
+# shellcheck disable=SC2086  # $CMD is a whole command line on purpose
+case "$($CMD)" in
+    on)     $CMD off ;;
+    off)    $CMD on ;;
+    1.0000) $CMD 0.0000 ;;
+    *)
+        $CMD 1.0000
+        mouse_to_top 149 0
+        mouse_to_top 149 37
+        sleep 0.37
+        mouse_to_top 167 0
+        ;;
+esac

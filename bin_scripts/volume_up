@@ -1,4 +1,10 @@
 #!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# volume_up — turn the output volume up to the next of 16 fixed steps
+#             (the same steps as the macOS volume keys).
+#
+# Not bound in skhd or Karabiner (the README lists alt - f12).
+# ─────────────────────────────────────────────────────────────────────────────
 
 steps=(0 6 13 19 25 31 38 44 50 56 63 69 75 81 88 94 100)
 current_volume=$(osascript -e "output volume of (get volume settings)")

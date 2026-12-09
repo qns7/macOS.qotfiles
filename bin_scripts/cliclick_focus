@@ -1,41 +1,18 @@
 #!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# cliclick_focus [window id] — move the mouse to the centre of a window
+#                              (default: the focused window).
+#
+# yabai's focus follows the mouse, so after a keyboard action this puts mouse
+# and focus back together. Without a window (empty space) the mouse goes to
+# the centre of the focused display instead.
+#
+# Called by: most window/space hotkeys (skhd, Karabiner) and many scripts.
+# ─────────────────────────────────────────────────────────────────────────────
+source "$HOME/.config/lib/common.sh"
 
-YABAI=/opt/homebrew/bin/yabai
-JQ=/opt/homebrew/bin/jq
-CLICLICK=/opt/homebrew/bin/cliclick
+POS=$(yabai -m query --windows --window ${1:+"$1"} 2>/dev/null \
+    | jq -r '.frame | "\(.x + (.w/2) | floor),\(.y + (.h/2) | floor)"' 2>/dev/null)
+[[ -z "$POS" ]] && POS=$(display_center)
 
-ID="$1"
-FILTER='.frame | "=\(.x + (.w/2) | floor),=\(.y + (.h/2) | floor)"'
-
-POS=$($YABAI -m query --windows --window $ID 2>/dev/null | $JQ -r "$FILTER" 2>/dev/null)
-
-if [ -z "$POS" ]; then
-    POS=$($YABAI -m query --displays --display 2>/dev/null | $JQ -r "$FILTER")
-fi
-
-$CLICLICK "m:$POS"
-
-
-
-
-
-
-# #!/bin/bash
-
-# if ! /opt/homebrew/bin/cliclick "$(/opt/homebrew/bin/yabai -m query --windows --window | /opt/homebrew/bin/jq -r '.frame | "m:\(.x + (.w/2) | floor),\(.y + (.h/2) | floor)"')"; then
-#     # FIX: was hardcoded UUID check + hardcoded per-display coordinates.
-#     # Replaced with dynamic center computation from the focused display frame —
-#     # works regardless of display count, arrangement, or UUID changes.
-#     # DISPLAYS=$(/opt/homebrew/bin/yabai -m query --displays)
-#     # NUM_DISPLAYS=$(echo "$DISPLAYS" | /opt/homebrew/bin/jq length)
-#     # CURRENT_DISPLAY=$(echo "$DISPLAYS" | /opt/homebrew/bin/jq -r '.[] | select(.["has-focus"] == true) | .uuid')
-#     # if [[ $NUM_DISPLAYS -eq 1 ]]; then
-#     #     /opt/homebrew/bin/cliclick m:900,603
-#     # elif [[ $CURRENT_DISPLAY == "37D8832A-2D66-02CA-B9F7-8F30A301B230" ]]; then
-#     #     /opt/homebrew/bin/cliclick m:3460,603
-#     # else
-#     #     /opt/homebrew/bin/cliclick m:1280,720
-#     # fi
-#     /opt/homebrew/bin/cliclick "$(/opt/homebrew/bin/yabai -m query --displays --display \
-#         | /opt/homebrew/bin/jq -r '.frame | "m:\(.x + (.w/2) | floor),\(.y + (.h/2) | floor)"')"
-# fi
+cliclick_at m "$POS"

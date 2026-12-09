@@ -1,4 +1,13 @@
 #!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# tmix-feedback-listener — keep the TotalMix fader position up to date.
+#
+# Listens to TotalMix's MIDI feedback (pitch bend on channel 1) and writes
+# every value to the state file that tmix-volume reads. Restarts receivemidi
+# if it exits.
+#
+# Started by: launchagents/com.tmix.feedback.plist (KeepAlive)
+# ─────────────────────────────────────────────────────────────────────────────
 
 STATE="$HOME/.config/tmix-volume/current"
 LOCK="$HOME/.config/tmix-volume/lock"

@@ -1,8 +1,17 @@
 #!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# radio — start/stop the favourite radio station (mpv in the background).
+#
+# The radio item in sketchybar reads the same PID file to show the state.
+#
+# Bound to: ctrl + shift - r  (skhd/ctrl_hotkeys)
+# ─────────────────────────────────────────────────────────────────────────────
+source "$HOME/.config/lib/common.sh"
 
-RADIO_URL="https://liveradio.swr.de/sw282p3/swr2/"
-# RADIO_URL="https://st01.sslstream.dlf.de/dlf/01/high/aac/stream.aac?aggregator=web"
+RADIO_URL="https://liveradio.swr.de/sw282p3/swr2/"                        # SWR2
+# RADIO_URL="https://st01.sslstream.dlf.de/dlf/01/high/aac/stream.aac?aggregator=web"   # Deutschlandfunk
 PID_FILE="/tmp/mpv_radio.pid"
+
 if [[ -f "$PID_FILE" ]] && ps -p "$(cat "$PID_FILE")" > /dev/null 2>&1; then
     kill -INT "$(cat "$PID_FILE")" 2>/dev/null
     rm -f "$PID_FILE"
@@ -10,5 +19,4 @@ else
     nohup mpv --audio-display=no --volume=100 "$RADIO_URL" > /dev/null 2>&1 &
     echo $! > "$PID_FILE"
 fi
-# ~/.config/sketchybar/plugins/radio.sh
 exit 0
