@@ -94,8 +94,13 @@ done
 desk=1
 t 5 yabai -m query --displays 2>/dev/null | jq -e --arg u "$BUILTIN_DISPLAY_UUID" 'length == 1 and .[0].uuid == $u' >/dev/null 2>&1 && desk=0
 
-# The Babyface sometimes doesn't show up after sleep until coreaudiod restarts.
-# If it still isn't there, fall back to the laptop settings.
+# Restarting coreaudiod fixes (at least) two problems:
+#   • a glitch between the Babyface and SoundID Reference that needs a reset
+#     when the interface is connected or disconnected
+#   • SoundID Reference sometimes losing its connection to Core Audio
+# Here it runs at the desk when the Babyface isn't listed as an output within
+# 10 s (or every time with FORCE_COREAUDIO_RESTART=1). If the Babyface still
+# isn't there afterwards, fall back to the laptop settings.
 if (( desk )); then
     if (( FORCE_COREAUDIO_RESTART )) || ! wait_for 10 has_output "$RME_PATTERN"; then
         restart_coreaudio
