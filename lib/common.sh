@@ -29,6 +29,10 @@ BUILTIN_DISPLAY_UUID="37D8832A-2D66-02CA-B9F7-8F30A301B230"   # the MacBook's ow
 # sketchybar, so its usable centre sits lower than its geometric centre.
 BUILTIN_DISPLAY_Y_OFFSET=19
 KEYLIGHT_URL="http://192.168.178.42:9123/elgato/lights"         # Elgato Key Light REST API
+# Elgato Control Center: since a recent update a menu-bar-only app named "ControlCenter" —
+# same process name as macOS's own Control Center, so always match by path.
+ELGATO_APP_ID=com.corsair.ControlCenter
+ELGATO_APP_EXE="/Applications/ControlCenter.app/Contents/MacOS/ControlCenter"
 
 # ── colours (sketchybar format 0xAARRGGBB) ───────────────────────────────────
 # Lower-case on purpose: `sketchybar --query` returns them like this, so they

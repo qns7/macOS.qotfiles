@@ -1,5 +1,5 @@
 #!/bin/bash
-# elgato — Elgato Control Center
+# elgato — Elgato Control Center (app "ControlCenter", menu bar only)
 
 sketchybar --add item elgato right \
            --set elgato script="$PLUGIN_DIR/elgato.sh" \

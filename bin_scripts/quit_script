@@ -63,9 +63,9 @@ case "$CURRENT_APP_ALT" in
     "calibre")
         killall calibre &> /dev/null
         ;;
-    "Elgato Control Center")
+    "Elgato Control Center"|"ControlCenter")   # old / new name of the Elgato app
         sketchybar --set elgato icon.color="$COLOR_DIM"
-        killall "Elgato Control Center" &> /dev/null
+        pkill -f "$ELGATO_APP_EXE"     # by path: never touches macOS's own Control Center
         ;;
     "Mouseless")                             # restart instead of quit
         killall mouseless &> /dev/null

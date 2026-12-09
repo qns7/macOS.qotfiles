@@ -6,7 +6,7 @@ source "$HOME/.config/lib/common.sh"
 
 sleep 3   # give an app a click just started or quit time to show up in (or vanish from) pgrep
 
-STATUS=$(pgrep -x "Elgato Control Center")
+STATUS=$(pgrep -f "$ELGATO_APP_EXE")
 
 if [ "$STATUS" = "" ]; then
     sketchybar --set elgato icon.color="$COLOR_DIM"
