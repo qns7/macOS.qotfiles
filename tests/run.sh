@@ -18,7 +18,7 @@
 # Nothing moves on screen, nothing is launched. The two logs are compared;
 # read-only queries are ignored when only their number differs.
 #
-# Script options:  ARGS="…" (arguments), OLD=<path> / OLDARGS="…" (compare
+# Script options:  ARGS="…" (arguments, split like the shell: ARGS='"two words"'), OLD=<path> / OLDARGS="…" (compare
 #                  against a different old file, e.g. after a rename or merge)
 # Fake state:      FRONT_APP, PGREP_RUNNING, MOUSE_POS, MOUSE_DISPLAY, AUDIO_OUT,
 #                  AUDIO_DEVICES, VOLUME, YABAI_FAIL, KEYLIGHT_JSON, … (see stubs/)
@@ -52,7 +52,8 @@ prep() {
         -e 's#/Applications/Karabiner-Elements\.app/Contents/Helpers/karabiner_cli#karabiner_cli#g' \
         -e "s#/tmp/#$WORK/tmp/#g" \
         > "$1"
-    if grep -vE '^\s*#' "$1" | grep -vE 'common\.sh|df -H' \
+    # (the rewritten /tmp paths point into $WORK, which may be under /Users)
+    if grep -vE '^\s*#' "$1" | grep -vE 'common\.sh|df -H' | sed "s#$WORK/tmp/##g" \
         | grep -nE '(/opt/|/usr/local/|/Users/|/Library/|/System/|/Applications/|~/|\$HOME/)'; then
         echo "GATE  $1: a full path to a real program is left — not running it"
         return 2
@@ -83,10 +84,12 @@ check_script() {
         : > "$WORK/$v.log"
         if [[ ! -s "$WORK/$v/$name" ]]; then echo "(no $v version)" > "$WORK/$v.log"; continue; fi
         if [[ $v == old && "$old" != "$file" ]]; then a=$oldargs; else a=$args; fi
-        # shellcheck disable=SC2086  # $a holds several arguments on purpose
+        # split like the shell does, so ARGS='"Visual Studio Code"' stays one argument
+        argv=()
+        [[ -n "$a" ]] && eval "argv=($a)"
         env -i HOME="$HOME" PATH="$TESTS/stubs:/usr/bin:/bin:/usr/sbin:/sbin" \
             LOG="$WORK/$v.log" FIX="$TESTS/fixtures/$scen" "$@" \
-            perl -e 'alarm 20; exec @ARGV' bash "$WORK/$v/$name" $a >> "$WORK/$v.log" 2>&1
+            perl -e 'alarm 20; exec @ARGV' bash "$WORK/$v/$name" ${argv[@]+"${argv[@]}"} >> "$WORK/$v.log" 2>&1
         rc=$?
         # wait for background jobs the script started (they keep writing to the log)
         for _ in $(seq 1 300); do pgrep -f "$WORK/$v/$name" > /dev/null || break; sleep 0.1; done
