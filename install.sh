@@ -53,8 +53,17 @@ for script in "$REPO"/bin_scripts/*; do
     esac
 done
 
-echo "swift tools (sources; build with: swiftc <file>.swift -o <name>)"
+echo "swift tools (sources; built here if the binary is missing)"
 link tools/capslock_off/capslock_off.swift      "$HOME/Developer/APPS/capslock_off/capslock_off.swift"
+# click_kb (sketchybar) runs the binary
+CAPSLOCK_OFF="$HOME/Developer/APPS/capslock_off/capslock_off"
+if [[ ! -x "$CAPSLOCK_OFF" ]]; then
+    if command -v swiftc > /dev/null && swiftc "$CAPSLOCK_OFF.swift" -o "$CAPSLOCK_OFF"; then
+        echo "  built      $CAPSLOCK_OFF"
+    else
+        echo "  NOT BUILT  $CAPSLOCK_OFF — needs swiftc (xcode-select --install)"
+    fi
+fi
 
 echo "launch agents (copied: launchd wants real files and doesn't know \$HOME)"
 # The repo copies contain full paths like /Users/<name>/bin/…; on another
