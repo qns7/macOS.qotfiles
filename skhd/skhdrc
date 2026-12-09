@@ -58,16 +58,16 @@ space [
 # DeepL: cmd - s swaps the languages, cmd - d deletes the translated text.
 # Foobar2000: cmd - d focuses the library, cmd - f the search field.
 cmd - s [
-    "DeepL" : cliclick $(yabai -m query --windows --window | jq -r '.frame | "c:\(.x + (.w/2) - 10 | floor),\(.y + 210 | floor)"')
+    "DeepL" : cliclick $(yabai -m query --windows --window | jq -r '.frame | "c:=\(.x + (.w/2) - 10 | floor),=\(.y + 210 | floor)"')
     * ~
 ]
 cmd - d [
-    "DeepL" : cliclick $(yabai -m query --windows --window | jq -r '.frame | "c:\(.x + (.w/2) - 47 | floor),\(.y + 270 | floor)"')
-    "Foobar2000" : sleep 0.21; cliclick $(yabai -m query --windows --window | jq -r '.frame | "c:\(.x + (.w*3/4) | floor),\(.y + (.h/2) | floor)"')
+    "DeepL" : cliclick $(yabai -m query --windows --window | jq -r '.frame | "c:=\(.x + (.w/2) - 47 | floor),=\(.y + 270 | floor)"')
+    "Foobar2000" : sleep 0.21; cliclick $(yabai -m query --windows --window | jq -r '.frame | "c:=\(.x + (.w*3/4) | floor),=\(.y + (.h/2) | floor)"')
     * ~
 ]
 cmd - f [
-    "Foobar2000" : cliclick $(yabai -m query --windows --window | jq -r '.frame | "c:\(.x + (.w*3/4) | floor),\(.y + .h - 95 | floor)"')
+    "Foobar2000" : cliclick $(yabai -m query --windows --window | jq -r '.frame | "c:=\(.x + (.w*3/4) | floor),=\(.y + .h - 95 | floor)"')
     * ~
 ]
 alt + cmd - down [   # Finder: open the selected folders in new windows
