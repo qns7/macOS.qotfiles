@@ -50,3 +50,6 @@ karabiner/automatic_backups/
 tmix-volume/
 # compiled sketchybar helper (build it from sketchybar/clock.c)
 sketchybar/clock
+
+# Python byte-code caches (py_compile, imports) — never commit
+__pycache__/
