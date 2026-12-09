@@ -19,10 +19,14 @@ VERSION=1.3.1
 BUILD=5
 MIN_MACOS=10.15
 
-rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS"
+# build in a temp folder, replace the app only when everything worked: a
+# failed build must not leave an empty DragScroll.app behind
+STAGE=$(mktemp -d)
+trap 'rm -rf "$STAGE"' EXIT
+NEW="$STAGE/DragScroll.app"
+mkdir -p "$NEW/Contents/MacOS"
 clang -O2 -Wall -mmacosx-version-min="$MIN_MACOS" -framework ApplicationServices \
-      "$HERE/DragScroll/main.c" -o "$APP/Contents/MacOS/DragScroll"
+      "$HERE/DragScroll/main.c" -o "$NEW/Contents/MacOS/DragScroll"
 sed -e "s/\$(DEVELOPMENT_LANGUAGE)/en/" \
     -e "s/\$(EXECUTABLE_NAME)/DragScroll/" \
     -e "s/\$(PRODUCT_BUNDLE_IDENTIFIER)/$BUNDLE_ID/" \
@@ -31,7 +35,9 @@ sed -e "s/\$(DEVELOPMENT_LANGUAGE)/en/" \
     -e "s/\$(MARKETING_VERSION)/$VERSION/" \
     -e "s/\$(CURRENT_PROJECT_VERSION)/$BUILD/" \
     -e "s/\$(MACOSX_DEPLOYMENT_TARGET)/$MIN_MACOS/" \
-    "$HERE/DragScroll/Info.plist" > "$APP/Contents/Info.plist"
-plutil -lint -s "$APP/Contents/Info.plist"
-codesign --force --sign - "$APP"
+    "$HERE/DragScroll/Info.plist" > "$NEW/Contents/Info.plist"
+plutil -lint -s "$NEW/Contents/Info.plist"
+codesign --force --sign - "$NEW"
+rm -rf "$APP"
+mv "$NEW" "$APP"
 echo "built $APP"
