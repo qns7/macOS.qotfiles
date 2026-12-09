@@ -143,7 +143,7 @@ check_shell() {
     git -C "$REPO" show "$REF:zsh_configs/.zprofile" > "$WORK/zold/.zprofile"
     cp "$REPO/zsh_configs/.zshrc" "$REPO/zsh_configs/.zprofile" "$WORK/znew/"
     local snapshot='print "== ALIASES"; alias | sort
-        print "== FUNCTIONS"; for f in ${(ok)functions}; do print "-- $f"; functions $f; done
+        print "== FUNCTIONS"; for f in ${(ok)functions}; do print -r -- "-- $f"; functions $f; done
         print "== PATH"; print -l $path; print "== OPTIONS"; setopt'
     for v in zold znew; do
         ZDOTDIR="$WORK/$v" zsh -l -i -c "$snapshot" > "$WORK/$v.txt" 2>&1
