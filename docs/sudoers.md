@@ -16,6 +16,6 @@ echo "$(whoami) ALL=(root) NOPASSWD: sha256:$(shasum -a 256 $(which yabai) | cut
 
 ## coreaudiod restart (used by `custom_wake`)
 
-`bin_scripts/custom_wake` runs `sudo -n killall coreaudiod` when the audio interface is not
-detected after waking. `-n` means "never ask for a password": without a matching NOPASSWD
+`bin_scripts/custom_wake` runs `sudo -n killall coreaudiod` on every run (after waking), to
+reset the Babyface ↔ SoundID Reference connection. `-n` means "never ask for a password": without a matching NOPASSWD
 rule the restart silently fails and the rest of the script carries on.

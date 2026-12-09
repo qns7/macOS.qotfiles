@@ -88,7 +88,7 @@ fn + alt - tab : skhd -k "hyper - tab"; sleep 0.07; win_grid fill; sketchybar --
 #  but it was buggy with Firefox / LibreOffice Writer — it's in git history)
 
 # ── System Settings → Keyboard → Keyboard Shortcuts (changed there) ─────────
-#  Launchpad & Dock      Show Launchpad: hyper - l (was: none)
+#  Launchpad & Dock      Show Launchpad: hyper - l (was: none) — switched off now
 #  Mission Control       Application windows: hyper - ^ (skhd sends it on alt + cmd - ^; was: ctrl - down)
 #                        Show Desktop: hyper - d (was: F11)
 #                        Move left / right a space: hyper - 1 / 2 (was: ctrl - left / right)
@@ -96,7 +96,7 @@ fn + alt - tab : skhd -k "hyper - tab"; sleep 0.07; win_grid fill; sketchybar --
 #  Keyboard              Move focus to next window: hyper - tab (was: cmd - `)
 #                        Show contextual menu: ctrl - return (kept)
 #  Screenshots           Save screen as file: hyper - y (was: shift + cmd - 3)
-#                        Save selection as file: hyper - x (was: shift + cmd - 4)
+#                        Save selection as file: hyper - x (was: shift + cmd - 4) — switched off now (hyper - x = Shottr)
 #                        Screenshot options: hyper - < 
 #                        (as files, so the thumbnail can be dragged; space still works)
 #  Services              3 hotkeys + 5 context-menu items ("Make Sticky Note" removed)

@@ -7,7 +7,7 @@
 # fullscreen space exists, because yabai can't destroy spaces then.
 #
 # Called by: alt + cmd - 1 / 2  (skhd/window_space_and_display_management)
-#            thunderbird_badge
+#            thunderbird_start
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
