@@ -1,0 +1,29 @@
+# Server-side safety net for this public repo: runs on every push and pull
+# request, also when the local pre-commit hook was skipped or isn't set up.
+#   tests/lint.sh — bash -n, shellcheck, launchd PATH, cliclick, JSON/plist
+#   gitleaks      — secrets and private data in the whole history (.gitleaks.toml)
+name: checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: macos-latest        # same /bin/bash 3.2 and plutil as on the Mac
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0         # gitleaks scans the full history
+      - name: Install shellcheck and gitleaks
+        run: brew install shellcheck gitleaks
+      - name: Static checks
+        run: tests/lint.sh
+      - name: Secret scan
+        run: gitleaks git --no-banner --redact --config .gitleaks.toml .
