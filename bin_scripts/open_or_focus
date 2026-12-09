@@ -41,6 +41,26 @@ case "$APP_BASE" in
     *)                    YABAI_NAMES=("$APP_BASE") ;;
 esac
 
+# The newest call wins: an older call's background re-check (focus_window)
+# stops when it sees that another open_or_focus has started since.
+LAST_CALL=/tmp/open_or_focus.last
+echo $$ > "$LAST_CALL"
+
+# any_case <name> — a regex for yabai's signal filter (case-sensitive) that
+# matches the name in any upper/lower case: REAPER, Reaper, …
+any_case() {
+    local name=$1 out="" c lc uc lower upper i
+    lower=$(tr '[:upper:]' '[:lower:]' <<< "$name")
+    upper=$(tr '[:lower:]' '[:upper:]' <<< "$name")
+    for ((i = 0; i < ${#name}; i++)); do
+        c=${name:i:1} lc=${lower:i:1} uc=${upper:i:1}
+        if [[ "$lc" != "$uc" ]]; then out+="[$lc$uc]"
+        elif [[ "$c" == [.\[\]\(\)*+?^\$\|\\] ]]; then out+="\\$c"
+        else out+="$c"; fi
+    done
+    echo "$out"
+}
+
 # ── helpers ─────────────────────────────────────────────────────────────────
 is_running() {
     osascript -e "application \"$APP\" is running" 2>/dev/null | grep -q "true"
@@ -66,7 +86,6 @@ space_is_current() {
 # mouse onto it; retry once right away and once more in the background.
 # The background retry is skipped if another open_or_focus ran in between
 # (switching apps quickly must not pull the focus back to this one).
-LAST_CALL=/tmp/open_or_focus.last
 focus_window() {
     local id="$1" info space sticky
     info=$(yabai -m query --windows --window "$id" 2>/dev/null)
@@ -94,7 +113,6 @@ focus_window() {
 
     is_ready "$id" && cliclick_focus "$id"
 
-    echo $$ > "$LAST_CALL"
     (
         sleep 0.3
         [[ "$(cat "$LAST_CALL" 2>/dev/null)" == "$$" ]] || exit 0
@@ -145,11 +163,12 @@ else
     # shellcheck disable=SC2016  # $YABAI_WINDOW_ID is filled in by yabai when the signal fires
     yabai -m signal --add \
         event=window_created \
-        app="${YABAI_NAMES[0]}" \
+        app="$(any_case "${YABAI_NAMES[0]}")" \
         label="open_or_focus_once" \
         action='yabai -m signal --remove open_or_focus_once; \
                 sleep 0.1; \
                 yabai -m window --focus $YABAI_WINDOW_ID; \
                 $HOME/bin/cliclick_focus $YABAI_WINDOW_ID'
-    open -a "$APP"
+    # app not found: don't leave the signal waiting for the next window
+    open -a "$APP" || yabai -m signal --remove "open_or_focus_once" 2>/dev/null
 fi
