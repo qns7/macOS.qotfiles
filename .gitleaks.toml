@@ -27,5 +27,5 @@ regex = '''(?i)\b\w*(?:pass|passwd|password|pwd)\w*["']?\s*[:=]\s*["'][^"'$\s]{4
 
 [[rules]]
 id = "hardcoded-password-unquoted"
-description = "password / passwd key with an unquoted value on its own line (env, YAML)"
-regex = '''(?im)^\s*(?:export\s+)?[\w.-]*(?:password|passwd)[\w.-]*\s*[:=]\s*[^\s"'$#{}()]{4,}\s*$'''
+description = "password / passwd / *_pass key with an unquoted value on its own line (env, YAML)"
+regex = '''(?im)^\s*(?:export\s+)?(?:[\w.-]*(?:password|passwd)[\w.-]*|(?:[\w.-]*[_.-])?pass)\s*[:=]\s*[^\s"'$#{}()]{4,}\s*$'''
