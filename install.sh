@@ -33,6 +33,11 @@ link() {
     echo "  linked     $dst"
 }
 
+# the secret scan first, so it is active even if a later step fails
+echo "git"
+git -C "$REPO" config core.hooksPath githooks
+echo "  pre-commit secret scan active"
+
 echo "shell"
 link zsh_configs/.zshrc            "$HOME/.zshrc"
 link zsh_configs/.zprofile         "$HOME/.zprofile"
@@ -55,6 +60,7 @@ echo "launch agents (copied: launchd wants real files and doesn't know \$HOME)"
 # The repo copies contain full paths like /Users/<name>/bin/…; on another
 # account they are adapted to this account's home folder while copying.
 adapt_home() { sed "s#/Users/[^/]*/#$HOME/#g" "$1"; }
+mkdir -p "$HOME/Library/LaunchAgents"   # a new account doesn't have it yet
 for plist in "$REPO"/launchagents/*.plist; do
     dst="$HOME/Library/LaunchAgents/$(basename "$plist")"
     if [[ ! -e "$dst" ]]; then
@@ -65,10 +71,6 @@ for plist in "$REPO"/launchagents/*.plist; do
         echo "  DIFFERS    $dst — left alone, compare by hand"
     fi
 done
-
-echo "git"
-git -C "$REPO" config core.hooksPath githooks
-echo "  pre-commit secret scan active"
 
 [[ -d "$BACKUP" ]] && echo "Replaced files are in $BACKUP"
 echo "Done. On a new Mac, next:"
