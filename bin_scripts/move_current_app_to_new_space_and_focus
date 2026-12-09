@@ -4,11 +4,14 @@
 #                                            its own and go there.
 #
 # Moves ALL windows of the focused app, from every space and display, to a new
-# space on the current display.
+# space on the current display. Does nothing on a native-fullscreen space.
 #
 # Bound to: ctrl + alt + cmd - w  (skhd/window_space_and_display_management)
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
+
+# not from a native-fullscreen space
+[[ "$(yabai -m query --spaces --space | jq '.["is-native-fullscreen"]')" == "false" ]] || exit 0
 
 yabai -m space --create
 NEW_SPACE="$(yabai -m query --spaces --display | jq 'map(select(.["is-native-fullscreen"] == false))[-1].index')"

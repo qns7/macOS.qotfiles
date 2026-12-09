@@ -83,8 +83,8 @@ alt + cmd - 0x14 : skhd -k "0xA0"; sleep 0.1; [[ ! -f /tmp/mission_control.open 
 # next window (hyper - tab); fn + alt also maximises it
 alt + cmd - tab : skhd -k "hyper - tab"; sleep 0.07; ~/bin/cliclick_focus; sketchybar --update
 fn + alt - tab : skhd -k "hyper - tab"; sleep 0.07; yabai -m window --grid 1:1:0:0:1:1; sleep 0.01; ~/bin/cliclick_focus; sketchybar --update
-# (custom_focus_next was written to stop macOS jumping across displays here,
-#  but it was buggy with Firefox / LibreOffice Writer, so this is stock again)
+# (a custom script once replaced this to stop macOS jumping across displays,
+#  but it was buggy with Firefox / LibreOffice Writer — it's in git history)
 
 # ── System Settings → Keyboard → Keyboard Shortcuts (changed there) ─────────
 #  Launchpad & Dock      Show Launchpad: hyper - l (was: none)

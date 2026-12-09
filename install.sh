@@ -46,7 +46,6 @@ done
 
 echo "swift tools (sources; build with: swiftc <file>.swift -o <name>)"
 link tools/capslock_off/capslock_off.swift      "$HOME/Developer/APPS/capslock_off/capslock_off.swift"
-link tools/keyboardcleaner/keyboardcleaner.swift "$HOME/Developer/APPS/keyboardcleaner/keyboardcleaner.swift"
 
 echo "launch agents (copied, launchd wants real files)"
 for plist in "$REPO"/launchagents/*.plist; do

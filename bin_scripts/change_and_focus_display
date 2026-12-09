@@ -22,7 +22,7 @@ if [ -f /tmp/mission_control.open ]; then     # set by a yabai signal (yabairc)
 else
     center_cursor_on_display next || center_cursor_on_display first
     sleep 0.1
-    visible_space_is_empty "$(display_query_cliclick)" && reveal_desktop
+    visible_space_is_empty "$(mouse_display)" && reveal_desktop
     sleep 0.1
     cliclick_focus
     sleep 0.1

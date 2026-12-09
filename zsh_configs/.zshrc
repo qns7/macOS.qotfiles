@@ -237,21 +237,32 @@ oc0() {
   echo "Gateway stopped"
 }
 
-oc() {
-  oc0
-  _mem_diff=$(git -C ~/.openclaw/workspace diff MEMORY.md)
-  if [[ -n "$_mem_diff" ]]; then
-    echo "⚠️  MEMORY.md has uncommitted changes:"
-    echo "$_mem_diff"
-    echo ""
-    read "?Commit and continue? [y/N] " _confirm
-    [[ "$_confirm" =~ ^[Yy]$ ]] || { echo "Aborted."; return 1; }
-    git -C ~/.openclaw/workspace add MEMORY.md
-    git -C ~/.openclaw/workspace commit -m "session update $(date +%Y-%m-%dT%H:%M)"
-  fi
+# _openclaw_save_memory — if MEMORY.md has uncommitted changes, show them and
+# commit them after asking. Returns 1 if you say no.
+_openclaw_save_memory() {
+  local mem_diff confirm
+  mem_diff=$(git -C ~/.openclaw/workspace diff MEMORY.md)
+  [[ -z "$mem_diff" ]] && return 0
+  echo "⚠️  MEMORY.md has uncommitted changes:"
+  echo "$mem_diff"
+  echo ""
+  read "?Commit and continue? [y/N] " confirm
+  [[ "$confirm" =~ ^[Yy]$ ]] || { echo "Aborted."; return 1; }
+  git -C ~/.openclaw/workspace add MEMORY.md
+  git -C ~/.openclaw/workspace commit -m "session update $(date +%Y-%m-%dT%H:%M)"
+}
+
+# _openclaw_gateway_start — run the gateway in the background (PID in ~/.openclaw/.gateway.pid)
+_openclaw_gateway_start() {
   touch ~/.openclaw/.gateway_running
   openclaw gateway run &>~/.openclaw/logs/gateway-session.log &
   echo $! > ~/.openclaw/.gateway.pid
+}
+
+oc() {
+  oc0
+  _openclaw_save_memory || return 1
+  _openclaw_gateway_start
   echo "🦞 Gateway started"
   openclaw tui
   oc0
@@ -259,22 +270,11 @@ oc() {
 
 fb() {
   oc0
-  _mem_diff=$(git -C ~/.openclaw/workspace diff MEMORY.md)
-  if [[ -n "$_mem_diff" ]]; then
-    echo "⚠️  MEMORY.md has uncommitted changes:"
-    echo "$_mem_diff"
-    echo ""
-    read "?Commit and continue? [y/N] " _confirm
-    [[ "$_confirm" =~ ^[Yy]$ ]] || { echo "Aborted."; return 1; }
-    git -C ~/.openclaw/workspace add MEMORY.md
-    git -C ~/.openclaw/workspace commit -m "session update $(date +%Y-%m-%dT%H:%M)"
-  fi
+  _openclaw_save_memory || return 1
   find /Volumes/macData/MyMusic -mindepth 2 -maxdepth 3 -type d \
     > /Volumes/macData/MyMusic/music_index.txt
   echo "🎵 Music index updated"
-  touch ~/.openclaw/.gateway_running
-  openclaw gateway run &>~/.openclaw/logs/gateway-session.log &
-  echo $! > ~/.openclaw/.gateway.pid
+  _openclaw_gateway_start
   openclaw tui --session fb
   oc0
 }

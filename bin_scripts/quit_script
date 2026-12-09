@@ -93,7 +93,7 @@ sleep 0.37
 center_cursor_on_display "$CURRENT_DISPLAY_INDEX"
 sleep 0.37
 # the quit app was the last one on this space: show the desktop
-visible_space_is_empty "$(display_query_cliclick)" && reveal_desktop
+visible_space_is_empty "$(mouse_display)" && reveal_desktop
 sleep 0.37
 safe_cliclick_focus
 

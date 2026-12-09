@@ -1,6 +1,6 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────────────────────────
-# display_query_cliclick — print the index of the display the mouse is on.
+# mouse_display — print the index of the display the mouse is on.
 #
 # Used to look at "the display I'm working on", which isn't always the one
 # yabai considers focused (e.g. right after moving the mouse to another one).

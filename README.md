@@ -45,7 +45,7 @@ here by `install.sh`, so editing either path edits the repo.
 | `zsh_configs/` | `.zshrc`, `.zprofile`, `.pydoro.ini`, `keyboard_info.txt` |
 | `launchagents/` | login items (`custom_start`, TotalMix feedback listener) |
 | `linearmouse/`, `btop/`, `mouseless_gh-backup/` | app settings |
-| `tools/` | Swift sources of two small helpers; `hotkeys_doc.py` generates `docs/hotkeys.md` |
+| `tools/` | Swift source of `capslock_off`; `hotkeys_doc.py` generates `docs/hotkeys.md` |
 | `docs/` | [hotkeys.md](docs/hotkeys.md), [sudoers.md](docs/sudoers.md) |
 | `Brewfile` | everything installed via Homebrew and the App Store |
 
