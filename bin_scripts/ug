@@ -63,6 +63,10 @@ if git diff --cached --quiet; then
     exit 0
 fi
 
+# Which app settings changed, by key: a key you didn't touch is an app changing
+# things by itself — add it to that app's filter in bin_scripts/app_settings.
+bin_scripts/app_settings changes || true
+
 # Commit message: timestamp + the top-level folders that changed.
 AREAS=$(git diff --cached --name-only | cut -d/ -f1 | sort -u | paste -sd ',' - | sed 's/,/, /g')
 MESSAGE="$(date +'%Y-%m-%d %H:%M:%S') · $AREAS"

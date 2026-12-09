@@ -5,6 +5,7 @@
 #   app_settings snapshot          copy the settings into app_settings/ (ug does this)
 #   app_settings restore <app|all> put them back, e.g. on a new Mac (quit the app first)
 #   app_settings list              what is kept, and what is left out and why
+#   app_settings changes           which apps/keys differ from the last commit (ug prints it)
 #
 # Most apps keep their settings in one preferences domain (what `defaults`
 # reads). A snapshot is that domain, filtered:
@@ -257,6 +258,47 @@ def restore(which):
             print(f"{app.name}: restored")
 
 
+def changes():
+    """Name the apps and keys that differ between the last commit and what is
+    staged now. ug prints this line, so a key an app changes by itself (noise)
+    is easy to spot — and to add to that app's drop filter above."""
+    def git(*args):
+        return subprocess.run(["git", "-C", REPO, *args], capture_output=True, text=True)
+
+    def load(ref, path):
+        """Settings of one snapshot file at a git ref ("HEAD:" or ":" = staged)."""
+        shown = git("show", f"{ref}{path}")
+        if shown.returncode:                      # file is new or was removed
+            return {}
+        if path.endswith(".json"):
+            return flatten(json.loads(shown.stdout))
+        return read_plist(["git", "-C", REPO, "show", f"{ref}{path}"])
+
+    def flatten(d, prefix=""):
+        out = {}
+        for k, v in d.items():
+            if isinstance(v, dict):
+                out.update(flatten(v, f"{prefix}{k}."))
+            else:
+                out[f"{prefix}{k}"] = v
+        return out
+
+    paths = git("diff", "--cached", "--name-only", "--", "app_settings").stdout.splitlines()
+    report = {}
+    for path in paths:
+        parts = path.split("/")
+        if len(parts) > 2:                        # a folder of files (TotalMix)
+            report.setdefault(parts[1], []).append(parts[-1])
+            continue
+        name, _ = os.path.splitext(parts[1])
+        before, after = load("HEAD:", path), load(":", path)
+        report[name] = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
+    if report:
+        def keys(names):
+            return ", ".join(names[:4]) + (f" +{len(names) - 4} more" if len(names) > 4 else "")
+        print("app settings changed:", "; ".join(f"{app} ({keys(k)})" for app, k in report.items()))
+
+
 def show():
     print("kept (app_settings/):")
     for app in APPS:
@@ -274,5 +316,7 @@ if __name__ == "__main__":
         restore(sys.argv[2])
     elif command == "list":
         show()
+    elif command == "changes":
+        changes()
     else:
-        sys.exit("usage: app_settings snapshot | restore <app|all> | list")
+        sys.exit("usage: app_settings snapshot | restore <app|all> | list | changes")
