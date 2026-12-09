@@ -64,6 +64,9 @@ space_is_current() {
 
 # focus_window <id> — go to the window's space if needed, focus it, move the
 # mouse onto it; retry once right away and once more in the background.
+# The background retry is skipped if another open_or_focus ran in between
+# (switching apps quickly must not pull the focus back to this one).
+LAST_CALL=/tmp/open_or_focus.last
 focus_window() {
     local id="$1" info space sticky
     info=$(yabai -m query --windows --window "$id" 2>/dev/null)
@@ -91,8 +94,10 @@ focus_window() {
 
     is_ready "$id" && cliclick_focus "$id"
 
+    echo $$ > "$LAST_CALL"
     (
         sleep 0.3
+        [[ "$(cat "$LAST_CALL" 2>/dev/null)" == "$$" ]] || exit 0
         if ! is_ready "$id"; then
             yabai -m window --focus "$id" 2>/dev/null
             wait_until is_ready "$id"
