@@ -1,28 +1,31 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# q1_specific — keys that only the Keychron Q1 (QMK firmware) has.
+#
+#   F13 / F14   top row, right of F12
+#   0x53 0x54   keys P1 / P2 in the right column (sent as keypad 1 / 2);
+#               P3 (keypad 3) is shift / return in Karabiner
+#   F15–F18     media layer (see the keymap below)
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── F13 / F14 ───────────────────────────────────────────────────────────────
 f13 : keylight toggle
     shift - f13 : keylight boost
-f14 : SwitchAudioSource -m toggle
+    shift + alt - f13 : return
+f14 : SwitchAudioSource -m toggle   # mute / unmute
+    # TotalMix FX: open it, or quit it if it is in front
+    shift - f14 : if [[ $(yabai -m query --windows --window | jq -r '.app') != "TotalMix FX" ]]; then open -a "Totalmix"; sleep 0.73; ~/bin/cliclick_focus; else ~/bin/quit_script; fi
+    shift + alt - f14 : return
 
-# zum Setzen !!
-#0x53 : sendmidi dev "IAC Driver SID" cc 0 127
-#0x53 : sendmidi dev "IAC Driver SID" cc 1 1
-#0x53 : sendmidi dev "IAC Driver SID" cc 2 1
-0x53 : sendmidi dev "IAC Driver SID" cc 1 1; sleep 3; sendmidi dev "IAC Driver SID" cc 0 127 # auch tmx profil wechseln? vorallem um feedback zu verhindern?
-0x54 : sendmidi dev "IAC Driver SID" cc 2 1; sleep 3; sendmidi dev "IAC Driver SID" cc 0 127 # auch tmx profil wechseln?
-# 0x55 : karabiner :-> shift / enter # skhd -k "return" # ~/bin/foobar_play
+# ── P1 / P2: SoundID (plain) and TotalMix FX (shift) over MIDI ──────────────
+# TODO: also switch the TotalMix profile here, mainly to prevent feedback?
+0x53 : sendmidi dev "IAC Driver SID" cc 1 1; sleep 3; sendmidi dev "IAC Driver SID" cc 0 127
+0x54 : sendmidi dev "IAC Driver SID" cc 2 1; sleep 3; sendmidi dev "IAC Driver SID" cc 0 127
+    shift - 0x53 : /opt/homebrew/bin/sendmidi dev "IAC Driver TMX" ch 1 on 55 0
+    shift - 0x54 : /opt/homebrew/bin/sendmidi dev "IAC Driver TMX" ch 1 on 57 0
+    shift + alt - 0x53 : return   # free (was tmx_hotkey "f5")
+    shift + alt - 0x54 : return   # free (was tmx_hotkey "f7")
 
-shift - f13 : return # Users/q/.config/sketchybar/plugins/click_week.sh # SOMETHING DIFFERENT?
-shift - f14 : if [[ $(yabai -m query --windows --window | jq -r '.app') != "TotalMix FX" ]]; then open -a "Totalmix"; sleep 0.73; ~/bin/cliclick_focus; else ~/bin/quit_script; fi
-shift - 0x53 : /opt/homebrew/bin/sendmidi dev "IAC Driver TMX" ch 1 on 55 0 # ~/bin/tmx_hotkey "f6" # 5 #6 
-shift - 0x54 : /opt/homebrew/bin/sendmidi dev "IAC Driver TMX" ch 1 on 57 0 # ~/bin/tmx_hotkey "f8" # 6 #7
-# shift - 0x55 :  ~/bin/tmx_hotkey "f8"
-
-shift + alt - f13 : return
-shift + alt - f14 : return
-shift + alt - 0x53 : # ~/bin/tmx_hotkey "f5" 
-shift + alt - 0x54 : # ~/bin/tmx_hotkey "f7" 
-# shift + alt - 0x55 : return # skhd -k "return"
-#    cmd + alt - 0x55 : skhd -k "return"
-
+# ── Q1 QMK keymap ───────────────────────────────────────────────────────────
 # Q1 QMK KEYMAP [IMITATES INBUILT] # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 # ESC               F1       F2       F3       F4       F5       F6       F7       F8       F9       F10      F11      F12      F13      F14
 # NUBS ^   1        2        3        4        5        6        7        8        9        0        MINS ß   EQL ´    BSPC              P1
@@ -38,8 +41,9 @@ shift + alt - 0x54 : # ~/bin/tmx_hotkey "f7"
 # ____     C(____)  C(____)  C(____)  C(____)  C(____)  C(____)  C(____)  C(____)  C(____)  C(____)  C(____)           ----     PGUP
 # ____     ____     ____                                         C(____)                    ____     ____     ____     HOME     PGDN     END
 # # # KC_LPAD, KC_EJCT, KC_MPRV, KC_MNXT, [PWR, SLEP, WAKE],.. # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # 
-# karabiner: ctrl -> fn, esc -> f19, fn - return -> penter, caps -> ctrl/esc, alpha_navigation, alpha_special_functions
-f15 : skhd -k "0xA0" # mission control, karabiner too, qmk too (KC_MCTL) but karabiner problem
-f16 : skhd -k "0xB1" # spotlight,       karabiner too, qmk not
-f17 : skhd -k "0xB0" # dictation,       karabiner too, qmk not
-f18 : skhd -k "0xB2" # do not disturb,  karabiner not, qmk not
+
+# ── F15–F18: system functions sent as special keys ──────────────────────────
+f15 : skhd -k "0xA0"   # Mission Control (QMK's KC_MCTL had problems with Karabiner)
+f16 : skhd -k "0xB1"   # Spotlight
+f17 : skhd -k "0xB0"   # Dictation
+f18 : skhd -k "0xB2"   # Do Not Disturb

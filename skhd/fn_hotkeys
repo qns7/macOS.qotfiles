@@ -1,67 +1,66 @@
-fn - 0x35 : return # esc
-  # fn - f* : special features / standard function keys (stock)
+# ─────────────────────────────────────────────────────────────────────────────
+# fn_hotkeys — fn + key: special characters, system tools, and blocked keys.
+#
+# fn is the physical ctrl key (Karabiner) or space held down (Karabiner).
+# Characters: on the German layout these sit on alt / shift + alt; fn puts
+# them where they are easier to reach. `return` = key blocked on purpose.
+# fn + F-keys are the standard function keys / media keys (stock).
+# ─────────────────────────────────────────────────────────────────────────────
 
-fn - 0x0A : return # ^
+# ── number row ──────────────────────────────────────────────────────────────
+fn - 0x35 : return   # esc
+fn - 0x0A : return   # ^
 fn - 1 : return
-  fn - 2 : skhd -t "²" # doesn't work in spotlight for example : different solution?
-  fn - 3 : skhd -t "³" # doesn't work in spotlight for example : different solution?
+fn - 2 : skhd -t "²"   # ²  TODO: doesn't work in Spotlight
+fn - 3 : skhd -t "³"   # ³  TODO: doesn't work in Spotlight
 fn - 4 : return
 fn - 5 : return
 fn - 6 : return
-  # fn - 7 : skhd -k "alt - 8" # { KARABINER: \ --- 9 dann auch löschen? - yes : testen... keycaps dann tauschen? ÖÖÖÖÖÖÖÖÖÖÖÖÖÖÖÖÖÖÖÖÖL!!!!
-  fn - 8 : skhd -k "alt - 5" # [
-  fn - 9 : skhd -k "alt - 6" # ]
-  # fn - 0 : skhd -k "alt - 9" # }
-  fn - 0x1B : skhd -k "shift + alt - 7" # \
-fn - 0x18 : return # ´
-  # fn - backspace/delete : (forward) delete (stock)
+# fn - 7: \  (Karabiner)
+fn - 8 : skhd -k "alt - 5"   # [
+fn - 9 : skhd -k "alt - 6"   # ]
+fn - 0x1B : skhd -k "shift + alt - 7"   # ß → \
+fn - 0x18 : return   # ´
 
+# ── Q W E R T Z U I O P Ü + ─────────────────────────────────────────────────
 fn - tab : return
-  fn - q : skhd -k "alt - l" # @, quick note (overwritten here & deactivated in systemSettings/Keyboard/KeyboardShortcuts/.. like many others not mentioned specifically)
-fn - w : skhd -k "ctrl + shift - w"
-  fn - e : skhd -k "alt - e" # €, show the character viewer, from which you can choose emoji and other symbols (stock)
-fn - r : skhd -k "hyper - r"
-fn - t : open_or_focus "Strobe Tuner"; sleep 1; skhd -k "fn + ctrl - c"
+fn - q : skhd -k "alt - l"   # @  (also replaces Quick Note, switched off in System Settings)
+fn - w : skhd -k "ctrl + shift - w"   # custom_wake
+fn - e : skhd -k "alt - e"   # €
+fn - r : skhd -k "hyper - r"   # sends hyper - r (space does the same in OBS, see skhdrc)
+fn - t : open_or_focus "Strobe Tuner"; sleep 1; skhd -k "fn + ctrl - c"   # Strobe Tuner, centred
 fn - z : return
 fn - u : return
-# fn - i : cf. 'window_space_and_display_management'
+# fn - i: window layout, see window_space_and_display_management
 fn - o : return
-# fn - p : cf. 'window_space_and_display_management'
-# fn - 0x21 : cf. 'window_space_and_display_management' # ü
-  fn - 0x1E : skhd -k "alt - n" # +, ~
+# fn - p, fn - ü: window layout, see window_space_and_display_management
+fn - 0x1E : skhd -k "alt - n"   # + → ~
 
-fn - a : return # show or hide the dock (stock)
-fn - s : return # ~/bin/yabai_debug # return
-fn - d : skhd -k "shift + ctrl - d" # return # start or stop dictation (stock)
-#  fn - f : skhd -k "ctrl + cmd - f" # 'native fullscreen' (stock), ctrl + cmd - f works more universal and reliable than fn - f (also stock)
-  # weird: fn - f now only works in apple tv, the other one doesn't... WTF??!?!?!?!?!!?
+# ── A S D F G H J K L Ö Ä # ─────────────────────────────────────────────────
+fn - a : return   # blocked (replaces "show / hide the Dock")
+fn - s : return
+fn - d : skhd -k "shift + ctrl - d"   # show desktop (show_desktop); replaces "dictation"
+# fn - f: native fullscreen (stock) — only works in TV; ctrl + cmd - f is used instead
 fn - g : return
-fn - h : return # show desktop (stock?)
-# fn - j : cf. 'window_space_and_display_management'
-# fn - k : cf. 'window_space_and_display_management'
-# fn - l : cf. 'window_space_and_display_management'
-# fn - 0x29 : cf. 'window_space_and_display_management' # ö
-# fn - 0x27 : cf. 'window_space_and_display_management' # ä
-# fn - 0x2A : cf. 'q1_specific', #
-# # # # # # # 
-# 0x4C : 0x4C : ~/bin/yabai_debug # screencapture -m "/Volumes/Screenshots/Screenshot $(date '+\%Y-\%m-\%d at \%H.\%M.\%S').png" # jpg?
-  # screencapture -m ~/Desktop/screen_$(date +%Y%m%d_%H%M%S).jpg # ~/bin/yabai_debug # 
-  # karabiner: fn - return : 0x4C (penter), because skhd has a problem with fn - return - doesn't work... weird... WHY?
-0x4C : ~/bin/yabai_debug # I FUCKED UP xD double 0x4C xD xD xD
+fn - h : return   # blocked (replaces "show desktop")
+# fn - j k l ö ä: window layout, see window_space_and_display_management
+# fn - #: audio output, see skhdrc
 
-  fn - 0x32 : skhd -k "alt - 7" # <, |
-fn - y : /opt/homebrew/bin/yabai --restart-service # /opt/homebrew/bin/yabai -m config focus_follows_mouse autoraise # --restart-service # yabai -m config focus_follows_mouse autofocus
-  fn + alt - y : /opt/homebrew/bin/yabai -m config focus_follows_mouse autoraise
-fn - x : /opt/homebrew/bin/sketchybar --reload # --update
-  # fn - c : show/hide control center (stock)
-# fn - v : skhd -k "hyper - v" # obs virual camera toggle ---> switched to karabiner for this, since obs seems to sit before skhd in the event chain - was this always the case? remembered otherwise...
-fn - b : skhd -k "hyper - t"; sleep 0.37; osascript -e 'tell application "iTerm" to tell current session of current window to write text "keylight set" without newline'; skhd -k "return" # skhd -t "set_keylight_brightness"; sleep 0.37+ ..
-  # fn - n : show(/hide) notification center (stock)
-  fn - m : skhd -k "alt - m" # µ, actually no sign on q1-keys..
-  # fn - 0x2B : sysdiagnose tailspin (stock), ,
-  # fn - 0x2F : sysdiagnose (stock), .
-  # fn + cmd - 0x2F : skhd -k "space" # hmmm....
-fn - 0x2C : ~/bin/yabai_debug # return # -
+# keypad enter: fn + return arrives as keypad enter (Karabiner), because skhd
+# can't bind fn + return. Used as the debug key.
+0x4C : ~/bin/yabai_debug
 
-  fn - space : skhd -k "space"
-  # fn - arrows : home/pageup/pagedown/end (stock)
+# ── < Y X C V B N M , . - space ─────────────────────────────────────────────
+fn - 0x32 : skhd -k "alt - 7"   # < → |
+fn - y : /opt/homebrew/bin/yabai --restart-service   # restart yabai
+fn + alt - y : /opt/homebrew/bin/yabai -m config focus_follows_mouse autoraise   # yabai: focus follows mouse with autoraise
+fn - x : /opt/homebrew/bin/sketchybar --reload   # reload sketchybar
+# replaces "fn - c: Control Center"
+# fn - v: OBS virtual camera (Karabiner — OBS doesn't receive it through skhd)
+# Key Light brightness: types "keylight set" into the iTerm2 hotkey window
+fn - b : skhd -k "hyper - t"; sleep 0.37; osascript -e 'tell application "iTerm" to tell current session of current window to write text "keylight set" without newline'; skhd -k "return"
+# replaces "fn - n: Notification Center"
+fn - m : skhd -k "alt - m"   # µ
+# replaces "fn - , / .: sysdiagnose"
+fn - 0x2C : ~/bin/yabai_debug   # - : debug script
+fn - space : skhd -k "space"   # plain space (space held = fn)

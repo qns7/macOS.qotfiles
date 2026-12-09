@@ -1,38 +1,52 @@
-ctrl + alt + cmd - 0x1C : return # invert colors, 8
-ctrl + alt + cmd - 0x2B : return # reduce contrast, ,
-ctrl + alt + cmd - 0x2F : return # increase contrast, .
-ctrl + shift - f6 : return # move focus to the previous panel
-ctrl + shift + cmd - t : return # add selected finder item to the dock
+# ─────────────────────────────────────────────────────────────────────────────
+# deactivation_of_stock_hotkeys — macOS shortcuts blocked on purpose.
+#
+# Many others are switched off in System Settings → Keyboard → Keyboard
+# Shortcuts (see the list in skhdrc). fn/globe is set to "Do Nothing" in
+# System Settings → Keyboard.
+# ─────────────────────────────────────────────────────────────────────────────
 
-# fn/globe is "0xB3" (hold: 0x3F) : set to 'Do Nothing' in systemSettings/Keyboard
-fn + ctrl - r : return # stock window management: resize to previous size
-fn + ctrl - f : return # stock window management: fill
-fn + shift - a : return # show launchpad
+# ── accessibility ───────────────────────────────────────────────────────────
+ctrl + alt + cmd - 0x1C : return   # invert colours (8)
+ctrl + alt + cmd - 0x2B : return   # reduce contrast (,)
+ctrl + alt + cmd - 0x2F : return   # increase contrast (.)
 
-alt - f14 : return # open display settings as alt - f1*/f2*/f3*/f10*/f11*/f12*
-alt - f15 : return # open display settings as alt - f1*/f2*/f3*/f10*/f11*/f12*
+# ── focus and Dock ──────────────────────────────────────────────────────────
+ctrl + shift - f6 : return   # move focus to the previous panel
+ctrl + shift + cmd - t : return   # add the selected Finder item to the Dock
+fn + shift - a : return   # Launchpad
 
-# cmd - d : duplicate file (Finder)
-cmd - h : return # hide
-alt + cmd - h : return # hide others
-cmd - m : return # minimize
-alt + cmd - m : return # minimize all
-cmd - y [
-    "Finder" : return # quick look like spacebar
+# ── macOS window management (yabai does this) ───────────────────────────────
+fn + ctrl - r : return   # return to previous size
+fn + ctrl - f : return   # fill
+
+# ── alt + F14 / F15 open Display settings (like alt + the brightness keys) ──
+alt - f14 : return
+alt - f15 : return
+
+# ── hide and minimise ───────────────────────────────────────────────────────
+cmd - h : return   # hide
+alt + cmd - h : return   # hide others
+cmd - m : return   # minimise
+alt + cmd - m : return   # minimise all
+
+# ── dangerous without confirmation ──────────────────────────────────────────
+shift + alt + cmd - q : return   # log out immediately
+shift + alt + cmd - backspace [   # Finder: empty Trash without asking
+    "Finder" : return
     * ~
-    ]
-
-shift + alt + cmd - q : return # log out of your macOS user account immediately without confirming
-shift + alt + cmd - backspace [
-    "Finder" : return # empty trash w/o confirmation hotkey
+]
+alt + cmd - backspace [   # Finder: delete immediately, without Trash
+    "Finder" : return
     * ~
-    ]
-alt + cmd - backspace [
-    "Finder" : return # delete w/o confirmation hotkey
-    * ~
-    ]
-# irgendwann hier dediziert auch noch alle anderen (aktiven) auflisten. 
-# eventuell hier und auch in den anderen files (e.g. ctrl) noch hinzufügen wo die hotkeys/shortcuts definiert sind (e.g.: Finder, textfeld, ...)
+]
 
-# ctrl - tab : return # "alternative way to browser-tab-switchting" ---> alt-tab app-specific swtiching! shift - tab is needed for focus fields reverse way..
-# ctrl + shift - tab : return # "alternative way to browser-tab switchting"
+# ── Finder ──────────────────────────────────────────────────────────────────
+cmd - y [   # Quick Look (space does the same)
+    "Finder" : return
+    * ~
+]
+# cmd - d (duplicate) stays
+
+# TODO: list the remaining active stock shortcuts here too, and note in every
+# file where a shortcut is defined (Finder, text fields, …).

@@ -10,7 +10,7 @@
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
-KARABINER_CLI='/Library/Application Support/org.pqrs/Karabiner-Elements/bin/karabiner_cli'
+KARABINER_CLI=/Applications/Karabiner-Elements.app/Contents/Helpers/karabiner_cli   # moved into the app bundle by a Karabiner update
 
 if ! pgrep -x KeyboardCleanTool > /dev/null; then
     sketchybar --set kb icon.color="$COLOR_ACTIVE"

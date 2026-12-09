@@ -1,224 +1,166 @@
-ctrl - backspace : skhd -k "fn - backspace" # forward delete (stock)
+# ─────────────────────────────────────────────────────────────────────────────
+# ctrl_hotkeys — ctrl + key opens an app; ctrl + cmd / ctrl + alt /
+#                ctrl + alt + cmd on the same key open related apps and tools.
+#
+# ctrl is caps lock or tab when held (Karabiner). The physical ctrl key is fn.
+# "replaces …" = the macOS shortcut a binding overrides. `return` = key
+# blocked on purpose (does nothing, so the stock shortcut can't fire by accident).
+# German keyboard: 0x29 ö, 0x27 ä, 0x21 ü, 0x1E +, 0x2A #, 0x2C -, 0x2B ,
+#                  0x2F ., 0x32 <
+# ─────────────────────────────────────────────────────────────────────────────
 
+ctrl - backspace : skhd -k "fn - backspace"   # forward delete
 
-
-ctrl - 1 : open_or_focus pgrep -fl "ChatGPT.app" >/dev/null && open_or_focus "/Applications/ChatGPT.app" || (open_or_focus "ChatGPT" && sleep 0.37 && yabai -m window --grid 1:1:0:0:1:1)
-ctrl + cmd - 1 : /opt/homebrew/bin/nowplaying-cli previous
-ctrl - 2 : open_or_focus "Claude" # add something that unhides the automtically hidden window... don't know why that happens, but ok... 
-ctrl + cmd - 2 : /opt/homebrew/bin/nowplaying-cli togglePlayPause
-ctrl - 3 : open_or_focus "Helium" # "/Users/q/Applications/GEMINI.app" # "Helium"
-ctrl + cmd - 3 : /opt/homebrew/bin/nowplaying-cli next #open_or_focus "/Users/q/Applications/GEMINI.app"
+# ── number row: AI apps, media keys, editors ────────────────────────────────
+ctrl - 1 : pgrep -fl "ChatGPT.app" >/dev/null && open_or_focus "/Applications/ChatGPT.app" || (open_or_focus "ChatGPT" && sleep 0.37 && yabai -m window --grid 1:1:0:0:1:1)
+    ctrl + cmd - 1 : /opt/homebrew/bin/nowplaying-cli previous
+ctrl - 2 : open_or_focus "Claude"   # TODO: Claude's window sometimes starts hidden
+    ctrl + cmd - 2 : /opt/homebrew/bin/nowplaying-cli togglePlayPause
+ctrl - 3 : open_or_focus "Helium"
+    ctrl + cmd - 3 : /opt/homebrew/bin/nowplaying-cli next
 ctrl - 4 : open_or_focus "texmaker"
-ctrl + cmd - 4 : open_or_focus "DiffChecker"
+    ctrl + cmd - 4 : open_or_focus "DiffChecker"
 ctrl - 5 : skhd -k "ctrl - p"
-ctrl + cmd - 5 : return # to deactivate default "sort by"-shortcuts in Finder
-ctrl + cmd - 6 : return # to deactivate default "sort by"-shortcuts in Finder
-ctrl + cmd - 7 : return # to deactivate default "sort by"-shortcuts in Finder
-ctrl + cmd - 8 : return # to deactivate default "sort by"-shortcuts in Finder
-
-
-
-
+    ctrl + cmd - 5 : return   # replaces Finder's "sort by"
+    ctrl + cmd - 6 : return   # replaces Finder's "sort by"
+    ctrl + cmd - 7 : return   # replaces Finder's "sort by"
+    ctrl + cmd - 8 : return   # replaces Finder's "sort by"
+# ── Q W E R T ───────────────────────────────────────────────────────────────
 ctrl - q : open_or_focus "Notes"
-    ctrl + cmd - q : quit_script # immediately lock your screen (stock)
+    ctrl + cmd - q : quit_script   # replaces "lock screen"
     ctrl + alt - q : return
     ctrl + alt + cmd - q : return
-#ctrl - w : pgrep "TextEdit" >/dev/null && open_or_focus "TextEdit" || { open_or_focus "TextEdit"; sleep 1.37; /opt/homebrew/bin/yabai --restart-service; sleep 0.1; /opt/homebrew/bin/sketchybar --reload; } # some fix needed!
+
 ctrl - w : open_or_focus "TextEdit"
-    ctrl + cmd - w [
-        "SoundID Reference" : ~/bin/close_soundid; sleep 0.37; ~/bin/cliclick_focus; sleep 0.07; sketchybar --update; yabai -m window --focus mouse; sleep 1.73; sketchybar --update # "close_script" : perhaps use just/only close_soundid
-        * : skhd -k "cmd - w"; sleep 0.37; ~/bin/cliclick_focus; sleep 0.07; sketchybar --update; yabai -m window --focus mouse; ~/bin/cliclick_focus; sleep 1.73; sketchybar --update # "close_script"
-        ]
+    ctrl + cmd - w [   # close the window, then put mouse and focus back in order
+        "SoundID Reference" : ~/bin/close_soundid; sleep 0.37; ~/bin/cliclick_focus; sleep 0.07; sketchybar --update; yabai -m window --focus mouse; sleep 1.73; sketchybar --update
+        * : skhd -k "cmd - w"; sleep 0.37; ~/bin/cliclick_focus; sleep 0.07; sketchybar --update; yabai -m window --focus mouse; ~/bin/cliclick_focus; sleep 1.73; sketchybar --update
+    ]
     ctrl + alt - w : open_or_focus "Pages"
-    # ctrl + alt + cmd - w : new-space-move, cf. 'window_space_and_display_management'
-ctrl - e : open_folder /Users/q/Shelf # move to the end of a line or paragraph (stock) # ALSO MOVE IT TO CURRENT DISPLAY !! --- very weird behavior when both screens have finder windows... FIXXX!!!! !!!!
+    # ctrl + alt + cmd - w: app to a new space, see window_space_and_display_management
+
+ctrl - e : open_folder /Users/q/Shelf   # replaces "end of line". TODO: odd when both displays have Finder windows
     ctrl + cmd - e : osascript -e 'tell application "System Events" to tell process "Finder" to set frontmost to true'; sleep 0.21; ~/bin/cliclick_focus
     ctrl + alt - e : ! pgrep -x "Karabiner-Elements" > /dev/null && (open_or_focus "Karabiner-Elements"; sleep 0.37; open_or_focus "Karabiner-Elements"; sleep 0.1; skhd -k "ctrl - down"; sleep 0.37; open_or_focus "Karabiner-Elements") || open_or_focus "Karabiner-Elements"
-    # ctrl + alt + cmd - e : cf. alternative-display-change, 'window_space_and_display_management'
+    # ctrl + alt + cmd - e: other display (alternative), see window_space_and_display_management
+
 ctrl - r : open_or_focus Reaper
-    ctrl + cmd - r : open_or_focus "DaVinci Resolve" # swap character in text (stock)
+    ctrl + cmd - r : open_or_focus "DaVinci Resolve"   # replaces "swap characters"
     ctrl + alt - r : open_or_focus "Reminders"
     ctrl + alt + cmd - r : return
-# ctrl - t : skhd -k "hyper - t"; sleep 0.1; skhd -k "ctrl + cmd - y"
-# ctrl - t : iterm hotkey window (restart? spotlight), swap the character behind the insertion point with the character in front of the insertion point (stock) (Tippfehler)
-### ctrl - t : skhd -k "ctrl - f12"; sleep 0.1; /bin/cliclick_focus ---> Karabiner!!!
-    ctrl + cmd - t : open_or_focus "texmaker" # add the selected item to the sidebar (stock?), Underleaf? Overleaf?
-    # ctrl + alt - t [
-    #     "Finder" : osascript ~/bin/focused_finder_path.applescript && skhd -k "ctrl - t" && sleep 0.4 && echo "cd '$(cat /tmp/finder_path)'; clear" | pbcopy && skhd -k "cmd - v" && osascript -e 'tell application "System Events" to key code 36' # osascript ~/bin/focused_finder_path.applescript && skhd -k "ctrl - t" && sleep 0.37 && osascript -e 'tell application "System Events" to keystroke "cd \"$(cat /tmp/finder_path)\"; clear;"' && osascript -e 'tell application "System Events" to key code 36' # also an option in systemSettings/Keyboard/KeyboardShortcuts/Services/.. like many others
-    #     * : open ~/.Trash; sleep 0.37; ~/bin/cliclick_focus
-    #     ]
-    # ctrl + alt - t [
-    #     "Finder" : skhd -k "shift + cmd - g"; sleep 0.37; osascript -e 'tell application "System Events"' -e 'repeat with c in {"T", "R", "A", "S", "H"}' -e 'keystroke c' -e 'delay 0.05' -e 'end repeat' -e 'end tell'; sleep 0.73; skhd -k "return"
-    #     * : skhd -k "ctrl - e"; sleep 1.37; skhd -k "ctrl + cmd  - e"; skhd -k "shift + cmd - g"; sleep 0.37; osascript -e 'tell application "System Events"' -e 'repeat with c in {"T", "R", "A", "S", "H"}' -e 'keystroke c' -e 'delay 0.05' -e 'end repeat' -e 'end tell'; sleep 0.73; skhd -k "return"
-    #     ] 
-        ctrl + alt - t : osascript -e 'tell application "Finder"' -e 'activate' -e 'try' -e 'make new Finder window to trash' -e 'on error' -e 'set w to make new Finder window' -e 'set target of w to trash' -e 'end try' -e 'end tell' && sleep 0.73 && skhd -k "ctrl + alt - down" ~/bin/cliclick_focus # &&  0.37 && ~/bin/cliclick_focus
-# MAKE BETTER!!! 12:49, 11.10.26, SUN - doesn't work so well and not everytime lands in trash because of sugestions when typing FIX!!
-        # WEIRD: centering the cursor isn't working reliably here for some reason... check and fix some time... 
-    # ctrl + alt - t : open_folder ~/.Trash # works now... Trash also in the sidebar : since when is this a thing? some update in the last months I guess. 20:59, 05.09.26, SAT  ---  DOCH NICHT! : Zeigt nicht ALLE "trashes" xD... only C... fuck you!
-    # ctrl + alt - t [
-    #     "Finder" : skhd -k "shift + cmd - g"; sleep 0.37; skhd -t "Trash"; sleep 0.73; skhd -k "return"
-    #     * : skhd -k "ctrl - e"; sleep 1.37; skhd -k "ctrl + cmd  - e"; skhd -k "shift + cmd - g"; sleep 0.37; skhd -t "Trash"; sleep 0.73; skhd -k "return"
-    #     ]  # 0.73 to 1 and 0.1 to 0.21 # open ~/.Trash && sleep 0.37 && ~/bin/cliclick_focus && yabai -m window --grid 1:1:0:0:1:1; sleep 0.01; ~/bin/cliclick_focus
-    ctrl + alt + cmd - t : osascript ~/bin/focused_finder_path.applescript && skhd -k "hyper - t" && sleep 0.4 && echo "cd '$(cat /tmp/finder_path)'; clear" | pbcopy && skhd -k "cmd - v" && osascript -e 'tell application "System Events" to key code 36' # open_or_focus "Ghostty"; sleep 0.17; skhd -k "fn + ctrl - c"
 
+# ctrl - t: iTerm2 hotkey window (Karabiner)
+    ctrl + cmd - t : open_or_focus "texmaker"   # replaces "add to sidebar"
+    # Trash in a new Finder window, centred. TODO: the mouse doesn't always end up centred
+    ctrl + alt - t : osascript -e 'tell application "Finder"' -e 'activate' -e 'try' -e 'make new Finder window to trash' -e 'on error' -e 'set w to make new Finder window' -e 'set target of w to trash' -e 'end try' -e 'end tell' && sleep 0.73 && skhd -k "ctrl + alt - down" && ~/bin/cliclick_focus
+    # terminal (iTerm2 hotkey window) in the folder of the front Finder window
+    ctrl + alt + cmd - t : osascript ~/bin/focused_finder_path.applescript && skhd -k "hyper - t" && sleep 0.4 && echo "cd '$(cat /tmp/finder_path)'; clear" | pbcopy && skhd -k "cmd - v" && osascript -e 'tell application "System Events" to key code 36'
+
+# ── Z U I O P ───────────────────────────────────────────────────────────────
 ctrl - z : open_or_focus "zoom.us"
 ctrl - u : return
-# ctrl - i : karabiner: up, ... (stock)?
-    #ctrl + cmd - i : open_or_focus "Ipe"  O   O R E D E N   O K !  ---> ?
-    #ctrl + alt - i : open_or_focus "IINA"  F C U S   O S T W R  !  ---> to v
-ctrl - o : open_or_focus "OBS" # insert a new line after the insertion point (stock)
-    # ctrl + cmd - o : see skhdrc
-    # hyper - o : SHOTTR!
-ctrl - p : open_or_focus "PDFGear" # move up one line (stock)
-    ctrl + cmd - p : open_or_focus "Passwords" # removed from menubar again
+# ctrl - i: ↑ (Karabiner)
+ctrl - o : open_or_focus "OBS"   # replaces "new line after the cursor"
+ctrl - p : open_or_focus "PDFGear"   # replaces "line up"
+    ctrl + cmd - p : open_or_focus "Passwords"
     ctrl + alt - p : open_or_focus "Pixelmator Pro"
-    # ctrl + alt + cmd - p : skhd -k "hyper - l" # launchpad, cf. 'skhdrc' : deprecated in Tahoe then...
-# ctrl - 0x21 : up-left-quarter, cf. 'window_space_and_display_management'
-# ctrl - 0x1E : up-right-quarter, cf. 'window_space_and_display_management'
 
-
-
-ctrl - a : pgrep "foobar2000" >/dev/null && open_or_focus "foobar2000" || { open -a "foobar2000"; sleep 1.37; open_or_focus "foobar2000"; } # pgrep-yabai_query>cliclick-workaround-fix, move to the beginning of the line or paragraph (stock)
-#ctrl - a : pgrep "foobar2000" >/dev/null && open_or_focus "foobar2000" || { open -a "foobar2000"; sleep 0.37; skhd -k "cmd - q"; sleep 0.21; open -a "foobar2000"; sleep 1.37; open_or_focus "foobar2000"; } # pgrep-yabai_query>cliclick-workaround-fix, move to the beginning of the line or paragraph (stock)
-#ctrl - a : open_or_focus "foobar2000"
-    # ctrl + cmd - a : make an alias of the selected item (stock) : perhaps just in finder and something different otherwise?
-    ctrl + alt - a : ~/bin/foobar_play #return #/opt/homebrew/bin/nowplaying-cli togglePlayPause #~/bin/foobar_play
+# ── A S D F ─────────────────────────────────────────────────────────────────
+# foobar2000 sometimes isn't found right after launch: open it, wait, then focus
+ctrl - a : pgrep "foobar2000" >/dev/null && open_or_focus "foobar2000" || { open -a "foobar2000"; sleep 1.37; open_or_focus "foobar2000"; }   # replaces "line start"
+    ctrl + alt - a : ~/bin/foobar_play   # play / pause without leaving the space
     ctrl + alt + cmd - a : return
+
 ctrl - s : open_or_focus "Safari"
     ctrl + cmd - s : open_folder /Volumes/Screenshots
-    ctrl + alt - s : pgrep "System Settings" >/dev/null && open_or_focus "System Settings" || { open -a "System Settings"; sleep 1; open_or_focus "System Settings"; } 
-    #ctrl + alt - s : pgrep "System Settings" >/dev/null && open_or_focus "System Settings" || { open -a "System Settings"; sleep 0.37; skhd -k "cmd - q"; sleep 1; open -a "System Settings"; sleep 1; open_or_focus "System Settings"; } # pgrep-yabai_query>cliclick-workaround-fix
-    #ctrl + alt - s : open_or_focus "System Settings"
+    ctrl + alt - s : pgrep "System Settings" >/dev/null && open_or_focus "System Settings" || { open -a "System Settings"; sleep 1; open_or_focus "System Settings"; }
     ctrl + alt + cmd - s : return
-    # hyper - s : SHOTTR!
-ctrl - d : mouse_dock # feature-request: handle native-fullscreens, forward delete (stock)
-    # ctrl + cmd - d : look up & data detectors / show or hide the definition of the selected word (stock) (acc.force-click-function deactivated) # acc?!?!?! according?
-    ctrl + alt - d : pgrep -fl "DeepL.app" >/dev/null && open_or_focus ~/Applications/DeepL.app || (open_or_focus ~/Applications/DeepL.app && sleep 0.73 && yabai -m window --move abs:0:0; sleep 0.1; yabai -m window --resize abs:1737:1073; sleep 0.1; skhd -k "fn + ctrl - c"; sleep 0.73; ~/bin/cliclick_focus && sleep 0.37 && skhd -k "cmd - r") # safari webapp, native app buggy: try again (07:07, 28.05.25, WED)? (cf. chatgpt)
-        #  [
-        # "DeepL" : sleep 0.37; cliclick $(yabai -m query --windows --window | jq -r '.frame | "c:\(.x + (.w/2) - 5 | floor),\(.y + 297 | floor)"')
-        # *
-        #  * : pgrep -fl "DeepL.app" >/dev/null && open_or_focus ~/Applications/DeepL.app || (open_or_focus ~/Applications/DeepL.app && sleep 0.73 && yabai -m window --move abs:0:0; sleep 0.1; yabai -m window --resize abs:1800:1131; sleep 0.1; skhd -k "fn + ctrl - c"; sleep 0.73; ~/bin/cliclick_focus && sleep 0.37 && skhd -k "cmd - r") # safari webapp, native app buggy: try again (07:07, 28.05.25, WED)? (cf. chatgpt)
-        # * : pgrep -fl "DeepL.app" >/dev/null && open_or_focus ~/Applications/DeepL.app || (open_or_focus ~/Applications/DeepL.app && sleep 0.73 && yabai -m window --grid 1:1:0:0:1:1 && sleep 0.37 && skhd -k "cmd - r") # safari webapp, native app buggy: try again (07:07, 28.05.25, WED)? (cf. chatgpt)
-        # ]
-    ctrl + alt + cmd - d :  open_folder ~/Downloads # [
-        # "Finder" : skhd -k "alt + cmd - l" # go to downloads folder (stock), shift + alt - d is desktop
-        # * : open_folder ~/Downloads
-        # ]
-ctrl - f : open_or_focus "Firefox"; sleep 0.07; open_or_focus "Firefox" # move one character forward (stock)
-    # ctrl + cmd - f : 'native fullscreen' (stock)
-    ctrl + cmd - f [
-        "TV" : skhd -k "fn - f" # cf. 'fn_hotkeys'
+
+ctrl - d : mouse_dock   # replaces "forward delete"
+    # DeepL (web app): if not running, open it at a fixed size, centre it and reload
+    ctrl + alt - d : pgrep -fl "DeepL.app" >/dev/null && open_or_focus ~/Applications/DeepL.app || (open_or_focus ~/Applications/DeepL.app && sleep 0.73 && yabai -m window --move abs:0:0; sleep 0.1; yabai -m window --resize abs:1737:1073; sleep 0.1; skhd -k "fn + ctrl - c"; sleep 0.73; ~/bin/cliclick_focus && sleep 0.37 && skhd -k "cmd - r")
+    ctrl + alt + cmd - d :  open_folder ~/Downloads
+
+# Firefox twice: the first call doesn't always get the window to the front
+ctrl - f : open_or_focus "Firefox"; sleep 0.07; open_or_focus "Firefox"   # replaces "character forward"
+    ctrl + cmd - f [   # in TV: fn - f; elsewhere macOS native fullscreen
+        "TV" : skhd -k "fn - f"
         * ~
     ]
     ctrl + alt - f : open_or_focus "Freeform"
     ctrl + alt + cmd - f : open_or_focus "Feedback Assistant"
-#-------------------------
-#ctrl - g : open_or_focus "Guitar Pro 7"
-# ctrl - g : pgrep -fl "ChatGPT.app" >/dev/null && open_or_focus ~/Applications/ChatGPT.app || (open_or_focus ~/Applications/ChatGPT.app && sleep 0.37 && yabai -m window --grid 1:1:0:0:1:1)
-# ctrl - g : pgrep -fl "ChatGPT.app" >/dev/null && open_or_focus "/Applications/ChatGPT.app" || (open_or_focus "ChatGPT" && sleep 0.37 && yabai -m window --grid 1:1:0:0:1:1)
-#     ctrl + alt - g : open_or_focus "Guitar Pro 7"
-#     ctrl + cmd - g : open_or_focus /Users/q/Applications/GEMINI.app
-    # [
-    #     "Code" ~ # jump to line (custom)
-    #     * : return # ?
-    #     ]  ---> ander belegen in vscode...
-    #ctrl + cmd - g : open_or_focus "Guitar Pro 7"
-    #ctrl + alt - g : open_or_focus ChatGPT # native app : still looses connection pretty often and is slower, search-function now available though
-    #ctrl + alt + cmd - g : return # open_or_focus "GIMP" -> get Pixelmator Pro
-#    ctrl + alt + cmd - g :  pgrep -fl "ChatGPT.app" >/dev/null && open_or_focus ~/Applications/ChatGPT.app || (open_or_focus ~/Applications/ChatGPT.app && sleep 0.37 && yabai -m window --grid 1:1:0:0:1:1)
-#-------------------------
 
-ctrl - h : open_or_focus "Helium" # return # backspace/delete (stock)
-# ctrl - j : karabiner: left
-# ctrl - k : karabiner: down, delete the text between the insertion point and the end of the line or paragraph (stock)
-# ctrl - l : karabiner: right, center the cursor or selection in the visible area (stock)
+# ── H J K L Ö ───────────────────────────────────────────────────────────────
+ctrl - h : open_or_focus "Helium"   # replaces "backspace"
+# ctrl - j / k / l: ← ↓ → (Karabiner)
 ctrl - 0x29 : return
-# ctrl - 0x27 : down-left-quarter, cf. 'window_space_and_display_management'
-# ctrl - 0x2A : down-right-quarter, cf. 'window_space_and_display_management'
-# ctrl - return/enter : show contextual menu (kept in systemSettings/Keyboard/KeyboardShortcuts/..)
 
-
-
-ctrl + cmd - 0x32 : skhd -k "hyper - 0x32" # screenshot-menu, cf. 'skhdrc' ### ~/bin/cliclick_focus
-    ctrl - 0x32 : ~/bin/cliclick_focus ### skhd -k "hyper - 0x32" # screenshot-menu, cf. 'skhdrc'
-    ctrl + alt - 0x32 : return # ~/bin/cliclick_focus # double click # return # right click? ---> remember feature not bug: hold ctrl :-)
+# ── < Y X C V B N M ─────────────────────────────────────────────────────────
+ctrl - 0x32 : ~/bin/cliclick_focus
+    ctrl + cmd - 0x32 : skhd -k "hyper - 0x32"   # screenshot options (skhdrc)
+    ctrl + alt - 0x32 : return
     ctrl + alt + cmd - 0x32 : return
-    # ctrl + cmd - y : karabiner: yabai_focus_mouse
-## SHOTTR#    ctrl - y : skhd -k "hyper - 0x32" && sleep 0.73 && skhd -k "return" # wait longer? --- only screen with mouse - awesome workaround ! <3 # skhd -k "hyper - y" # sleep 0.1; skhd -k "hyper - y" # full-screenshot, cf. 'skhdrc' # increased to 1 sec
-ctrl - y : skhd -k "ctrl + alt - y"; sleep 0.73; skhd -k "escape" 
-    # ctrl + cmd - y : return # KARABINER DU DUMMSACK!!! # middle click?->not possible with cliclick war vorher ytdlp-script, aber das ist nun in shift area..
-    # ctrl + alt - y : open_or_focus "Shottr" # sleep 0.37; cliclick c:+0,+0; cliclick m:+0,+7 && cliclick m:+0,-7
-    ctrl + alt + cmd - y : open_or_focus "Ipe" # return
-## SHOTTR#    ctrl + alt - y : skhd -k "hyper - y" # return # cliclick m:+0,+21 ---> look below: editor! and only "- y" with escape
-## SHOTTR --- # ctrl + alt - y : skhd -k "ctrl - y"; sleep 0.37, skhd -k "escape"
-    ctrl + alt + cmd - y : return # middle click?->not possible with cliclick war vorher ytdlp-script, aber das ist nun in shift area..
-    # ctrl + cmd - x : karabiner: focus_trex, "ctrl + alt - e" doesn't work, because in textboxes it gets recognized as "alt - e = €"
-## SHOTTR#    ctrl - x : skhd -k "hyper - x" # sleep 0.1; skhd -k "hyper - x" # area-screenshot, cf. 'skhdrc'
-        ctrl - x : skhd -k "hyper - x" # shottr wrapAround - iterm-fix
-## SHOTTR    ctrl + alt - x : open_or_focus "texmaker" # sleep 0.37; cliclick c:+0,+0; cliclick m:+0,+7 && cliclick m:+0,-7
-    ctrl + alt + cmd - x : open_or_focus "texmaker" # open_or_focus "Ipe" # sleep 0.37; cliclick dc:+0,+0; cliclick m:+0,+7 && cliclick m:+0,-7
-## SHOTTR
-ctrl - c : skhd -k "hyper - o" #c" # trex (ocr) ### 20:08, 01.10.26, THU : O IST SHOTTR, C IST TREX (OCR) 
-    ctrl + cmd - c : ~/.config/sketchybar/plugins/click_date.sh
-    ctrl + alt - c : skhd -k "hyper - c" # trex (ocr) # open_or_focus Calculator ### 20:09, 01.10.26, THU : SIEHE OBEN!
-    ctrl + alt + cmd - c : open_or_focus Calculator # return
+
+# Shottr: ctrl + alt - y = fullscreen screenshot (Shottr's own shortcut)
+ctrl - y : skhd -k "ctrl + alt - y"; sleep 0.73; skhd -k "escape"
+    # ctrl + cmd - y: focus the window under the mouse (Karabiner)
+    ctrl + alt + cmd - y : open_or_focus "Ipe"
+
+ctrl - x : skhd -k "hyper - x"   # Shottr area screenshot (also works from iTerm)
+    # ctrl + cmd - x: bring TRex to the front (Karabiner)
+    ctrl + alt + cmd - x : open_or_focus "texmaker"
+
+ctrl - c : skhd -k "hyper - o"   # Shottr (hyper - o)
+    ctrl + cmd - c : ~/.config/sketchybar/plugins/click_date.sh   # show the time for 3.7 s
+    ctrl + alt - c : skhd -k "hyper - c"   # TRex OCR (hyper - c)
+    ctrl + alt + cmd - c : open_or_focus Calculator
+
 ctrl - v : open_or_focus "Visual Studio Code"
     ctrl + cmd - v : open_or_focus "IINA"
     ctrl + alt - v : open -a "Windows App"; sleep 0.37; ~/bin/cliclick_focus
-    ctrl + alt + cmd - v : skhd -k "hyper - v" # for obs virtual cam
-ctrl - b : thunderbird_start # move one character backward (stock)
+    ctrl + alt + cmd - v : skhd -k "hyper - v"   # OBS virtual camera
+
+ctrl - b : thunderbird_start   # replaces "character back"
     ctrl + cmd - b : return
     ctrl + alt - b : return
     ctrl + alt + cmd - b : return
 
-ctrl - n : threema_start # open_or_focus "WhatsApp" # move down one line (stock)
-    # ctrl + cmd - n [ # USE JUST FOR FINDER THING!... to confusing / to many errors in daily use^^
-    #     "Finder" ~ # create a new folder that contains the currently selected items (stock) *REMEMBER!*
-    #     * : threema_start 
-    #     ]
-    ctrl + cmd - n : open_or_focus "WhatsApp" 
-    ctrl + alt - n : return # threema_start
-ctrl - m : pgrep -x "FaceTime" >/dev/null && open_or_focus "FaceTime" || { open_or_focus "FaceTime"; sleep 1.37; /opt/homebrew/bin/yabai --restart-service; sleep 0.1; /opt/homebrew/bin/sketchybar --reload; } # open_or_focus "Facetime" # "Jitsi Meet" (conference) room starten is kacke... selbst hosten oder wie? ... oder halt facetime nutzen (mit funktionierendem OBS) # midi signal event viewer
+ctrl - n : threema_start   # replaces "line down"
+    ctrl + cmd - n : open_or_focus "WhatsApp"
+    ctrl + alt - n : return
+
+# FaceTime: on a cold start restart yabai and reload sketchybar afterwards
+ctrl - m : pgrep -x "FaceTime" >/dev/null && open_or_focus "FaceTime" || { open_or_focus "FaceTime"; sleep 1.37; /opt/homebrew/bin/yabai --restart-service; sleep 0.1; /opt/homebrew/bin/sketchybar --reload; }
+
 ctrl - 0x2B : return
 ctrl - 0x2F : return
-# ctrl - 0x2C : yabai--restart-service, cf. 'window_space_and_display_management'
 
-# ctrl - space : typewhisper # skhd -k "space" # "0xB1" # spotlight
-    # ctrl + cmd - space : show the character viewer, from which you can choose emoji and other symbols (stock) (faster than 'Press *globe* key to')
-    ctrl + alt - space : skhd -k "0xB1" # spotlight --- return # show finder search window (deactivated in systemSettings/Keyboard/KeyboardShortcuts/.. like many others not mentioned specifically)
+# ── space ───────────────────────────────────────────────────────────────────
+# ctrl + cmd - space: character viewer (stock, kept)
+    ctrl + alt - space : skhd -k "0xB1"   # Spotlight (0xB1)
     ctrl + alt + cmd - space : return
-# ctrl - arrows : left-half/center/fill/right-half cf. 'window_space_and_display_management'
 
-
-
-ctrl + shift - q : skhd -k "hyper - n"; sleep 0.1; open_or_focus "Notes" # quick-notes, cf. 'skhdrc'
+# ── ctrl + shift: tools ─────────────────────────────────────────────────────
+ctrl + shift - q : skhd -k "hyper - n"; sleep 0.1; open_or_focus "Notes"   # Quick Note (hyper - n, skhdrc)
 ctrl + shift - w : ~/bin/custom_wake
 ctrl + shift - r : ~/bin/radio
-ctrl + shift - t [ # "*go to middle of files* (Finder)": like so many: not listed in any macos hotkey list
-        "Finder" : echo -n "$(date +"%d.%m.%y" | tr '[:lower:]' '[:upper:]')" | pbcopy; skhd -k "cmd - v" 
-        * : echo -n "$(date +"%H:%M, %d.%m.%y, %a" | tr '[:lower:]' '[:upper:]')" | pbcopy; skhd -k "cmd - v" # osascript ~/bin/paste_time_n_date.applescript, add the selected item to the sidebar (stock)
-        ]
-    ctrl + shift + alt - t : osascript ~/bin/focused_finder_path.applescript && skhd -k "ctrl - t" && sleep 0.37 && osascript -e 'tell application "System Events" to keystroke "cd \"$(cat /tmp/finder_path)\"; clear;"' && osascript -e 'tell application "System Events" to key code 36' # just for testing after restart : adding " osascript -e 'tell application "System Events" to key up {shift, control, option, command}' " would reset the ...
-ctrl + shift - p : open_or_focus "Photos" # "Pixelmator Pro" :-) buy?!... 15:45, 04.08.25, MON
-# ctrl + shift - a : ~/bin/foobar_play          # |/
-ctrl + shift - a : killall AltTab &> /dev/null; sleep 1; open_or_focus "AltTab" # to solve the missing (firefox) window problem
-#    fn + cmd + alt - down : ~/bin/foobar_play  |\ A R A B I N E R
-# ctrl + shift - s : type-to-siri ('changed' in systemSettings/AppleIntelligence&Siri from fn/globe - s)
+
+# paste the date (in Finder, e.g. for file names) or time + date (elsewhere)
+ctrl + shift - t [
+    "Finder" : echo -n "$(date +"%d.%m.%y" | tr '[:lower:]' '[:upper:]')" | pbcopy; skhd -k "cmd - v"
+    * : echo -n "$(date +"%H:%M, %d.%m.%y, %a" | tr '[:lower:]' '[:upper:]')" | pbcopy; skhd -k "cmd - v"
+]
+    # like ctrl + alt + cmd - t, but in the iTerm window that ctrl - t opens
+    ctrl + shift + alt - t : osascript ~/bin/focused_finder_path.applescript && skhd -k "ctrl - t" && sleep 0.37 && osascript -e 'tell application "System Events" to keystroke "cd \"$(cat /tmp/finder_path)\"; clear;"' && osascript -e 'tell application "System Events" to key code 36'
+
+ctrl + shift - p : open_or_focus "Photos"
+ctrl + shift - a : killall AltTab &> /dev/null; sleep 1; open_or_focus "AltTab"   # restart AltTab when it misses windows (Firefox)
+# open the file selected in Finder in Shottr
 ctrl + shift + cmd - s : FILE=$(/usr/bin/osascript -e 'tell application "Finder" to get POSIX path of (first item of (get selection as alias list))' 2>/dev/null) && [ -n "$FILE" ] && /usr/bin/open -a Shottr "$FILE"
-ctrl + shift - d : ~/bin/show_desktop # also remember feature not bug: hold ctrl :-)
-### ctrl + shift + cmd - d : ~/bin/ma_vers_auto # WEIRD BEHAVIOR!!!
-### ctrl + shift - y : skhd -k "cmd - l"; sleep 0.1; skhd -k "cmd - c"; sleep 0.1; skhd -k "escape"; sleep 0.1; skhd -k "ctrl - t"; sleep 0.1; skhd -t "yta \""; sleep 0.1; skhd -k "cmd - v"; sleep 0.1; skhd -t "\""; skhd -k "return" # yt-download // 20:55, 26.11.25, WED : now yta statt yt !!
-    # see karabiner!
-    # ctrl + shift - y : skhd -k "cmd - l"; sleep 0.1; skhd -k "cmd - c"; sleep 0.1; skhd -k "escape"; sleep 0.1; skhd -k "hyper - t"; sleep 0.1; skhd -t "yta \""; sleep 0.3; skhd -k "cmd - v"; sleep 0.3; skhd -t "\""; skhd -k "return" # yt-download // 20:55, 26.11.25, WED : now yta statt yt !!
-    # ctrl + shift - y : skhd -k "cmd - l"; sleep 0.1; skhd -k "cmd - c"; sleep 0.1; skhd -k "escape"; sleep 0.1; skhd -k "hyper - t"; sleep 0.3; skhd -t "ytc"; sleep 0.1; skhd -k "return" # yt-download
-    ctrl + shift - y : skhd -k "cmd - l"; sleep 0.1; skhd -k "cmd - c"; sleep 0.1; skhd -k "escape"; sleep 0.2; ~/bin/yt-clip.sh # yt-download
-# ctrl + shift - c : ~/.config/sketchybar/plugins/click_date.sh # show clock for 3.7s ---> to ctrl - cmd - c
-# ctrl + shift - x : typewhisper ---> NO! CHANGED TO ctrl & SPACE
-ctrl + shift - v : osascript ~/bin/paste_shortened_url.applescript; skhd -k "cmd - v"
-ctrl + shift - b : ~/bin/macos_background_noise # "native" still unreliable
-ctrl + shift - m : killall mouseless; sleep 0.37; open -g -a Mouseless
-ctrl + shift - return : /Users/q/.config/sketchybar/plugins/click_week.sh
-# ctrl + shift - i : skhd -k "pageup"
-# ctrl + shift - k : skhd -k "pagedown"
-# ctrl + shift - j : skhd -k "home"
-# ctrl + shift - l : skhd -k "end"
+ctrl + shift - d : ~/bin/show_desktop   # holding ctrl on the desktop opens its context menu — that's fine
+# download the front browser tab's video: copy its URL, then yt-clip.sh
+    ctrl + shift - y : skhd -k "cmd - l"; sleep 0.1; skhd -k "cmd - c"; sleep 0.1; skhd -k "escape"; sleep 0.2; ~/bin/yt-clip.sh
+ctrl + shift - v : osascript ~/bin/paste_shortened_url.applescript; skhd -k "cmd - v"   # paste the clipboard URL shortened
+ctrl + shift - b : ~/bin/macos_background_noise
+ctrl + shift - m : killall mouseless; sleep 0.37; open -g -a Mouseless   # restart Mouseless
+ctrl + shift - return : /Users/q/.config/sketchybar/plugins/click_week.sh   # menu bar on / off

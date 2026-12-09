@@ -33,6 +33,9 @@ done
 # Everything installed via Homebrew / the App Store.
 brew bundle dump --file=Brewfile --force --quiet 2>/dev/null
 
+# docs/hotkeys.md is generated from skhd/ and karabiner/.
+python3 tools/hotkeys_doc.py
+
 # ── commit ──────────────────────────────────────────────────────────────────
 # A dry run stages into a throwaway copy of git's index, so it changes nothing.
 if (( DRY_RUN )); then

@@ -1,51 +1,24 @@
-# used together with alttab & w/o_keysmith-!!!- & linearmouse [& onlyswitch & trex & ...]
-# alttab: mods are alt and cmd, shortcuts are tab, ^, escape, q and w. 
-# alttab: 'Cursor follows focus', because it works better with Zoom (e.g.) than yabai's mouse_follows_focus
-# ---> karabiner elements!!
-
-# # # NOTES ON KARABINER AND HIERARCHY OF ALL THE SIGNAL HANDLERS: ... # # #
-# Hardware (macbook or qmk) ---> Karabiner Elements (how does it interact with macos modifier changes?) ---> skhd ---> apps .
-# karabiner: REMAPS KEYS OR KEY COMBINATIONS TO NEW KEYS OR KEY COMBINATIONS. IT IS POSSIBLE TO DIS/ALLOWS ADDITIONAL MODIFIERS, hence if e.g.:
-#                                                                                                                                karabiner: ctrl - i ---> alt - a      DISALLOWED OR ALLOWED
-#                                                                                                                                physical: shift + ctrl - i ---> shift + ctrl - i OR shift + alt - a
-# further there are options for mod/tap and other stuff...
-
-alt - delete : skhd -k "shift + alt - right"; skhd -k "delete" # desirably stock
-cmd - delete : skhd -k "shift + cmd - right"; skhd -k "delete" # desirably stock
-
-hyper - e : open_folder /Users/q/Developer
-# hyper - t : open_or_focus ~/Applications/StroboTuner.app; sleep 1; skhd -k "fn + ctrl - c"
-space [
-    "OBS Studio" : skhd -k "hyper - r"
-    * ~
-]
-
-# ctrl + cmd - 8 : ~/bin/foobar_play
-# ctrl + cmd - f8 : ~/bin/foobar_play
-mute : SwitchAudioSource -m toggle
-alt + cmd - 0x2A : skhd -k "fn + alt - 0x2A" # #
-alt + cmd - 0x1E : skhd -k "fn + alt - 0x2A" # +
-  fn + alt - 0x2A : SwitchAudioSource -s "MacBook Pro Speakers"; sleep 0.37; osascript -e "set volume output volume 50"
-fn - 0x2A : SwitchAudioSource -s "SoundID Reference"
-
-# APP-SPECIFIC HOTKEYS with cmd and/or alt/opt or ... like in classy apps... OR JUST WITH MOUSELESS EVERYTHING BECAUSE IT'S PRETTY AWESOME ANA 'REMEMBERABLE' - is doch schon geil die app-specifics
-cmd - s [
-    "DeepL" : cliclick $(yabai -m query --windows --window | jq -r '.frame | "c:\(.x + (.w/2) - 10 | floor),\(.y + 210 | floor)"') # cliclick $(yabai -m query --windows --window | jq -r '.frame | "c:\(.x + (.w/2) + 30 | floor),\(.y + 157 | floor)"') # 237 # 375 # ; sleep 0.73; cliclick $(yabai -m query --windows --window | jq -r '.frame | "c:\(.x + (.w/2) + 25 | floor),\(.y + 237 | floor)"') # 25, 160
-    * ~ # that is it --- vllt löschen bei deepl auch auf andere kombi? cmd - d vllt?
-]
-cmd - d [
-    "DeepL" : cliclick $(yabai -m query --windows --window | jq -r '.frame | "c:\(.x + (.w/2) - 47 | floor),\(.y + 270 | floor)"') # 297 # 435 # 5, 237
-    "Foobar2000" : sleep 0.21; cliclick $(yabai -m query --windows --window | jq -r '.frame | "c:\(.x + (.w*3/4) | floor),\(.y + (.h/2) | floor)"')
-    * ~ # that is it --- vllt löschen bei deepl auch auf andere kombi? cmd - d vllt?
-]
-cmd - f [
-    "Foobar2000" : cliclick $(yabai -m query --windows --window | jq -r '.frame | "c:\(.x + (.w*3/4) | floor),\(.y + .h - 95 | floor)"')
-    * ~
-]
-# cmd - p [
-#     "Finder" : *print*?! and then killall preview - how to?
-#     * ~
-# ]
+# ─────────────────────────────────────────────────────────────────────────────
+# skhdrc — hotkey daemon config. Loads the other files in this folder.
+#
+# How a key press travels:
+#   keyboard (MacBook or Q1 with QMK) → Karabiner-Elements → skhd → the app
+# Karabiner remaps keys and key combinations first (per rule it decides
+# whether extra modifiers may be held, e.g. ctrl + I → ↑ also with shift);
+# skhd then runs commands. Mod-tap tricks (caps lock = ctrl/esc, space = fn)
+# live in Karabiner.
+#
+# Works together with: AltTab (alt/cmd + tab, ^, esc, q, w; its "cursor
+# follows focus" is on — better with Zoom than yabai's mouse_follows_focus),
+# LinearMouse, TRex, OnlySwitch. Keysmith is no longer used.
+#
+# Files:
+#   q1_specific                          keys only the Q1 has
+#   deactivation_of_stock_hotkeys        macOS shortcuts blocked on purpose
+#   window_space_and_display_management  windows, spaces, displays
+#   ctrl_hotkeys                         ctrl + key → apps and tools
+#   fn_hotkeys                           fn + key → characters and tools
+# ─────────────────────────────────────────────────────────────────────────────
 
 .load "q1_specific"
 .load "deactivation_of_stock_hotkeys"
@@ -53,7 +26,7 @@ cmd - f [
 .load "ctrl_hotkeys"
 .load "fn_hotkeys"
 
-# to have stock ctrl stuff available:
+# apps that keep the stock ctrl shortcuts (terminals, clipboard, remote desktop)
 .blacklist [
 "Ghostty"
 "iTerm2"
@@ -62,43 +35,76 @@ cmd - f [
 "Windows App"
 ]
 
-### systemSettings/Keyboard/KeyboardShortcuts :
-# 1: Show Launchpad : hyper - l (changed from none)
-# 3: Application windows : alt + cmd - 0x0A (changed from ctrl - down), ^
-alt + cmd - 0x0A : cliclick m:+0,+1 && cliclick m:+0,-1 && ~/bin/cliclick_focus && skhd -k "hyper - 0x0A" # workaround mouse hiding
-alt + cmd - 0x14 : skhd -k "0xA0"; sleep 0.1; [[ ! -f /tmp/mission_control.open ]] && { cliclick m:$(($(yabai -m query --displays | jq -r 'min_by(.index) | .frame.w | floor') / 2)),0 && sleep 0.21 && cliclick m:$(($(yabai -m query --displays | jq -r 'min_by(.index) | .frame.w | floor') / 2)),0 } || { rm /tmp/mission_control.open && sleep 0.21 && cliclick_focus } # mission control / dobblgemobblt mit rm
-# 3: Show Desktop : hyper - d (changed from F11)
-# 3: Move left a space : hyper - 1 (changed from ctrl - left)
-# 3: Move right a space : hyper - 2 (changed from ctrl - right)
-# 3: Quick Note : hyper - n (changed from fn/globe - q)
-# 4: Move focus to next window : hyper - tab (changed from cmd - `)
-### Gemacht wegen "switching über verschiedene monitore hinweg", was nervte: 
-  # Aber diese custom-Lösung ist einfach buggy (firefox and writer: case-sensitive-bug) und ich kriege es nicht so einfach gefixxt. 
-  # Also back; und einfach aufpassen bei mehrere Monitoren/Displays/Screens...
-  # Oder gab es noch einen anderen Grund?
-alt + cmd - tab : skhd -k "hyper - tab"; sleep 0.07; ~/bin/cliclick_focus; sketchybar --update
-    fn + alt - tab : skhd -k "hyper - tab"; sleep 0.07; yabai -m window --grid 1:1:0:0:1:1; sleep 0.01; ~/bin/cliclick_focus; sketchybar --update
-    ## alt + cmd - tab : ~/bin/custom_focus_next; sleep 0.07; ~/bin/cliclick_focus; sketchybar --update # alt + cmd - tab : skhd -k "hyper - tab"; sleep 0.07; ~/bin/cliclick_focus; sketchybar --update
-        ## fn + alt - tab : ~/bin/custom_focus_next; sleep 0.07; yabai -m window --grid 1:1:0:0:1:1; sleep 0.01; ~/bin/cliclick_focus; sketchybar --update # skhd -k "hyper - tab"; sleep 0.07; yabai -m window --grid 1:1:0:0:1:1; sleep 0.01; ~/bin/cliclick_focus; sketchybar --update
-# 4: Show contextual menu : ctrl - return (kept)
-# 6: Save picture of screen as a file : hyper - y (changed from shift + cmd - 3, thumbnail dragging for clipboard functionality, remember spacebar usage)
-# 6: Save picture of selected area as a file : hyper - x (changed from shift + cmd - 4, thumbnail dragging for clipboard functionality, remember spacebar usage)
-# 6: Screenshot and recording options : hyper - <
-# 9: ... 3 hotkeys + 5 contextual menu items - makes sticky note wieder gelöscht!
-# 11: All Applications / Save As... : shift + cmd - s
-# 11: Notes / Strikethrough : shift + cmd - x
-# 11: Finder / Forward : cmd - right
-# 11: Finder / Back : cmd - left
-# 11: Finder / New Smart Folder : alt + cmd - n (normally stock?)
-# 11: Finder / Open (Folder) in New Window : alt + cmd - o not down, why did I change that? I mean: alt + cmd - down does "open new window AND CLOSE" back to down... trying... OUH YEAH: Because there were problem with back and forward this way!!
-alt + cmd - down [
+# ── text editing ────────────────────────────────────────────────────────────
+alt - delete : skhd -k "shift + alt - right"; skhd -k "delete"   # delete the word to the right
+cmd - delete : skhd -k "shift + cmd - right"; skhd -k "delete"   # delete to the end of the line
+
+# ── audio ───────────────────────────────────────────────────────────────────
+mute : SwitchAudioSource -m toggle
+fn - 0x2A : SwitchAudioSource -s "SoundID Reference"   # fn + # : output to SoundID Reference
+fn + alt - 0x2A : SwitchAudioSource -s "MacBook Pro Speakers"; sleep 0.37; osascript -e "set volume output volume 50"   # fn + alt + # : MacBook speakers at 50 %
+alt + cmd - 0x2A : skhd -k "fn + alt - 0x2A"   # alt + cmd + # : the same
+alt + cmd - 0x1E : skhd -k "fn + alt - 0x2A"   # alt + cmd + + : the same
+
+# ── apps ────────────────────────────────────────────────────────────────────
+hyper - e : open_folder /Users/q/Developer
+# space in OBS sends hyper - r
+space [
+    "OBS Studio" : skhd -k "hyper - r"
+    * ~
+]
+
+# ── app-specific: click fixed spots in the front window ─────────────────────
+# (positions are relative to the window; see the questions list for what they hit)
+cmd - s [
+    "DeepL" : cliclick $(yabai -m query --windows --window | jq -r '.frame | "c:\(.x + (.w/2) - 10 | floor),\(.y + 210 | floor)"')
+    * ~
+]
+cmd - d [
+    "DeepL" : cliclick $(yabai -m query --windows --window | jq -r '.frame | "c:\(.x + (.w/2) - 47 | floor),\(.y + 270 | floor)"')
+    "Foobar2000" : sleep 0.21; cliclick $(yabai -m query --windows --window | jq -r '.frame | "c:\(.x + (.w*3/4) | floor),\(.y + (.h/2) | floor)"')
+    * ~
+]
+cmd - f [
+    "Foobar2000" : cliclick $(yabai -m query --windows --window | jq -r '.frame | "c:\(.x + (.w*3/4) | floor),\(.y + .h - 95 | floor)"')
+    * ~
+]
+alt + cmd - down [   # Finder: open the selected folders in new windows
     "Finder" : osascript ~/bin/open_in_new_window.applescript
     * ~
 ]
-    # ctrl + cmd - n : new folder including selected items
-    # shift + cmd - n : new folder
-    # alt + cmd - n : new smart folder
-    # cmd - n : new finder window
-### all other shortcuts are deactivated (like ctrl - f1-f8)
 
-# shift: (), fn/ctrl: [], opt/alt: {},. <>,.
+# ── Mission Control, window switching ───────────────────────────────────────
+# Application windows (hyper - ^): nudge the mouse first so it doesn't stay hidden
+alt + cmd - 0x0A : cliclick m:+0,+1 && cliclick m:+0,-1 && ~/bin/cliclick_focus && skhd -k "hyper - 0x0A"
+# Mission Control (0xA0); then show the spaces bar by moving the mouse to the top
+# of the first display. Pressing again while it is open closes it.
+alt + cmd - 0x14 : skhd -k "0xA0"; sleep 0.1; [[ ! -f /tmp/mission_control.open ]] && { cliclick m:$(($(yabai -m query --displays | jq -r 'min_by(.index) | .frame.w | floor') / 2)),0 && sleep 0.21 && cliclick m:$(($(yabai -m query --displays | jq -r 'min_by(.index) | .frame.w | floor') / 2)),0 } || { rm /tmp/mission_control.open && sleep 0.21 && cliclick_focus }
+# next window (hyper - tab); fn + alt also maximises it
+alt + cmd - tab : skhd -k "hyper - tab"; sleep 0.07; ~/bin/cliclick_focus; sketchybar --update
+fn + alt - tab : skhd -k "hyper - tab"; sleep 0.07; yabai -m window --grid 1:1:0:0:1:1; sleep 0.01; ~/bin/cliclick_focus; sketchybar --update
+# (custom_focus_next was written to stop macOS jumping across displays here,
+#  but it was buggy with Firefox / LibreOffice Writer, so this is stock again)
+
+# ── System Settings → Keyboard → Keyboard Shortcuts (changed there) ─────────
+#  Launchpad & Dock      Show Launchpad: hyper - l (was: none)
+#  Mission Control       Application windows: hyper - ^ (skhd sends it on alt + cmd - ^; was: ctrl - down)
+#                        Show Desktop: hyper - d (was: F11)
+#                        Move left / right a space: hyper - 1 / 2 (was: ctrl - left / right)
+#                        Quick Note: hyper - n (was: fn - q)
+#  Keyboard              Move focus to next window: hyper - tab (was: cmd - `)
+#                        Show contextual menu: ctrl - return (kept)
+#  Screenshots           Save screen as file: hyper - y (was: shift + cmd - 3)
+#                        Save selection as file: hyper - x (was: shift + cmd - 4)
+#                        Screenshot options: hyper - < 
+#                        (as files, so the thumbnail can be dragged; space still works)
+#  Services              3 hotkeys + 5 context-menu items ("Make Sticky Note" removed)
+#  App Shortcuts         All apps: Save As… shift + cmd - s
+#                        Notes: Strikethrough shift + cmd - x
+#                        Finder: Forward cmd - right, Back cmd - left,
+#                                New Smart Folder alt + cmd - n,
+#                                Open in New Window alt + cmd - o (not "down":
+#                                that broke back / forward — see alt + cmd - down)
+#  Everything else there (e.g. ctrl - F1…F8) is switched off.
+#
+# Note: shift: ( )   fn/ctrl: [ ]   alt: { }   — . < >
