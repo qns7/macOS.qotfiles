@@ -11,6 +11,7 @@
 
 STATE="$HOME/.config/tmix-volume/current"
 LOCK="$HOME/.config/tmix-volume/lock"
+mkdir -p "${STATE%/*}"   # runtime state, not in git (.gitignore)
 
 while true; do
     /opt/homebrew/bin/receivemidi dev "IAC Driver TMX Feedback" ch 1 pb |
