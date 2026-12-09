@@ -86,7 +86,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 
 | Hotkey | Where | Action |
 |---|---|---|
-| `ctrl - 0x2C` |  | ctrl + - : restart yabai (fn - y) when window management acts up |
+| `ctrl - 0x2C` |  | ctrl + - : restart yabai (= fn - y) when window management acts up |
 | `ctrl - up` |  | `win_grid fill` — replaces "focus next control" |
 | `ctrl - down` |  | 1800 × 1131 (built-in screen without the notch) at 0/0, then centre |
 | `ctrl - left` |  | `win_grid left` |
@@ -137,7 +137,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl + cmd - 3` |  | `nowplaying-cli next` |
 | `ctrl - 4` |  | `open_or_focus "texmaker"` |
 | `ctrl + cmd - 4` |  | `open_or_focus "DiffChecker"` |
-| `ctrl - 5` |  | `skhd -k "ctrl - p"` |
+| `ctrl - 5` |  | = ctrl - p |
 | `ctrl + cmd - 5` |  | *blocked* — replaces Finder's "sort by" |
 | `ctrl + cmd - 6` |  | *blocked* — replaces Finder's "sort by" |
 | `ctrl + cmd - 7` |  | *blocked* — replaces Finder's "sort by" |
@@ -245,7 +245,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `fn - 0x18` |  | ´ |
 | `fn - tab` |  | *blocked* |
 | `fn - q` |  | @  (also replaces Quick Note, switched off in System Settings) |
-| `fn - w` |  | custom_wake |
+| `fn - w` |  | = ctrl + shift - w |
 | `fn - e` |  | € |
 | `fn - r` |  | used to send hyper - r, which nothing listens to (checked OBS and App Shortcuts) |
 | `fn - t` |  | Strobe Tuner, centred |
@@ -255,7 +255,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `fn - 0x1E` |  | + → ~ |
 | `fn - a` |  | blocked (replaces "show / hide the Dock") |
 | `fn - s` |  | *blocked* |
-| `fn - d` |  | show desktop (show_desktop); replaces "dictation" |
+| `fn - d` |  | = ctrl + shift - d; replaces "dictation" |
 | `fn - g` |  | *blocked* |
 | `fn - h` |  | blocked (replaces "show desktop") |
 | `0x4C` |  | `~/bin/yabai_debug` |
