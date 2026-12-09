@@ -11,6 +11,8 @@
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
+foobar_focused() { [[ "$(yabai -m query --windows --window 2>/dev/null | jq -r '.app')" == foobar2000 ]]; }
+
 yabai -m window --focus mouse >/dev/null 2>&1 || true
 
 pgrep -x foobar2000 && {
@@ -19,12 +21,15 @@ pgrep -x foobar2000 && {
 
     open -a foobar2000
     sleep 0.1
-    PLAY_BUTTON=$(yabai -m query --windows --window | jq -r '.frame | "\(.x + (.w/2) | floor),\(.y + .h - 49 | floor)"')
-    if [[ -z "$PLAY_BUTTON" ]]; then
+    # click only once foobar2000 is really in front (up to ~1 s), never into
+    # whatever other window still has the focus
+    poll 9 0.1 foobar_focused
+    FOCUSED=$(yabai -m query --windows --window)
+    if [[ -z "$FOCUSED" ]]; then
         # yabai lost track of the window: restart it and refresh the bar
         yabai --restart-service; sleep 0.37; sketchybar --trigger space_refresh
-    else
-        cliclick_at c "$PLAY_BUTTON"
+    elif [[ "$(jq -r '.app' <<< "$FOCUSED")" == foobar2000 ]]; then
+        cliclick_at c "$(jq -r '.frame | "\(.x + (.w/2) | floor),\(.y + .h - 49 | floor)"' <<< "$FOCUSED")"
     fi
     sleep 0.01
 
