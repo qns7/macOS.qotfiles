@@ -1,5 +1,6 @@
 #!/bin/bash
 echo "SwitchAudioSource $*" >> "$LOG"
 [[ "$*" == "-c" ]] && echo "${AUDIO_OUT:-MacBook Pro Speakers}"
+# shellcheck disable=SC2086  # AUDIO_DEVICES holds several names, split on purpose
 [[ "$*" == "-a -t output" ]] && printf '%s\n' "MacBook Pro Speakers" ${AUDIO_DEVICES:-}
 exit 0
