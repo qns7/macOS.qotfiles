@@ -4,8 +4,6 @@
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
-sleep 3   # give the setting a click just changed time to apply
-
 if [ "$(defaults read -g com.apple.keyboard.fnState)" = 1 ]; then
     sketchybar --set fn icon="FN"
     sketchybar --set fn icon.color="$COLOR_DIM"
