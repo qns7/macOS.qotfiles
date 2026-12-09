@@ -66,14 +66,13 @@ ctrl - p : open_or_focus "PDFGear"   # replaces "line up"
     ctrl + alt - p : open_or_focus "Pixelmator Pro"
 
 # ── A S D F ─────────────────────────────────────────────────────────────────
-# foobar2000 sometimes isn't found right after launch: open it, wait, then focus
-ctrl - a : pgrep "foobar2000" >/dev/null && open_or_focus "foobar2000" || { open -a "foobar2000"; sleep 1.37; open_or_focus "foobar2000"; }   # replaces "line start"
+ctrl - a : open_or_focus --cold-start 1.37 foobar2000   # replaces "line start"
     ctrl + alt - a : ~/bin/foobar_play   # play / pause without leaving the space
     ctrl + alt + cmd - a : return
 
 ctrl - s : open_or_focus "Safari"
     ctrl + cmd - s : open_folder /Volumes/Screenshots
-    ctrl + alt - s : pgrep "System Settings" >/dev/null && open_or_focus "System Settings" || { open -a "System Settings"; sleep 1; open_or_focus "System Settings"; }
+    ctrl + alt - s : open_or_focus --cold-start 1 "System Settings"
     ctrl + alt + cmd - s : return
 
 ctrl - d : mouse_dock   # replaces "forward delete"

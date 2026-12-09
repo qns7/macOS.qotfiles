@@ -7,6 +7,9 @@
 #   tests/run.sh --suite                              every check in suite.txt
 #   tests/run.sh --skhd                               all skhd bindings, old vs. new
 #   tests/run.sh --shell                              aliases / functions / PATH, old vs. new
+#   tests/run.sh --compare <old file> <new file> <scenario> [VAR=value …]
+#                                                     any two scripts (e.g. an old skhd
+#                                                     command line saved to a file vs. a new script)
 #
 # "old" = the last commit (or REF=<commit>), "new" = the files as they are now.
 #
@@ -62,8 +65,13 @@ check_script() {
     done
     name=$(echo "$file" | tr / _)
     mkdir -p "$WORK/old" "$WORK/new"
-    git -C "$REPO" show "$REF:$old" 2>/dev/null | prep "$WORK/old/$name" || return 2
-    prep "$WORK/new/$name" < "$REPO/$file" || return 2
+    if [[ -n "${COMPARE_OLD:-}" ]]; then        # --compare: two explicit files
+        prep "$WORK/old/$name" < "$COMPARE_OLD" || return 2
+        prep "$WORK/new/$name" < "$COMPARE_NEW" || return 2
+    else
+        git -C "$REPO" show "$REF:$old" 2>/dev/null | prep "$WORK/old/$name" || return 2
+        prep "$WORK/new/$name" < "$REPO/$file" || return 2
+    fi
 
     for v in old new; do
         : > "$WORK/$v.log"
@@ -149,6 +157,11 @@ case "${1:-}" in
     --suite) run_suite ;;
     --skhd)  check_skhd ;;
     --shell) check_shell ;;
-    ""|-h|--help) sed -n '3,22p' "$0" | sed 's/^# \{0,1\}//' ;;
+    --compare)
+        COMPARE_OLD=$2 COMPARE_NEW=$3
+        [[ "$COMPARE_NEW" == /* ]] || COMPARE_NEW="$REPO/$COMPARE_NEW"
+        shift 3
+        check_script "$(basename "$COMPARE_NEW")" "$@" ;;
+    ""|-h|--help) sed -n '3,25p' "$0" | sed 's/^# \{0,1\}//' ;;
     *)       check_script "$@" ;;
 esac

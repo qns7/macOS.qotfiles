@@ -24,6 +24,9 @@ bin_scripts/yabai_space_on_display builtin ARGS=next
 bin_scripts/cliclick_focus base
 bin_scripts/cliclick_focus empty
 bin_scripts/mouse_display base
+bin_scripts/win_grid base ARGS=left
+bin_scripts/win_grid builtin ARGS=bottom-right
+bin_scripts/restart_helpers base
 
 # ── apps ──
 bin_scripts/open_or_focus base ARGS=Firefox

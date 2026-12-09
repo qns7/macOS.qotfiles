@@ -12,38 +12,38 @@
 ctrl - 0x2C : skhd -k "fn - y"   # ctrl + - : restart yabai (fn - y) when window management acts up
 
 # ── window size and position ────────────────────────────────────────────────
-ctrl - up : yabai -m window --grid 1:1:0:0:1:1; sleep 0.01; ~/bin/cliclick_focus   # fill the screen (stock: focus next control)
+ctrl - up : win_grid fill   # replaces "focus next control"
 ctrl - down : yabai -m window --move abs:0:0; sleep 0.1; yabai -m window --resize abs:1800:1131; sleep 0.1; skhd -k "fn + ctrl - c"; sleep 0.73; ~/bin/cliclick_focus   # 1800 × 1131 (built-in screen without the notch) at 0/0, then centre
-ctrl - left : yabai -m window --grid 1:2:0:0:1:1; sleep 0.01; ~/bin/cliclick_focus   # left half
-ctrl - right : yabai -m window --grid 1:2:1:1:1:2; sleep 0.01; ~/bin/cliclick_focus   # right half
+ctrl - left : win_grid left
+ctrl - right : win_grid right
 
-ctrl + cmd - up : yabai -m window --grid 2:1:0:0:1:1; sleep 0.01; ~/bin/cliclick_focus   # top half
-ctrl + cmd - down : yabai -m window --grid 2:1:1:1:1:1; sleep 0.01; ~/bin/cliclick_focus   # bottom half
+ctrl + cmd - up : win_grid top
+ctrl + cmd - down : win_grid bottom
 ctrl + cmd - left : move_current_window_to_display prev   # to the previous display, maximised
 ctrl + cmd - right : move_current_window_to_display next   # to the next display, maximised
 
-ctrl - 0x21 : yabai -m window --grid 2:2:0:0:1:1; sleep 0.01; ~/bin/cliclick_focus   # ü: top-left quarter
-ctrl - 0x1E : yabai -m window --grid 2:2:1:0:2:1; sleep 0.01; ~/bin/cliclick_focus   # +: top-right quarter
-ctrl - 0x27 : yabai -m window --grid 2:2:0:1:1:2; sleep 0.01; ~/bin/cliclick_focus   # ä: bottom-left quarter
-ctrl - 0x2A : yabai -m window --grid 2:2:1:1:2:2; sleep 0.01; ~/bin/cliclick_focus   # #: bottom-right quarter
+ctrl - 0x21 : win_grid top-left
+ctrl - 0x1E : win_grid top-right
+ctrl - 0x27 : win_grid bottom-left
+ctrl - 0x2A : win_grid bottom-right
 
 ctrl + alt - down : skhd -k "ctrl + fn - c"; sleep 0.37; ~/bin/cliclick_focus   # centre (macOS window management)
 
 # ── the same on the laptop keyboard: fn + I J K L ───────────────────────────
-fn - i : yabai -m window --grid 1:1:0:0:1:1; sleep 0.01; ~/bin/cliclick_focus   # fill
+fn - i : win_grid fill
 fn - k : yabai -m window --move abs:0:0; sleep 0.1; yabai -m window --resize abs:1800:1131; sleep 0.1; skhd -k "fn + ctrl - c"; sleep 0.37; ~/bin/cliclick_focus   # 1800 × 1131, centred
-fn - j : yabai -m window --grid 1:2:0:0:1:1; sleep 0.01; ~/bin/cliclick_focus   # left half
-fn - l : yabai -m window --grid 1:2:1:1:1:2; sleep 0.01; ~/bin/cliclick_focus   # right half
+fn - j : win_grid left
+fn - l : win_grid right
 
-fn + cmd - i : yabai -m window --grid 2:1:0:0:1:1; sleep 0.01; ~/bin/cliclick_focus   # top half
-fn + cmd - k : yabai -m window --grid 2:1:1:1:1:1; sleep 0.01; ~/bin/cliclick_focus   # bottom half
+fn + cmd - i : win_grid top
+fn + cmd - k : win_grid bottom
 fn + cmd - j : move_current_window_to_display prev   # to the previous display
 fn + cmd - l : move_current_window_to_display next   # to the next display
 
-fn - p : yabai -m window --grid 2:2:0:0:1:1; sleep 0.01; ~/bin/cliclick_focus   # top-left quarter
-fn - 0x21 : yabai -m window --grid 2:2:1:0:2:1; sleep 0.01; ~/bin/cliclick_focus   # ü: top-right quarter
-fn - 0x29 : yabai -m window --grid 2:2:0:1:1:2; sleep 0.01; ~/bin/cliclick_focus   # ö: bottom-left quarter
-fn - 0x27 : yabai -m window --grid 2:2:1:1:2:2; sleep 0.01; ~/bin/cliclick_focus   # ä: bottom-right quarter
+fn - p : win_grid top-left
+fn - 0x21 : win_grid top-right
+fn - 0x29 : win_grid bottom-left
+fn - 0x27 : win_grid bottom-right
 
 fn + alt - k : skhd -k "ctrl + fn - c"; sleep 0.37; ~/bin/cliclick_focus   # centre
 

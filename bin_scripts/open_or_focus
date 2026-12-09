@@ -1,7 +1,7 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────────────────────────
-# open_or_focus [app] — bring an app to the front, the fast and reliable way
-#                       (default: Firefox).
+# open_or_focus [--cold-start <seconds>] [app] — bring an app to the front,
+#                       the fast and reliable way (default: Firefox).
 #
 #   window on this space (or sticky)  → focus it
 #   window elsewhere                  → go to its space, focus it
@@ -13,10 +13,19 @@
 # Afterwards the mouse is moved onto the window (cliclick_focus). A background
 # re-check 0.3 s later catches apps that steal focus back while starting.
 #
+# --cold-start <seconds>: for apps whose first window isn't found reliably on
+# launch (foobar2000, System Settings): if the app isn't running yet, open it
+# and wait this long first, then focus it as usual.
+#
 # Called by: most app hotkeys in skhd and many scripts.
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
+COLD_START=""
+if [[ "${1:-}" == --cold-start ]]; then
+    COLD_START=$2
+    shift 2
+fi
 APP="${1:-Firefox}"
 
 # ── helpers ─────────────────────────────────────────────────────────────────
@@ -78,6 +87,12 @@ focus_window() {
         is_ready "$id" && cliclick_focus "$id"
     ) &
 }
+
+# ── cold start ──────────────────────────────────────────────────────────────
+if [[ -n "$COLD_START" ]] && ! pgrep "$APP" > /dev/null; then
+    open -a "$APP"
+    sleep "$COLD_START"
+fi
 
 # ── find a window of the app ────────────────────────────────────────────────
 ALL=$(yabai -m query --windows 2>/dev/null)

@@ -3,7 +3,7 @@
 
 sketchybar --add item space_info left \
            --set space_info script="$PLUGIN_DIR/space_info.sh" \
-                            click_script="/opt/homebrew/bin/skhd -k 'fn - y' && /opt/homebrew/bin/skhd -k 'ctrl + shift - m' && /bin/launchctl kickstart -k gui/$(id -u)/org.pqrs.service.agent.karabiner_console_user_server" \
+                            click_script="$HOME/bin/restart_helpers" \
                             icon.font.size="21" \
                             icon.width=24 \
                             icon.align=center \

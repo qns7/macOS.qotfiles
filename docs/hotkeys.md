@@ -33,7 +33,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `alt + cmd - 0x0A` |  | `cliclick m:+0,+1 && cliclick m:+0,-1 && ~/bin/cliclick_focus && skh…` |
 | `alt + cmd - 0x14` |  | `skhd -k "0xA0"; sleep 0.1; [[ ! -f /tmp/mission_control.open ]] && …` |
 | `alt + cmd - tab` |  | `skhd -k "hyper - tab"; sleep 0.07; ~/bin/cliclick_focus; sketchybar…` |
-| `fn + alt - tab` |  | `skhd -k "hyper - tab"; sleep 0.07; yabai -m window --grid 1:1:0:0:1…` |
+| `fn + alt - tab` |  | `skhd -k "hyper - tab"; sleep 0.07; win_grid fill; sketchybar --trig…` |
 
 ## Keychron Q1 keys (`skhd/q1_specific`)
 
@@ -87,31 +87,31 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | Hotkey | Where | Action |
 |---|---|---|
 | `ctrl - 0x2C` |  | ctrl + - : restart yabai (fn - y) when window management acts up |
-| `ctrl - up` |  | fill the screen (stock: focus next control) |
+| `ctrl - up` |  | `win_grid fill` — replaces "focus next control" |
 | `ctrl - down` |  | 1800 × 1131 (built-in screen without the notch) at 0/0, then centre |
-| `ctrl - left` |  | left half |
-| `ctrl - right` |  | right half |
-| `ctrl + cmd - up` |  | top half |
-| `ctrl + cmd - down` |  | bottom half |
+| `ctrl - left` |  | `win_grid left` |
+| `ctrl - right` |  | `win_grid right` |
+| `ctrl + cmd - up` |  | `win_grid top` |
+| `ctrl + cmd - down` |  | `win_grid bottom` |
 | `ctrl + cmd - left` |  | to the previous display, maximised |
 | `ctrl + cmd - right` |  | to the next display, maximised |
-| `ctrl - 0x21` |  | ü: top-left quarter |
-| `ctrl - 0x1E` |  | +: top-right quarter |
-| `ctrl - 0x27` |  | ä: bottom-left quarter |
-| `ctrl - 0x2A` |  | #: bottom-right quarter |
+| `ctrl - 0x21` |  | `win_grid top-left` |
+| `ctrl - 0x1E` |  | `win_grid top-right` |
+| `ctrl - 0x27` |  | `win_grid bottom-left` |
+| `ctrl - 0x2A` |  | `win_grid bottom-right` |
 | `ctrl + alt - down` |  | centre (macOS window management) |
-| `fn - i` |  | fill |
+| `fn - i` |  | `win_grid fill` |
 | `fn - k` |  | 1800 × 1131, centred |
-| `fn - j` |  | left half |
-| `fn - l` |  | right half |
-| `fn + cmd - i` |  | top half |
-| `fn + cmd - k` |  | bottom half |
+| `fn - j` |  | `win_grid left` |
+| `fn - l` |  | `win_grid right` |
+| `fn + cmd - i` |  | `win_grid top` |
+| `fn + cmd - k` |  | `win_grid bottom` |
 | `fn + cmd - j` |  | to the previous display |
 | `fn + cmd - l` |  | to the next display |
-| `fn - p` |  | top-left quarter |
-| `fn - 0x21` |  | ü: top-right quarter |
-| `fn - 0x29` |  | ö: bottom-left quarter |
-| `fn - 0x27` |  | ä: bottom-right quarter |
+| `fn - p` |  | `win_grid top-left` |
+| `fn - 0x21` |  | `win_grid top-right` |
+| `fn - 0x29` |  | `win_grid bottom-left` |
+| `fn - 0x27` |  | `win_grid bottom-right` |
 | `fn + alt - k` |  | centre |
 | `alt + cmd - 0x12` |  | `yabai_space_on_display prev; del_empty_spaces; ~/bin/cliclick_focus` |
 | `ctrl + alt + cmd - 0x12` |  | `yabai_space_on_display prev; ~/bin/cliclick_focus` |
@@ -166,12 +166,12 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl - p` |  | `open_or_focus "PDFGear"` — replaces "line up" |
 | `ctrl + cmd - p` |  | `open_or_focus "Passwords"` |
 | `ctrl + alt - p` |  | `open_or_focus "Pixelmator Pro"` |
-| `ctrl - a` |  | `pgrep "foobar2000" >/dev/null && open_or_focus "foobar2000" \|\| { op…` — replaces "line start" |
+| `ctrl - a` |  | `open_or_focus --cold-start 1.37 foobar2000` — replaces "line start" |
 | `ctrl + alt - a` |  | play / pause without leaving the space |
 | `ctrl + alt + cmd - a` |  | *blocked* |
 | `ctrl - s` |  | `open_or_focus "Safari"` |
 | `ctrl + cmd - s` |  | `open_folder /Volumes/Screenshots` |
-| `ctrl + alt - s` |  | `pgrep "System Settings" >/dev/null && open_or_focus "System Setting…` |
+| `ctrl + alt - s` |  | `open_or_focus --cold-start 1 "System Settings"` |
 | `ctrl + alt + cmd - s` |  | *blocked* |
 | `ctrl - d` |  | `mouse_dock` — replaces "forward delete" |
 | `ctrl + alt - d` |  | `pgrep -fl "DeepL.app" >/dev/null && open_or_focus ~/Applications/De…` |

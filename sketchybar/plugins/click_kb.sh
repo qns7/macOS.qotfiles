@@ -23,7 +23,7 @@ else
     "$HOME/Developer/APPS/capslock_off/capslock_off"   # built from tools/capslock_off
     "$KARABINER_CLI" --select-profile 'q'
     sketchybar --set kb icon.color="$COLOR_ALERT"
-    launchctl kickstart -k "gui/$(id -u)/org.pqrs.service.agent.karabiner_console_user_server"
+    restart_karabiner_agent
     open -a "mouseless"
     sleep 4.9
     sketchybar --set kb icon.color="$COLOR_DIM"

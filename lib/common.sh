@@ -105,6 +105,15 @@ reveal_desktop() {
     osascript -e 'tell application "System Events" to set visible of every process whose visible is false to true'
 }
 
+# restart_karabiner_agent — restart Karabiner's user agent. Its launchd name
+# changes between Karabiner versions (…karabiner_console_user_server, now
+# …Karabiner-Console-User-Server-v3), so it is looked up instead of hardcoded.
+restart_karabiner_agent() {
+    local label
+    label=$(launchctl list | awk 'tolower($3) ~ /karabiner.console.user.server/ { print $3; exit }')
+    [[ -n "$label" ]] && launchctl kickstart -k "gui/$(id -u)/$label"
+}
+
 # has_native_fullscreen — true if any space is a macOS native-fullscreen space.
 has_native_fullscreen() {
     [[ $(yabai -m query --spaces | jq '[.[] | select(."is-native-fullscreen")] | length') -gt 0 ]]

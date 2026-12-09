@@ -137,10 +137,8 @@ if [[ "$(t 5 SwitchAudioSource -c)" == "$SOUNDID" ]]; then
 fi
 
 # ── 4. restart the helpers ──────────────────────────────────────────────────
-# fn - y restarts yabai, ctrl + shift - m restarts Mouseless (skhd/fn_hotkeys,
-# skhd/ctrl_hotkeys), then Karabiner's user agent.
 t 5 yabai -m config mouse_follows_focus off
-t 5 skhd -k 'fn - y' && t 5 skhd -k 'ctrl + shift - m' && t 10 launchctl kickstart -k "gui/$(id -u)/org.pqrs.service.agent.karabiner_console_user_server"
+t 20 restart_helpers          # yabai, Mouseless, Karabiner's user agent
 
 sleep 1
 t 10 sketchybar --reload

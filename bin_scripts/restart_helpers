@@ -1,0 +1,14 @@
+#!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# restart_helpers — restart yabai, Mouseless and Karabiner's user agent: the
+#                   quick fix when windows, the mouse overlay or key remapping
+#                   act up.
+#
+# Called by: custom_wake (end of the wake-up routine), click on space_info
+#            (the display icon at the left of sketchybar)
+# ─────────────────────────────────────────────────────────────────────────────
+source "$HOME/.config/lib/common.sh"
+
+skhd -k 'fn - y'              # restart yabai          (skhd/fn_hotkeys)
+skhd -k 'ctrl + shift - m'    # restart Mouseless      (skhd/ctrl_hotkeys)
+restart_karabiner_agent

@@ -1,0 +1,30 @@
+#!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# win_grid <layout> — put the focused window on yabai's grid, then move the
+#                     mouse onto it (yabai's focus follows the mouse).
+#
+#   fill · left · right · top · bottom
+#   top-left · top-right · bottom-left · bottom-right
+#   or any yabai grid "rows:cols:x:y:width:height"
+#
+# Bound to: ctrl + arrows / ü + ä # and fn + I J K L P … (skhd/window_space_…)
+# ─────────────────────────────────────────────────────────────────────────────
+source "$HOME/.config/lib/common.sh"
+
+case "${1:-}" in
+    fill)         GRID=1:1:0:0:1:1 ;;
+    left)         GRID=1:2:0:0:1:1 ;;
+    right)        GRID=1:2:1:1:1:2 ;;
+    top)          GRID=2:1:0:0:1:1 ;;
+    bottom)       GRID=2:1:1:1:1:1 ;;
+    top-left)     GRID=2:2:0:0:1:1 ;;
+    top-right)    GRID=2:2:1:0:2:1 ;;
+    bottom-left)  GRID=2:2:0:1:1:2 ;;
+    bottom-right) GRID=2:2:1:1:2:2 ;;
+    *:*:*:*:*:*)  GRID=$1 ;;
+    *) echo "usage: win_grid fill|left|right|top|bottom|top-left|top-right|bottom-left|bottom-right|r:c:x:y:w:h" >&2; exit 1 ;;
+esac
+
+yabai -m window --grid "$GRID"
+sleep 0.01
+cliclick_focus
