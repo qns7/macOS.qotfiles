@@ -61,7 +61,7 @@ week, week 50. The bar is [decoded below](#sketchybar).)*
   one line, and the config files are just beautiful — separate files, building
   up "my thing" piece by piece. skhd and yabai are a nice team from the same
   developer, written in C, small and efficient. So Karabiner does what only it
-  can (changing what a key *is*: caps lock → ctrl/esc, space → fn, …) and skhd
+  can (changing what a key *is*: caps lock → ctrl/esc, the ctrl key → fn, …) and skhd
   does the rest (what a key combination *does*).
 - **Floating windows, no tiling.** I don't use yabai's tiling, just its
   floating window management plus a grid (halves, quarters, full screen) on
@@ -261,14 +261,17 @@ Karabiner changes keys first:
 | Key | Becomes |
 |---|---|
 | **caps lock** | ctrl when held, esc when tapped |
-| **tab** | ctrl when held, tab when tapped |
-| **space** | fn when held, space when tapped |
 | the physical **ctrl** key | fn |
 | **esc** | F19 |
-| ctrl + **I J K L** | arrow keys (the arrow keys themselves are switched off) |
+| ctrl + **I J K L** | arrow keys |
+
+Five more rules are in `karabiner.json` but switched off: tab → ctrl and
+space → fn when held, left `cmd` tapped → Mouseless, left `shift` held →
+trackball scrolls, arrow keys off ([docs/hotkeys.md](docs/hotkeys.md) lists
+which rules are active).
 
 skhd then turns key combinations into commands. So in this README, `ctrl`
-means caps lock (or tab) held, and `fn` the physical ctrl key (or space held).
+means caps lock held, and `fn` the physical ctrl key.
 With `.blacklist` in `skhdrc` (Ghostty, iTerm2, Maccy, Terminal, Windows App)
 I keep a normal Control key where I need it.
 
@@ -459,7 +462,6 @@ scheme per device).
 |---|---|
 | `ctrl` + left button (drag) / right button (drag) | move / resize the window (yabai) |
 | hold `ctrl + cmd` and move the mouse | **scroll** without touching the wheel — the pointer stays put ([DragScroll](#own-apps)); with `shift`: horizontally |
-| hold left `shift` | the trackball scrolls (Karabiner) |
 | right `cmd` + `U O` / `I K` / `J L` | scroll (Karabiner, replaces Mouseless' free mode) |
 | right `cmd` + `M` `,` `.` | left / middle / right click |
 | right `cmd` + `N` | mouse to the focused window |

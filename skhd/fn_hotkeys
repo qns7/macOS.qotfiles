@@ -1,7 +1,7 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # fn_hotkeys — fn + key: special characters, system tools, and blocked keys.
 #
-# fn is the physical ctrl key (Karabiner) or space held down (Karabiner).
+# fn is the physical ctrl key (Karabiner).
 # Characters: on the German layout these sit on alt / shift + alt; fn puts
 # them where they are easier to reach. `return` = key blocked on purpose.
 # fn + F-keys are the standard function keys / media keys (stock).
@@ -63,4 +63,4 @@ fn - b : skhd -k "hyper - t"; sleep 0.37; osascript -e 'tell application "iTerm"
 fn - m : skhd -k "alt - m"   # µ
 # replaces "fn - , / .: sysdiagnose"
 fn - 0x2C : ~/bin/yabai_debug   # - : debug script
-fn - space : skhd -k "space"   # plain space (space held = fn)
+fn - space : skhd -k "space"   # plain space

@@ -2,7 +2,7 @@
 # ctrl_hotkeys — ctrl + key opens an app; ctrl + cmd / ctrl + alt /
 #                ctrl + alt + cmd on the same key open related apps and tools.
 #
-# ctrl is caps lock or tab when held (Karabiner). The physical ctrl key is fn.
+# ctrl is caps lock when held (Karabiner). The physical ctrl key is fn.
 # "replaces …" = the macOS shortcut a binding overrides. `return` = key
 # blocked on purpose (does nothing, so the stock shortcut can't fire by accident).
 # German keyboard: 0x29 ö, 0x27 ä, 0x21 ü, 0x1E +, 0x2A #, 0x2C -, 0x2B ,

@@ -451,7 +451,7 @@
                         ]
                     },
                     {
-                        "description": "ctrl + cmd + Z → focus the window under the mouse · ctrl + cmd + X → bring TRex to the front",
+                        "description": "ctrl + cmd + Y (German layout; key code z) → focus the window under the mouse · ctrl + cmd + X → bring TRex to the front",
                         "manipulators": [
                             {
                                 "from": {

@@ -266,7 +266,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `fn - b` |  | `skhd -k "hyper - t"; sleep 0.37; osascript -e 'tell application "iT…` |
 | `fn - m` |  | µ |
 | `fn - 0x2C` |  | - : debug script |
-| `fn - space` |  | plain space (space held = fn) |
+| `fn - space` |  | plain space |
 
 ## Karabiner rules (checked top to bottom, the first match wins)
 
@@ -274,7 +274,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 2. F19 → keyboard backlight · fn + F19 → sleep (stops mpv first) · alt + F19 → display brightness on/off
 3. Right cmd + keys → mouse (replaces Mouseless free mode): U O / I K / J L scroll, M , . click left/middle/right, N mouse to window, - ö ä # move
 4. fn + return → keypad enter (skhd cannot bind fn + return)
-5. ctrl + cmd + Z → focus the window under the mouse · ctrl + cmd + X → bring TRex to the front
+5. ctrl + cmd + Y (German layout; key code z) → focus the window under the mouse · ctrl + cmd + X → bring TRex to the front
 6. Media and characters: alt + F1/F2 brightness and alt + F11/F12 volume in fine steps, alt + F10 mute, hyper + J/K/L rewind/play/forward, fn + 7 → \, ctrl + 8/9 → [ ]
 7. ctrl + I/J/K/L → arrow keys
 8. caps lock → ctrl when held, escape when tapped
