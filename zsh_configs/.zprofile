@@ -17,7 +17,7 @@ export HOMEBREW_CASK_OPTS="--no-quarantine"   # casks open without the "download
 # /usr/local/bin (brightness, …) and Homebrew ahead of the system tools
 export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
 
-clear
+[[ -o interactive && -t 1 ]] && clear   # not in ssh / IDE / script login shells
 
 # pipx
 export PATH="$PATH:$HOME/.local/bin"
