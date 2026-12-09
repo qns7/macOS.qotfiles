@@ -26,7 +26,16 @@ of from scratch. When one is done, delete it here and say so in the commit.
 - **LinearMouse** (`linearmouse/linearmouse.json`, ctrl + button 3): runs
   `skhd -k 'fn - y'` while ctrl is still held, and skhd ignores it when a
   `.blacklist` app (iTerm2, Ghostty, …) is in front. `yabai --restart-service`
-  directly would avoid both.
+  directly would avoid both. (LinearMouse 0.13 rewrote this file into its
+  new format and added `pointer.redirectsToScroll` — maybe the planned
+  DragScroll-like feature; it is off.)
+- **Two "Finder folder → iTerm" hotkeys** (`skhd/ctrl_hotkeys`): `ctrl + alt +
+  cmd - t` (pastes the `cd` via the clipboard) and `ctrl + shift + alt - t`
+  (types it) now do the same thing. Keep both, or one — using iTerm's own
+  `write text` (as `fn - b` does) would avoid both the clipboard and typing.
+- **ffmpeg twice in the Brewfile** (core and `homebrew-ffmpeg/ffmpeg`): they
+  conflict on a fresh `brew bundle`. Uninstall the one you don't use; `ug`
+  then drops it from the Brewfile.
 - **TotalMix restore onto another Babyface**: the snapshot keeps the old
   serial inside the XML (only the file name gets `<serial>`); `app_settings
   restore` would need to swap it for the new unit's number.
@@ -50,10 +59,20 @@ of from scratch. When one is done, delete it here and say so in the commit.
   show in `pgrep` when `apps_changed` fires, so it needs testing.
 - **Remaining `skhd -k` bounces** whose target is a longer command line
   (`alt + cmd - #`, `ctrl - down`, …) were kept so the command exists once;
-  a small script per command would allow direct calls there too.
+  a small script per command would allow direct calls there too. (These
+  bounces happen inside skhd, so the `.blacklist` doesn't matter for them:
+  in a blacklisted app the original key doesn't fire either.)
 - **Audio item**: a tiny CoreAudio listener (default-output and volume
   changes → `sketchybar --trigger`) instead of reading the volume with
   osascript on every `space_refresh`.
+- **`change_and_focus_display`**: if the other display's window doesn't cover
+  its centre, the focus stays on the old display and `cliclick_focus` moves
+  the mouse back there (Gemini, F19(5)). A fix (focus the display under the
+  mouse first) changes how the jump feels — try it at the desk.
+- **Assertions in the test kit**: `tests/run.sh` proves old == new; a few
+  expected-output checks (space_info on `clamshell`, open_or_focus for a
+  two-word app, foobar_play with another app in front) would keep fixed bugs
+  fixed even when both versions change.
 - **DragScroll upstream**: the event-tap re-enable fix (commit 756f4ac) is
   generic — could go to emreyolcu/drag-scroll as a pull request.
 
