@@ -7,6 +7,8 @@
 !/.shellcheckrc
 !/.github/
 !/README.md
+!/CLAUDE.md
+!/GEMINI.md
 !/Brewfile
 !/install.sh
 !/githooks/

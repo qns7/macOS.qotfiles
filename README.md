@@ -154,7 +154,8 @@ here by `install.sh`, so editing either path edits the repo.
 | `linearmouse/`, `btop/`, `ghostty/`, `mouseless_gh-backup/` | app configs that are plain files |
 | `qmk/` | my Keychron Q1 firmware: `keymap.c` + the compiled `.hex` ([qmk/README.md](qmk/README.md)) |
 | `tools/` | sources: [DragScroll](tools/DragScroll), `capslock_off`, `hotkeys_doc.py` (generates `docs/hotkeys.md`) |
-| `tests/` | old-vs-new test kit for scripts and hotkeys ([tests/README.md](tests/README.md)) |
+| `tests/` | old-vs-new test kit for scripts and hotkeys, plus static checks that also run on GitHub ([tests/README.md](tests/README.md)) |
+| `CLAUDE.md` (= `GEMINI.md`) | rules for the AI agents working on this repo |
 | `docs/` | [hotkeys.md](docs/hotkeys.md), [sudoers.md](docs/sudoers.md), [ideas.md](docs/ideas.md) (later work) |
 | `Brewfile` | everything installed via Homebrew and the App Store |
 | `githooks/`, `.gitleaks.toml` | the secret scan that runs before every commit |
