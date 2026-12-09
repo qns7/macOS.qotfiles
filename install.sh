@@ -65,6 +65,15 @@ if [[ ! -x "$CAPSLOCK_OFF" ]]; then
     fi
 fi
 
+echo "DragScroll (built with the Command Line Tools if it isn't in /Applications)"
+if [[ ! -d /Applications/DragScroll.app ]]; then
+    if command -v clang > /dev/null && "$REPO/tools/DragScroll/build.sh" /Applications; then
+        echo "  then: grant it Accessibility access and add it to the Login Items"
+    else
+        echo "  NOT BUILT  — needs the Command Line Tools (xcode-select --install)"
+    fi
+fi
+
 echo "launch agents (copied: launchd wants real files and doesn't know \$HOME)"
 # The repo copies contain full paths like /Users/<name>/bin/…; on another
 # account they are adapted to this account's home folder while copying.
