@@ -6,7 +6,9 @@
 # Homebrew (sets PATH, MANPATH, … for /opt/homebrew)
 eval "$(/opt/homebrew/bin/brew shellenv)"
 
-# own scripts first
+# own scripts ahead of the system tools (Homebrew and /usr/local/bin are put
+# in front of them below — on purpose: ~/bin holds MiKTeX's fc-* links, which
+# must not shadow Homebrew's fontconfig)
 export PATH="$HOME/bin:$PATH"
 
 export HOMEBREW_INSTALL_BADGE="🐧"
