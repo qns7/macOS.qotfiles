@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>KeyboardShortcuts_area</key>
+	<string>{"carbonKeyCode":7,"carbonModifiers":6912}</string>
+	<key>KeyboardShortcuts_fullscreen</key>
+	<string>{"carbonModifiers":6144,"carbonKeyCode":6}</string>
+	<key>KeyboardShortcuts_ocr</key>
+	<string>{"carbonKeyCode":31,"carbonModifiers":6912}</string>
+	<key>KeyboardShortcuts_reopen</key>
+	<string>{"carbonKeyCode":1,"carbonModifiers":6912}</string>
+	<key>KeyboardShortcuts_scrolling</key>
+	<string>{"carbonModifiers":6144,"carbonKeyCode":7}</string>
+	<key>Shottr.ObjArrow: arrowType</key>
+	<string>1</string>
+	<key>Shottr.ObjArrow: size</key>
+	<string>3</string>
+	<key>Shottr.ObjConceal: size</key>
+	<string>0</string>
+	<key>Shottr.ObjCounter: size</key>
+	<string>0</string>
+	<key>Shottr.ObjFreehand: size</key>
+	<string>4</string>
+	<key>Shottr.ObjImage: size</key>
+	<string>0</string>
+	<key>Shottr.ObjMagnifier: size</key>
+	<string>5</string>
+	<key>Shottr.ObjOval: handdrawn</key>
+	<string>false</string>
+	<key>Shottr.ObjOval: size</key>
+	<string>4</string>
+	<key>Shottr.ObjText: pointerPresent</key>
+	<string>true</string>
+	<key>Shottr.ObjText: size</key>
+	<string>4</string>
+	<key>Shottr.ObjText: style</key>
+	<string>1</string>
+	<key>afterGrabCopy</key>
+	<false/>
+	<key>afterGrabSave</key>
+	<true/>
+	<key>afterGrabShow</key>
+	<true/>
+	<key>allowTelemetry</key>
+	<true/>
+	<key>altZoomDirection</key>
+	<false/>
+	<key>alwaysOnTop</key>
+	<true/>
+	<key>areaCaptureMode</key>
+	<string>editor</string>
+	<key>areaCustomGrabber</key>
+	<true/>
+	<key>captureCursor</key>
+	<string>auto</string>
+	<key>cmdQAction</key>
+	<string>quit</string>
+	<key>colorFormat</key>
+	<string>HEX</string>
+	<key>contrastType</key>
+	<string>wcag2</string>
+	<key>copyOnEsc</key>
+	<false/>
+	<key>ctrlDragOut</key>
+	<false/>
+	<key>customBackdropColor</key>
+	<string>#6080A0</string>
+	<key>customDrawingColor</key>
+	<string>#F6F4E7</string>
+	<key>customGradFrom</key>
+	<string>#221448</string>
+	<key>customGradTo</key>
+	<string>#919BD2</string>
+	<key>defaultColor</key>
+	<string>#FF0C01</string>
+	<key>defaultFolder</key>
+	<string>/Volumes/Screenshots</string>
+	<key>downscaleOnSave</key>
+	<false/>
+	<key>enableMagicMouseZoom</key>
+	<false/>
+	<key>expandableCanvas</key>
+	<true/>
+	<key>fileNameTemplate</key>
+	<string>SCR-%Y%m%d-%t</string>
+	<key>fullscreenScreenPicking</key>
+	<string>mouse</string>
+	<key>grabberLens</key>
+	<false/>
+	<key>headlessTextRendering</key>
+	<true/>
+	<key>historyCap</key>
+	<integer>6</integer>
+	<key>historyEnabled</key>
+	<true/>
+	<key>historyThumbnails</key>
+	<true/>
+	<key>historyUndo</key>
+	<true/>
+	<key>notificationSafeTravel</key>
+	<false/>
+	<key>notificationType</key>
+	<string>none</string>
+	<key>ocrRemoveBreaks</key>
+	<true/>
+	<key>preferLargeWindow</key>
+	<true/>
+	<key>primaryOCRLang</key>
+	<string>en-US</string>
+	<key>printOrientation</key>
+	<string>auto</string>
+	<key>realPixels</key>
+	<false/>
+	<key>saveFormat</key>
+	<string>Auto</string>
+	<key>saveOnEsc</key>
+	<false/>
+	<key>scrollingCustomGrabber</key>
+	<false/>
+	<key>scrollingManualEnabled</key>
+	<true/>
+	<key>scrollingMax</key>
+	<integer>37000</integer>
+	<key>scrollingReverseAutoscroll</key>
+	<false/>
+	<key>scrollingSpeed</key>
+	<integer>3</integer>
+	<key>showMenubarIcon</key>
+	<integer>1</integer>
+	<key>snappingMode</key>
+	<integer>2</integer>
+	<key>thumbnailClosing</key>
+	<string>manual</string>
+	<key>uploadMode</key>
+	<string>none</string>
+	<key>uploadS3Bucket</key>
+	<string></string>
+	<key>uploadS3Endpoint</key>
+	<string></string>
+	<key>uploadS3Prefix</key>
+	<string></string>
+	<key>uploadS3PresignExpiration</key>
+	<integer>604800</integer>
+	<key>uploadS3PublicUrl</key>
+	<string></string>
+	<key>uploadS3Region</key>
+	<string></string>
+	<key>uploadS3SharingMode</key>
+	<string>none</string>
+	<key>windowShadow</key>
+	<string>wallpaper</string>
+	<key>windowSolidColor</key>
+	<string>#404448</string>
+</dict>
+</plist>

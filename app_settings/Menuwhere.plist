@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Application Mode</key>
+	<integer>2</integer>
+	<key>Blacklist</key>
+	<string>Menuwhere</string>
+	<key>Enable Right Click Trigger: Modifier</key>
+	<integer>1</integer>
+	<key>Promote Alternates</key>
+	<true/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>Show Key Equivalents</key>
+	<true/>
+	<key>Skip Disabled Menu Items</key>
+	<true/>
+	<key>Stealth Mode</key>
+	<true/>
+	<key>Support Accessory Applications</key>
+	<true/>
+</dict>
+</plist>

@@ -33,6 +33,17 @@ done
 # Everything installed via Homebrew / the App Store.
 brew bundle dump --file=Brewfile --force --quiet 2>/dev/null
 
+# App settings, filtered (no licences, IDs or window positions), and the
+# keyboard shortcuts from System Settings.
+bin_scripts/app_settings snapshot > /dev/null
+defaults export com.apple.symbolichotkeys - | plutil -convert xml1 -o macos/symbolichotkeys.plist -
+
+# A setting changed in System Settings? Then macos/defaults.sh needs that line
+# updated — ug only points it out.
+if ! macos/defaults.sh --check > /dev/null; then
+    echo "ug: note — macOS settings differ from macos/defaults.sh (see: macos/defaults.sh --check)"
+fi
+
 # docs/hotkeys.md is generated from skhd/ and karabiner/.
 python3 tools/hotkeys_doc.py
 

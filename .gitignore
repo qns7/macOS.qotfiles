@@ -24,6 +24,9 @@
 !/tools/
 !/tests/
 !/qmk/
+!/macos/
+!/app_settings/
+!/ghostty/
 
 # --- never anywhere, in any folder ---
 .DS_Store

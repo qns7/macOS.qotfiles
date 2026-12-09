@@ -8,7 +8,11 @@
 # ~/.dotfiles-backup/<timestamp>/ first — nothing is deleted.
 #
 # Expects the repo to be cloned to ~/.config (skhd, yabai, sketchybar,
-# karabiner, linearmouse and btop read their configs from there directly).
+# karabiner, linearmouse, btop and ghostty read their configs from there
+# directly).
+#
+# It doesn't change any settings. On a new Mac, that's two separate steps,
+# printed at the end: macos/defaults.sh --apply and app_settings restore all.
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
@@ -67,4 +71,7 @@ git -C "$REPO" config core.hooksPath githooks
 echo "  pre-commit secret scan active"
 
 [[ -d "$BACKUP" ]] && echo "Replaced files are in $BACKUP"
-echo "Done. Homebrew packages: brew bundle --file=$REPO/Brewfile"
+echo "Done. On a new Mac, next:"
+echo "  brew bundle --file=$REPO/Brewfile    # apps and tools"
+echo "  $REPO/macos/defaults.sh --apply       # macOS settings"
+echo "  app_settings restore all              # app settings (quit the apps first)"
