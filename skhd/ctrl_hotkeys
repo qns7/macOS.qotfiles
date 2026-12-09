@@ -13,11 +13,11 @@ ctrl - backspace : skhd -k "fn - backspace"   # forward delete
 
 # ── number row: AI apps, media keys, editors ────────────────────────────────
 ctrl - 1 : pgrep -fl "ChatGPT.app" >/dev/null && open_or_focus "/Applications/ChatGPT.app" || (open_or_focus "ChatGPT" && sleep 0.37 && yabai -m window --grid 1:1:0:0:1:1)
-    ctrl + cmd - 1 : /opt/homebrew/bin/nowplaying-cli previous
+    ctrl + cmd - 1 : nowplaying-cli previous
 ctrl - 2 : open_or_focus "Claude"   # TODO: Claude's window sometimes starts hidden
-    ctrl + cmd - 2 : /opt/homebrew/bin/nowplaying-cli togglePlayPause
+    ctrl + cmd - 2 : nowplaying-cli togglePlayPause
 ctrl - 3 : open_or_focus "Helium"
-    ctrl + cmd - 3 : /opt/homebrew/bin/nowplaying-cli next
+    ctrl + cmd - 3 : nowplaying-cli next
 ctrl - 4 : open_or_focus "texmaker"
     ctrl + cmd - 4 : open_or_focus "DiffChecker"
 ctrl - 5 : skhd -k "ctrl - p"
@@ -39,7 +39,7 @@ ctrl - w : open_or_focus "TextEdit"
     ctrl + alt - w : open_or_focus "Pages"
     # ctrl + alt + cmd - w: app to a new space, see window_space_and_display_management
 
-ctrl - e : open_folder /Users/q/Shelf   # replaces "end of line". TODO: odd when both displays have Finder windows
+ctrl - e : open_folder ~/Shelf   # replaces "end of line". TODO: odd when both displays have Finder windows
     ctrl + cmd - e : osascript -e 'tell application "System Events" to tell process "Finder" to set frontmost to true'; sleep 0.21; ~/bin/cliclick_focus
     ctrl + alt - e : ! pgrep -x "Karabiner-Elements" > /dev/null && (open_or_focus "Karabiner-Elements"; sleep 0.37; open_or_focus "Karabiner-Elements"; sleep 0.1; skhd -k "ctrl - down"; sleep 0.37; open_or_focus "Karabiner-Elements") || open_or_focus "Karabiner-Elements"
     # ctrl + alt + cmd - e: other display (alternative), see window_space_and_display_management
@@ -129,7 +129,7 @@ ctrl - n : threema_start   # replaces "line down"
     ctrl + alt - n : return
 
 # FaceTime: on a cold start restart yabai and reload sketchybar afterwards
-ctrl - m : pgrep -x "FaceTime" >/dev/null && open_or_focus "FaceTime" || { open_or_focus "FaceTime"; sleep 1.37; /opt/homebrew/bin/yabai --restart-service; sleep 0.1; /opt/homebrew/bin/sketchybar --reload; }
+ctrl - m : pgrep -x "FaceTime" >/dev/null && open_or_focus "FaceTime" || { open_or_focus "FaceTime"; sleep 1.37; yabai --restart-service; sleep 0.1; sketchybar --reload; }
 
 ctrl - 0x2B : return
 ctrl - 0x2F : return
@@ -162,4 +162,4 @@ ctrl + shift - d : ~/bin/show_desktop   # holding ctrl on the desktop opens its 
 ctrl + shift - v : osascript ~/bin/paste_shortened_url.applescript; skhd -k "cmd - v"   # paste the clipboard URL shortened
 ctrl + shift - b : ~/bin/macos_background_noise
 ctrl + shift - m : killall mouseless; sleep 0.37; open -g -a Mouseless   # restart Mouseless
-ctrl + shift - return : /Users/q/.config/sketchybar/plugins/click_week.sh   # menu bar on / off
+ctrl + shift - return : ~/.config/sketchybar/plugins/click_week.sh   # menu bar on / off

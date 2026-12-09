@@ -52,9 +52,9 @@ fn - h : return   # blocked (replaces "show desktop")
 
 # ── < Y X C V B N M , . - space ─────────────────────────────────────────────
 fn - 0x32 : skhd -k "alt - 7"   # < → |
-fn - y : /opt/homebrew/bin/yabai --restart-service   # restart yabai
-fn + alt - y : /opt/homebrew/bin/yabai -m config focus_follows_mouse autoraise   # yabai: focus follows mouse with autoraise
-fn - x : /opt/homebrew/bin/sketchybar --reload   # reload sketchybar
+fn - y : yabai --restart-service   # restart yabai
+fn + alt - y : yabai -m config focus_follows_mouse autoraise   # yabai: focus follows mouse with autoraise
+fn - x : sketchybar --reload   # reload sketchybar
 # replaces "fn - c: Control Center"
 # fn - v: OBS virtual camera (Karabiner — OBS doesn't receive it through skhd)
 # Key Light brightness: types "keylight set" into the iTerm2 hotkey window

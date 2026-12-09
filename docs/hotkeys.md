@@ -18,7 +18,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `fn + alt - 0x2A` |  | fn + alt + # : MacBook speakers at 50 % |
 | `alt + cmd - 0x2A` |  | alt + cmd + # : the same |
 | `alt + cmd - 0x1E` |  | alt + cmd + + : the same |
-| `hyper - e` |  | `open_folder /Users/q/Developer` |
+| `hyper - e` |  | `open_folder ~/Developer` |
 | `space` | in OBS Studio | *blocked* |
 | `space` | elsewhere | *passes through* |
 | `cmd - s` | in DeepL | `cliclick $(yabai -m query --windows --window \| jq -r '.frame \| "c:\…` |
@@ -47,8 +47,8 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `shift + alt - f14` |  | *blocked* |
 | `0x53` |  | `sendmidi dev "IAC Driver SID" cc 1 1; sleep 3; sendmidi dev "IAC Dr…` |
 | `0x54` |  | `sendmidi dev "IAC Driver SID" cc 2 1; sleep 3; sendmidi dev "IAC Dr…` |
-| `shift - 0x53` |  | `/opt/homebrew/bin/sendmidi dev "IAC Driver TMX" ch 1 on 55 0` |
-| `shift - 0x54` |  | `/opt/homebrew/bin/sendmidi dev "IAC Driver TMX" ch 1 on 57 0` |
+| `shift - 0x53` |  | `sendmidi dev "IAC Driver TMX" ch 1 on 55 0` |
+| `shift - 0x54` |  | `sendmidi dev "IAC Driver TMX" ch 1 on 57 0` |
 | `shift + alt - 0x53` |  | free (was tmx_hotkey "f5") |
 | `shift + alt - 0x54` |  | free (was tmx_hotkey "f7") |
 | `f15` |  | Mission Control (QMK's KC_MCTL had problems with Karabiner) |
@@ -130,11 +130,11 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 |---|---|---|
 | `ctrl - backspace` |  | forward delete |
 | `ctrl - 1` |  | `pgrep -fl "ChatGPT.app" >/dev/null && open_or_focus "/Applications/…` |
-| `ctrl + cmd - 1` |  | `/opt/homebrew/bin/nowplaying-cli previous` |
+| `ctrl + cmd - 1` |  | `nowplaying-cli previous` |
 | `ctrl - 2` |  | `open_or_focus "Claude"` — TODO: Claude's window sometimes starts hidden |
-| `ctrl + cmd - 2` |  | `/opt/homebrew/bin/nowplaying-cli togglePlayPause` |
+| `ctrl + cmd - 2` |  | `nowplaying-cli togglePlayPause` |
 | `ctrl - 3` |  | `open_or_focus "Helium"` |
-| `ctrl + cmd - 3` |  | `/opt/homebrew/bin/nowplaying-cli next` |
+| `ctrl + cmd - 3` |  | `nowplaying-cli next` |
 | `ctrl - 4` |  | `open_or_focus "texmaker"` |
 | `ctrl + cmd - 4` |  | `open_or_focus "DiffChecker"` |
 | `ctrl - 5` |  | `skhd -k "ctrl - p"` |
@@ -150,7 +150,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl + cmd - w` | in SoundID Reference | `~/bin/close_soundid; sleep 0.37; ~/bin/cliclick_focus; sleep 0.07; …` |
 | `ctrl + cmd - w` | elsewhere | `skhd -k "cmd - w"; sleep 0.37; ~/bin/cliclick_focus; sleep 0.07; sk…` |
 | `ctrl + alt - w` |  | `open_or_focus "Pages"` |
-| `ctrl - e` |  | `open_folder /Users/q/Shelf` — replaces "end of line". TODO: odd when both displays have Finder windows |
+| `ctrl - e` |  | `open_folder ~/Shelf` — replaces "end of line". TODO: odd when both displays have Finder windows |
 | `ctrl + cmd - e` |  | `osascript -e 'tell application "System Events" to tell process "Fin…` |
 | `ctrl + alt - e` |  | `! pgrep -x "Karabiner-Elements" > /dev/null && (open_or_focus "Kara…` |
 | `ctrl - r` |  | `open_or_focus Reaper` |

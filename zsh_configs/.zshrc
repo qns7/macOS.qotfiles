@@ -406,9 +406,9 @@ loww(){ __case_clip lower "$@"; }
 # ── added by installers ──────────────────────────────────────────────────────
 
 # pipx
-export PATH="$PATH:/Users/q/.local/bin"
+export PATH="$PATH:$HOME/.local/bin"
 # LM Studio CLI (lms)
-export PATH="$PATH:/Users/q/.lmstudio/bin"
+export PATH="$PATH:$HOME/.lmstudio/bin"
 # completion (OpenClaw)
 autoload -Uz compinit && compinit -C 2>/dev/null
 

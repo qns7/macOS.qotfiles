@@ -18,4 +18,4 @@ export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
 clear
 
 # pipx
-export PATH="$PATH:/Users/q/.local/bin"
+export PATH="$PATH:$HOME/.local/bin"

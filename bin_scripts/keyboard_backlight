@@ -4,8 +4,9 @@
 #
 # Bound to: f19  (Karabiner)
 # ─────────────────────────────────────────────────────────────────────────────
+source "$HOME/.config/lib/common.sh"   # Karabiner starts it with a minimal PATH
 
-CTL=/opt/homebrew/bin/mac-brightnessctl
+CTL=mac-brightnessctl
 ON_LEVEL=0.37
 
 if [[ "$($CTL | awk '{print $NF}')" == "$ON_LEVEL" ]]; then

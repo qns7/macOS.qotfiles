@@ -64,7 +64,7 @@
                                 },
                                 "to": [
                                     {
-                                        "shell_command": "/Users/q/bin/keyboard_backlight"
+                                        "shell_command": "$HOME/bin/keyboard_backlight"
                                     }
                                 ],
                                 "type": "basic"
@@ -98,7 +98,7 @@
                                 },
                                 "to": [
                                     {
-                                        "shell_command": "/Users/q/bin/toggle_brightness"
+                                        "shell_command": "$HOME/bin/toggle_brightness"
                                     }
                                 ],
                                 "type": "basic"
@@ -314,7 +314,7 @@
                                 },
                                 "to": [
                                     {
-                                        "shell_command": "/Users/q/bin/cliclick_focus"
+                                        "shell_command": "$HOME/bin/cliclick_focus"
                                     }
                                 ],
                                 "type": "basic"

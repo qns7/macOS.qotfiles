@@ -20,8 +20,8 @@ f14 : SwitchAudioSource -m toggle   # mute / unmute
 # TODO: also switch the TotalMix profile here, mainly to prevent feedback?
 0x53 : sendmidi dev "IAC Driver SID" cc 1 1; sleep 3; sendmidi dev "IAC Driver SID" cc 0 127
 0x54 : sendmidi dev "IAC Driver SID" cc 2 1; sleep 3; sendmidi dev "IAC Driver SID" cc 0 127
-    shift - 0x53 : /opt/homebrew/bin/sendmidi dev "IAC Driver TMX" ch 1 on 55 0
-    shift - 0x54 : /opt/homebrew/bin/sendmidi dev "IAC Driver TMX" ch 1 on 57 0
+    shift - 0x53 : sendmidi dev "IAC Driver TMX" ch 1 on 55 0
+    shift - 0x54 : sendmidi dev "IAC Driver TMX" ch 1 on 57 0
     shift + alt - 0x53 : return   # free (was tmx_hotkey "f5")
     shift + alt - 0x54 : return   # free (was tmx_hotkey "f7")
 

@@ -47,7 +47,7 @@ alt + cmd - 0x2A : skhd -k "fn + alt - 0x2A"   # alt + cmd + # : the same
 alt + cmd - 0x1E : skhd -k "fn + alt - 0x2A"   # alt + cmd + + : the same
 
 # ── apps ────────────────────────────────────────────────────────────────────
-hyper - e : open_folder /Users/q/Developer
+hyper - e : open_folder ~/Developer
 # space does nothing in OBS (it used to send hyper - r, which nothing listens to)
 space [
     "OBS Studio" : return

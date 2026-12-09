@@ -28,10 +28,10 @@ yabai -m signal --add event=mission_control_enter action="touch /tmp/mission_con
 yabai -m signal --add event=mission_control_exit  action="sketchybar --trigger space_refresh; rm /tmp/mission_control.open"
 
 # sketchybar: windows changed → redraw space_info; apps changed → also the app items
-yabai -m signal --add event=window_created         action="/opt/homebrew/bin/sketchybar --trigger space_refresh"
-yabai -m signal --add event=window_destroyed       action="/opt/homebrew/bin/sketchybar --trigger space_refresh"
-yabai -m signal --add event=application_launched   action="/opt/homebrew/bin/sketchybar --trigger apps_changed"
-yabai -m signal --add event=application_terminated action="/opt/homebrew/bin/sketchybar --trigger apps_changed"
+yabai -m signal --add event=window_created         action="sketchybar --trigger space_refresh"
+yabai -m signal --add event=window_destroyed       action="sketchybar --trigger space_refresh"
+yabai -m signal --add event=application_launched   action="sketchybar --trigger apps_changed"
+yabai -m signal --add event=application_terminated action="sketchybar --trigger apps_changed"
 
 # Running custom_wake on display_added / display_removed was tried and wasn't
 # reliable — it's started by hand (ctrl + shift - w).

@@ -47,14 +47,17 @@ done
 echo "swift tools (sources; build with: swiftc <file>.swift -o <name>)"
 link tools/capslock_off/capslock_off.swift      "$HOME/Developer/APPS/capslock_off/capslock_off.swift"
 
-echo "launch agents (copied, launchd wants real files)"
+echo "launch agents (copied: launchd wants real files and doesn't know \$HOME)"
+# The repo copies contain full paths like /Users/<name>/bin/…; on another
+# account they are adapted to this account's home folder while copying.
+adapt_home() { sed "s#/Users/[^/]*/#$HOME/#g" "$1"; }
 for plist in "$REPO"/launchagents/*.plist; do
     dst="$HOME/Library/LaunchAgents/$(basename "$plist")"
     if [[ ! -e "$dst" ]]; then
-        cp "$plist" "$dst"
+        adapt_home "$plist" > "$dst"
         launchctl bootstrap "gui/$(id -u)" "$dst"
         echo "  installed  $dst"
-    elif ! cmp -s "$plist" "$dst"; then
+    elif ! cmp -s <(adapt_home "$plist") "$dst"; then
         echo "  DIFFERS    $dst — left alone, compare by hand"
     fi
 done
