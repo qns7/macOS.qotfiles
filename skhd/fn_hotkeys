@@ -56,7 +56,8 @@ fn - y : yabai --restart-service   # restart yabai
 fn + alt - y : yabai -m config focus_follows_mouse autoraise   # yabai: focus follows mouse with autoraise
 fn - x : sketchybar --reload   # reload sketchybar
 # replaces "fn - c: Control Center"
-# fn - v: OBS virtual camera (Karabiner — OBS doesn't receive it through skhd)
+# fn - v: OBS virtual camera (Karabiner — an skhd fn - v binding never triggered it;
+#         ctrl + alt + cmd - v via skhd -k does work)
 # Key Light brightness: types "keylight set" into the iTerm2 hotkey window
 fn - b : skhd -k "hyper - t"; sleep 0.37; osascript -e 'tell application "iTerm" to tell current session of current window to write text "keylight set" without newline'; skhd -k "return"
 # replaces "fn - n: Notification Center"

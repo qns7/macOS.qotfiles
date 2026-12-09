@@ -29,7 +29,8 @@ api_put() {
 
 case "${1:-}" in
     toggle)
-        if api_get | grep -q '"on":1'; then
+        state=$(api_get) || exit 1   # light not reachable: don't wait for a PUT too
+        if grep -q '"on":1' <<< "$state"; then
             api_put '{"on":0}'
         else
             api_put '{"on":1}'
@@ -44,8 +45,8 @@ case "${1:-}" in
             current=$(api_get | grep -o '"brightness":[0-9]*' | grep -o '[0-9]*')
             # nothing to boost if the light is unreachable or already at 100
             [[ -z "$current" || "$current" -eq 100 ]] && exit 0
-            echo "$current" > "$BOOST_SAVE_FILE"
-            api_put '{"brightness":100}'
+            # remember the old value only once the boost really happened
+            api_put '{"brightness":100}' && echo "$current" > "$BOOST_SAVE_FILE"
         fi
         ;;
 

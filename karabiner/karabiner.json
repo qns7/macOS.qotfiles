@@ -884,7 +884,7 @@
                         ]
                     },
                     {
-                        "description": "fn + V → hyper + V for OBS (its global hotkey never reaches it through skhd)",
+                        "description": "fn + V → hyper + V for OBS (virtual camera; an skhd fn - v binding never triggered it)",
                         "manipulators": [
                             {
                                 "from": {

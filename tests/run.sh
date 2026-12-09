@@ -168,6 +168,6 @@ case "${1:-}" in
         [[ "$COMPARE_NEW" == /* ]] || COMPARE_NEW="$REPO/$COMPARE_NEW"
         shift 3
         check_script "$(basename "$COMPARE_NEW")" "$@" ;;
-    ""|-h|--help) sed -n '3,25p' "$0" | sed 's/^# \{0,1\}//' ;;
+    ""|-h|--help) sed -n '3,27p' "$0" | sed 's/^# \{0,1\}//' ;;
     *)       check_script "$@" ;;
 esac
