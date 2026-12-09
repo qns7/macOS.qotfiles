@@ -3,7 +3,8 @@
 # tests/lint.sh — static checks for the whole repo. Runs nothing, changes
 # nothing; also runs on GitHub (.github/workflows/checks.yml).
 #
-#   1. bash -n and shellcheck on every tracked shell script
+#   1. bash -n and shellcheck on every tracked shell script; zsh -n,
+#      Python and Node syntax for the others
 #   2. scripts started with launchd's short PATH (sketchybar plugins, launch
 #      agents) that call one of our ~/bin scripts by bare name must load
 #      lib/common.sh first — the PATH there has no ~/bin
@@ -36,7 +37,16 @@ if command -v shellcheck > /dev/null; then
 else
     fail "shellcheck not installed"
 fi
-done_check "syntax + shellcheck: $(wc -l < "$LIST" | tr -d ' ') shell files"
+# the other interpreters: zsh, Python (parsed, no __pycache__ written), Node
+for f in $(git ls-files); do
+    [[ -f "$f" ]] || continue
+    case "$f:$(head -1 "$f")" in
+        zsh_configs/.z*:*|*'#!'*zsh*) zsh -n "$f" || fail "zsh -n $f" ;;
+        *.py:*|*'#!'*python*)       python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$f" || fail "python syntax $f" ;;
+        *'#!'*node*)                if command -v node > /dev/null; then node --check "$f" || fail "node --check $f"; fi ;;
+    esac
+done
+done_check "syntax + shellcheck: $(wc -l < "$LIST" | tr -d ' ') shell files; zsh / Python / Node syntax"
 
 # ── 2. bare ~/bin names under launchd's PATH ────────────────────────────────
 names=$(git ls-files bin_scripts | sed 's#.*/##; s/\.applescript$//; s/\.sh$//' | paste -sd '|' -)
@@ -52,12 +62,37 @@ done
 done_check "launchd PATH: $n scripts without lib/common.sh checked"
 
 # ── 3. cliclick coordinates ─────────────────────────────────────────────────
-# a position after m: / c: / dc: … must start with =, + or - written as a
-# literal relative move (+0,-1 style), or be "." (current position)
-bad=$(git ls-files bin_scripts skhd sketchybar lib | xargs grep -nE 'cliclick[^|;&]*\b(m|c|dc|rc|tc|dd|du):[^=+.]' 2>/dev/null \
-      | grep -vE 'cliclick (m|c):[+-][0-9]+,[+-][0-9]+' | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#')
-# positions built by jq for cliclick: "c:\(…)" must be "c:=\(…)"
-bad+=$(git ls-files bin_scripts skhd sketchybar lib | xargs grep -nE '"(m|c|dc|rc):\\\(' 2>/dev/null)
+# Every position after m: / c: / dc: … (also inside jq strings that build
+# them) must be absolute in both coordinates (=x,=y), a literal relative move
+# in both (+0,-1), or "." (current position). Mixed (=100,-200) is flagged:
+# the -200 would be read as a move.
+bad=$(git ls-files bin_scripts skhd sketchybar lib | python3 -c '
+import re, sys
+tok = re.compile(r"(?<![A-Za-z0-9_$])(?:m|c|dc|rc|tc|dd|du):")
+def rel(c): return re.match(r"[+-][0-9]+(?![0-9.])", c) is not None
+def ok(x, y):
+    if y is None: return x.startswith(".")
+    return (x.startswith("=") and y.startswith("=")) or (rel(x) and rel(y))
+def split_pair(text):            # x up to the first comma outside ( ) and "…"
+    depth, quoted = 0, False
+    for i, ch in enumerate(text):
+        if ch == "\"" and (i == 0 or text[i - 1] != "\\"): quoted = not quoted
+        elif quoted: continue
+        elif ch == "(": depth += 1
+        elif ch == ")": depth -= 1
+        elif depth == 0 and ch == ",": return text[:i], text[i + 1:]
+        elif depth == 0 and ch in " \t\x27;|&": break
+    return text, None
+for path in sys.stdin.read().split():
+    for n, line in enumerate(open(path, errors="replace"), 1):
+        if line.lstrip().startswith("#") or ("cliclick" not in line and not re.search(r"\"(?:m|c|dc|rc):", line)):
+            continue
+        for m in tok.finditer(line):
+            x, y = split_pair(line[m.end():])
+            if not ok(x, y):
+                print(f"{path}:{n}: {line.strip()[:150]}")
+                break
+')
 if [[ -n "$bad" ]]; then
     while IFS= read -r line; do echo "FAIL  cliclick needs =x,=y: $line"; done <<< "$bad"
     failed=1 section=1
