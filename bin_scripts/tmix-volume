@@ -11,6 +11,7 @@
 
 STATE="$HOME/.config/tmix-volume/current"
 LOCK="$HOME/.config/tmix-volume/lock"
+mkdir -p "${STATE%/*}"   # runtime state, not in git (.gitignore)
 SENDMIDI="/opt/homebrew/bin/sendmidi"
 STEP=416      # of 16383 (14-bit MIDI) ≈ 2.5 % per step
 
