@@ -138,10 +138,10 @@ alias p="btop"
 alias up="brewup"
 alias uy='echo "$(whoami) ALL=(root) NOPASSWD: sha256:$(shasum -a 256 $(which yabai) | cut -d " " -f 1) $(which yabai) --load-sa" | sudo tee /private/etc/sudoers.d/yabai; sleep 0.37; yabai --restart-service'
 
-alias ug="cd ~/.config; git pull origin main; sleep 0.37; ~/bin/SYNC; sleep 0.37; git add skhd karabiner yabai sketchybar linearmouse btop bin_scripts zsh_configs .gitignore README.md readme_old25.md mouseless_gh-backup && git commit -m \"\$(date +'%Y-%m-%d %H:%M:%S')\" && git push origin main" # ; sleep 0.37; git pull origin main"
+alias ug="cd ~/.config; git pull origin main; sleep 0.37; ~/bin/SYNC; sleep 0.37; git add skhd karabiner yabai sketchybar linearmouse btop bin_scripts zsh_configs .gitignore .gitleaks.toml githooks README.md readme_old25.md mouseless_gh-backup && git commit -m \"\$(date +'%Y-%m-%d %H:%M:%S')\" && git push origin main" # ; sleep 0.37; git pull origin main"
 alias ugw='cd ~/qns7.github.io && git pull origin main && git add . && git commit -m "$(date +"%Y-%m-%d %H:%M:%S")" && git push origin main'
 # alias ugw="cd ~/qns7.github.io; git pull origin main; git add .; git commit -m \"\$(date +'%Y-%m-%d %H:%M:%S')\"; git push origin main" # website-only alias, split out of the old combined ugw; uses ; not && between steps so a "nothing to commit" exit code (which git returns as non-zero) doesn't skip the push — the old combined version's && chain meant this could silently no-op depending on unrelated .config state
-# alias ugw="cd ~/.config; git pull origin main; sleep 0.37; ~/bin/SYNC; sleep 0.37; git add skhd karabiner yabai sketchybar linearmouse btop bin_scripts zsh_configs .gitignore README.md readme_old25.md mouseless_gh-backup && git commit -m \"\$(date +'%Y-%m-%d %H:%M:%S')\" && git push origin main; cd ~/qns7.github.io && git pull origin main && git add . && git commit -m \"\$(date +'%Y-%m-%d %H:%M:%S')\" && git push origin main"
+# alias ugw="cd ~/.config; git pull origin main; sleep 0.37; ~/bin/SYNC; sleep 0.37; git add skhd karabiner yabai sketchybar linearmouse btop bin_scripts zsh_configs .gitignore .gitleaks.toml githooks README.md readme_old25.md mouseless_gh-backup && git commit -m \"\$(date +'%Y-%m-%d %H:%M:%S')\" && git push origin main; cd ~/qns7.github.io && git pull origin main && git add . && git commit -m \"\$(date +'%Y-%m-%d %H:%M:%S')\" && git push origin main"
 # alias pg="git pull origin main"
 
 alias lun="launchctl unload ~/Library/LaunchAgents/com.q.custom_start.plist"
@@ -170,8 +170,6 @@ ct() {
 # wt() {
 #     curl "wttr.in/$1"
 # }
-# alias wtt="wt '<TOWN>?format=%l:+%C+%t,+Sunset+%s'" # <TOWN>?format=3 # <TOWN>?format=%l:+%C+%t # <TOWN>?0
-# alias wtt="curl -s 'wttr.in/<TOWN>?format=%l:+%C+%t,+Wind:+%w,+Pressure:+%P,+Sunset:+%S" | sed 's/\([↑↓←→↖↗↘↙]\)/\1 /' | sed -E 's/(Sunset:[ ]?[0-9]{2}:[0-9]{2}):[0-9]{2}/\1/''
 
 wth() {
   (
@@ -285,7 +283,54 @@ wth() {
   )
 }
 
-alias wt='clear; wth "<LAT>,<LON>"'
+# wt (home weather) and ww (wake-on-lan) live in ~/.zshrc.local — private, not synced
+
+
+
+
+
+
+
+
+
+
+
+
+
+mdpdf() {
+    pandoc "$1" \
+        --from=markdown \
+        --pdf-engine=xelatex \
+        -V papersize=a4 \
+        -V geometry:top=22mm,bottom=22mm,left=22mm,right=22mm \
+        -V mainfont="Helvetica Neue" \
+        -V monofont="Menlo" \
+        -V fontsize=11pt \
+        -V linestretch=1.15 \
+        -V colorlinks=true \
+        -V linkcolor=NavyBlue \
+        -V urlcolor=NavyBlue \
+        -o "${1%.md}.pdf"
+}
+
+# -V mainfont="Helvetica Neue" \
+# -V mainfont="Noto Sans" \
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 # wth() {
 #   (
@@ -364,7 +409,6 @@ alias wt='clear; wth "<LAT>,<LON>"'
 #   )
 # }
 
-# alias wt='clear; wth "<LAT>,<LON>"'
 
 # wth() {
 #   (
@@ -416,15 +460,8 @@ alias wt='clear; wth "<LAT>,<LON>"'
 #     done
 #   )
 # }
-# alias wt='clear; wth "<LAT>,<LON>"'
-# alias wt='clear; wth "<LAT>,<LON>"'
-# alias wt='clear; wth "<LAT>,<LON>"'
-# alias wt='clear; wth "<TOWN>"'
-# alias wt='clear; wth "NYC"'
-# alias wt="clear; wth "~<LAT>,<LON>"" # <TOWN>"
 
 alias gc="ghostty +show-config --default --docs > ~/Shelf/ghostty_man_cfg.txt"
-alias ww="wakeonlan <MAC-ADDRESS>"
 
 alias qu="cd ~/Qobuz-DL && git reset --hard HEAD && git pull origin main && echo '-------------------------------> update APP-ID, SECRET & TOKEN !!'"
 # alias qs="cd ~/Qobuz-DL && npm audit fix && npm i && npm run dev" # sleep, close terminal, open http://localhost:3000 in firefox...
@@ -770,7 +807,7 @@ loww(){ __case_clip lower "$@"; }
 export PATH="$PATH:/Users/q/.local/bin"
 
 alias tb="toggle_brightness"
-alias qaa="osascript ~/bin/quit_all_apps.scpt"
+alias qaa="osascript ~/bin/quit_all_apps.applescript"
 
 # export PATH="/opt/homebrew/opt/util-linux/bin:$PATH"
 # export PATH="/opt/homebrew/opt/util-linux/sbin:$PATH"
@@ -781,3 +818,6 @@ export PATH="$PATH:/Users/q/.lmstudio/bin"
 
 # OpenClaw Completion
 autoload -Uz compinit && compinit -C 2>/dev/null
+
+# Private, machine-specific settings (not synced to GitHub)
+[[ -f ~/.zshrc.local ]] && source ~/.zshrc.local

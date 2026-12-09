@@ -44,14 +44,14 @@ ctrl - r : open_or_focus Reaper
 ### ctrl - t : skhd -k "ctrl - f12"; sleep 0.1; /bin/cliclick_focus ---> Karabiner!!!
     ctrl + cmd - t : open_or_focus "texmaker" # add the selected item to the sidebar (stock?), Underleaf? Overleaf?
     # ctrl + alt - t [
-    #     "Finder" : osascript ~/bin/focused_finder_path.scpt && skhd -k "ctrl - t" && sleep 0.4 && echo "cd '$(cat /tmp/finder_path)'; clear" | pbcopy && skhd -k "cmd - v" && osascript -e 'tell application "System Events" to key code 36' # osascript ~/bin/focused_finder_path.scpt && skhd -k "ctrl - t" && sleep 0.37 && osascript -e 'tell application "System Events" to keystroke "cd \"$(cat /tmp/finder_path)\"; clear;"' && osascript -e 'tell application "System Events" to key code 36' # also an option in systemSettings/Keyboard/KeyboardShortcuts/Services/.. like many others
+    #     "Finder" : osascript ~/bin/focused_finder_path.applescript && skhd -k "ctrl - t" && sleep 0.4 && echo "cd '$(cat /tmp/finder_path)'; clear" | pbcopy && skhd -k "cmd - v" && osascript -e 'tell application "System Events" to key code 36' # osascript ~/bin/focused_finder_path.applescript && skhd -k "ctrl - t" && sleep 0.37 && osascript -e 'tell application "System Events" to keystroke "cd \"$(cat /tmp/finder_path)\"; clear;"' && osascript -e 'tell application "System Events" to key code 36' # also an option in systemSettings/Keyboard/KeyboardShortcuts/Services/.. like many others
     #     * : open ~/.Trash; sleep 0.37; ~/bin/cliclick_focus
     #     ]
     # ctrl + alt - t [
     #     "Finder" : skhd -k "shift + cmd - g"; sleep 0.37; osascript -e 'tell application "System Events"' -e 'repeat with c in {"T", "R", "A", "S", "H"}' -e 'keystroke c' -e 'delay 0.05' -e 'end repeat' -e 'end tell'; sleep 0.73; skhd -k "return"
     #     * : skhd -k "ctrl - e"; sleep 1.37; skhd -k "ctrl + cmd  - e"; skhd -k "shift + cmd - g"; sleep 0.37; osascript -e 'tell application "System Events"' -e 'repeat with c in {"T", "R", "A", "S", "H"}' -e 'keystroke c' -e 'delay 0.05' -e 'end repeat' -e 'end tell'; sleep 0.73; skhd -k "return"
     #     ] 
-        ctrl + alt - t : osascript -e 'tell application "Finder"' -e 'activate' -e 'try' -e 'make new Finder window to trash' -e 'on error' -e 'set w to make new Finder window' -e 'set target of w to trash' -e 'end try' -e 'end tell' && sleep 0.37 && ~/bin/cliclick_focus
+        ctrl + alt - t : osascript -e 'tell application "Finder"' -e 'activate' -e 'try' -e 'make new Finder window to trash' -e 'on error' -e 'set w to make new Finder window' -e 'set target of w to trash' -e 'end try' -e 'end tell' && sleep 0.73 && skhd -k "ctrl + alt - down" ~/bin/cliclick_focus # &&  0.37 && ~/bin/cliclick_focus
 # MAKE BETTER!!! 12:49, 11.10.26, SUN - doesn't work so well and not everytime lands in trash because of sugestions when typing FIX!!
         # WEIRD: centering the cursor isn't working reliably here for some reason... check and fix some time... 
     # ctrl + alt - t : open_folder ~/.Trash # works now... Trash also in the sidebar : since when is this a thing? some update in the last months I guess. 20:59, 05.09.26, SAT  ---  DOCH NICHT! : Zeigt nicht ALLE "trashes" xD... only C... fuck you!
@@ -59,7 +59,7 @@ ctrl - r : open_or_focus Reaper
     #     "Finder" : skhd -k "shift + cmd - g"; sleep 0.37; skhd -t "Trash"; sleep 0.73; skhd -k "return"
     #     * : skhd -k "ctrl - e"; sleep 1.37; skhd -k "ctrl + cmd  - e"; skhd -k "shift + cmd - g"; sleep 0.37; skhd -t "Trash"; sleep 0.73; skhd -k "return"
     #     ]  # 0.73 to 1 and 0.1 to 0.21 # open ~/.Trash && sleep 0.37 && ~/bin/cliclick_focus && yabai -m window --grid 1:1:0:0:1:1; sleep 0.01; ~/bin/cliclick_focus
-    ctrl + alt + cmd - t : osascript ~/bin/focused_finder_path.scpt && skhd -k "hyper - t" && sleep 0.4 && echo "cd '$(cat /tmp/finder_path)'; clear" | pbcopy && skhd -k "cmd - v" && osascript -e 'tell application "System Events" to key code 36' # open_or_focus "Ghostty"; sleep 0.17; skhd -k "fn + ctrl - c"
+    ctrl + alt + cmd - t : osascript ~/bin/focused_finder_path.applescript && skhd -k "hyper - t" && sleep 0.4 && echo "cd '$(cat /tmp/finder_path)'; clear" | pbcopy && skhd -k "cmd - v" && osascript -e 'tell application "System Events" to key code 36' # open_or_focus "Ghostty"; sleep 0.17; skhd -k "fn + ctrl - c"
 
 ctrl - z : open_or_focus "zoom.us"
 ctrl - u : return
@@ -196,9 +196,9 @@ ctrl + shift - w : ~/bin/custom_wake
 ctrl + shift - r : ~/bin/radio
 ctrl + shift - t [ # "*go to middle of files* (Finder)": like so many: not listed in any macos hotkey list
         "Finder" : echo -n "$(date +"%d.%m.%y" | tr '[:lower:]' '[:upper:]')" | pbcopy; skhd -k "cmd - v" 
-        * : echo -n "$(date +"%H:%M, %d.%m.%y, %a" | tr '[:lower:]' '[:upper:]')" | pbcopy; skhd -k "cmd - v" # osascript ~/bin/paste_time_n_date.scpt, add the selected item to the sidebar (stock)
+        * : echo -n "$(date +"%H:%M, %d.%m.%y, %a" | tr '[:lower:]' '[:upper:]')" | pbcopy; skhd -k "cmd - v" # osascript ~/bin/paste_time_n_date.applescript, add the selected item to the sidebar (stock)
         ]
-    ctrl + shift + alt - t : osascript ~/bin/focused_finder_path.scpt && skhd -k "ctrl - t" && sleep 0.37 && osascript -e 'tell application "System Events" to keystroke "cd \"$(cat /tmp/finder_path)\"; clear;"' && osascript -e 'tell application "System Events" to key code 36' # just for testing after restart : adding " osascript -e 'tell application "System Events" to key up {shift, control, option, command}' " would reset the ...
+    ctrl + shift + alt - t : osascript ~/bin/focused_finder_path.applescript && skhd -k "ctrl - t" && sleep 0.37 && osascript -e 'tell application "System Events" to keystroke "cd \"$(cat /tmp/finder_path)\"; clear;"' && osascript -e 'tell application "System Events" to key code 36' # just for testing after restart : adding " osascript -e 'tell application "System Events" to key up {shift, control, option, command}' " would reset the ...
 ctrl + shift - p : open_or_focus "Photos" # "Pixelmator Pro" :-) buy?!... 15:45, 04.08.25, MON
 # ctrl + shift - a : ~/bin/foobar_play          # |/
 ctrl + shift - a : killall AltTab &> /dev/null; sleep 1; open_or_focus "AltTab" # to solve the missing (firefox) window problem
@@ -214,7 +214,7 @@ ctrl + shift - d : ~/bin/show_desktop # also remember feature not bug: hold ctrl
     ctrl + shift - y : skhd -k "cmd - l"; sleep 0.1; skhd -k "cmd - c"; sleep 0.1; skhd -k "escape"; sleep 0.2; ~/bin/yt-clip.sh # yt-download
 # ctrl + shift - c : ~/.config/sketchybar/plugins/click_date.sh # show clock for 3.7s ---> to ctrl - cmd - c
 # ctrl + shift - x : typewhisper ---> NO! CHANGED TO ctrl & SPACE
-ctrl + shift - v : osascript ~/bin/paste_shortened_url.scpt; skhd -k "cmd - v"
+ctrl + shift - v : osascript ~/bin/paste_shortened_url.applescript; skhd -k "cmd - v"
 ctrl + shift - b : ~/bin/macos_background_noise # "native" still unreliable
 ctrl + shift - m : killall mouseless; sleep 0.37; open -g -a Mouseless
 ctrl + shift - return : /Users/q/.config/sketchybar/plugins/click_week.sh

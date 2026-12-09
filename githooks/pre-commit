@@ -1,0 +1,17 @@
+#!/bin/bash
+# Pre-commit guard: scan the staged changes for secrets and private data.
+# Rules: .gitleaks.toml (gitleaks defaults + GPS coordinates, MAC addresses, passwords).
+# Activated once per clone with:  git config core.hooksPath githooks
+
+GITLEAKS=/opt/homebrew/bin/gitleaks
+ROOT="$(git rev-parse --show-toplevel)"
+
+if [[ ! -x "$GITLEAKS" ]]; then
+    echo "pre-commit: gitleaks not found — install with 'brew install gitleaks'. Commit blocked." >&2
+    exit 1
+fi
+
+"$GITLEAKS" git --pre-commit --staged --redact --verbose --log-level warn --no-banner --config "$ROOT/.gitleaks.toml" "$ROOT" || {
+    echo "pre-commit: commit blocked — remove the finding above (or move it to ~/.zshrc.local)." >&2
+    exit 1
+}

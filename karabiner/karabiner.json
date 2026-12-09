@@ -9,6 +9,27 @@
                 },
                 "rules": [
                     {
+                        "description": "Hyper + mouse buttons: DT770 volume control",
+                        "manipulators": [
+                            {
+                                "from": {
+                                    "modifiers": { "mandatory": ["left_control", "left_option", "left_command", "left_shift"] },
+                                    "pointing_button": "button2"
+                                },
+                                "to": [{ "shell_command": "/bin/bash -c '$HOME/.local/bin/tmix-volume up'" }],
+                                "type": "basic"
+                            },
+                            {
+                                "from": {
+                                    "modifiers": { "mandatory": ["left_control", "left_option", "left_command", "left_shift"] },
+                                    "pointing_button": "button3"
+                                },
+                                "to": [{ "shell_command": "/bin/bash -c '$HOME/.local/bin/tmix-volume down'" }],
+                                "type": "basic"
+                            }
+                        ]
+                    },
+                    {
                         "description": "f19 : keyboard_backlight(+none) & fn - f19 : sleepnow(+none) & alt - f19 : toggle_brightness(+none)",
                         "manipulators": [
                             {

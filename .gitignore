@@ -11,3 +11,18 @@ mole
 gh
 weechat
 .build/
+
+# --- never publish ---
+# compiled AppleScript stores values from its last run -> keep .applescript sources instead
+*.scpt
+# private machine-specific settings
+.zshrc.local
+*.env
+.env*
+
+# --- generated / runtime state ---
+# Karabiner's own rolling backups (git history is the backup)
+karabiner/automatic_backups/
+*.log
+# runtime state of ~/.local/bin/tmix-volume
+tmix-volume/
