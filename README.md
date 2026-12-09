@@ -107,6 +107,14 @@ week, week 50. The bar is [decoded below](#sketchybar).)*
   `1.37`, the time shown for `3.7` s, a keyboard backlight of 37 %, …) are
   chosen by feel, not measured minimums. I just love 3's and 7's. A personal
   touch.
+- **Why macOS and not Linux?** Honestly, my setup is basically a hand-built
+  Linux tiling desktop on top of macOS. On Linux (Hyprland, niri or sway +
+  Waybar + keyd) most of the glue would simply disappear: no SIP, no patching
+  after updates, no clicking at positions. But Asahi Linux doesn't support my
+  M4 Pro, and my audio chain (TotalMix FX, SoundID Reference) has no Linux
+  version. So macOS stays for now. The day an update permanently breaks
+  yabai's scripting addition, or I'm on hardware that isn't an M3/M4 Mac, I'll
+  test Linux on a separate machine, starting with the audio.
 - This README is an overview. For all the details check the files directly —
   every script starts with a comment saying what it does and why. They get
   updated very often 😬
