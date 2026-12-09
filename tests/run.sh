@@ -82,6 +82,7 @@ check_script() {
 
     for v in old new; do
         : > "$WORK/$v.log"
+        rm -rf "$WORK/tmp" && mkdir -p "$WORK/tmp"   # each version starts with an empty /tmp
         if [[ ! -s "$WORK/$v/$name" ]]; then echo "(no $v version)" > "$WORK/$v.log"; continue; fi
         if [[ $v == old && "$old" != "$file" ]]; then a=$oldargs; else a=$args; fi
         # split like the shell does, so ARGS='"Visual Studio Code"' stays one argument
@@ -114,7 +115,8 @@ run_suite() {
     local line file failed=0 total=0
     while IFS= read -r line; do
         [[ -z "$line" || "$line" == \#* ]] && continue
-        read -r -a parts <<< "$line"
+        # split like the shell (quotes keep ARGS='"two words"' together), no globbing yet
+        parts=(); set -f; eval "parts=($line)"; set +f
         for file in "$REPO"/${parts[0]}; do          # the script field may be a glob
             ((total++))
             check_script "${file#"$REPO"/}" "${parts[@]:1}" || ((failed++))
