@@ -47,7 +47,10 @@ IFS=$'\x1f' read -r BUILTIN_INDEX DISPLAY_ICON LABEL FULLSCREENS REMOVABLE_EMPTY
             "\($display.spaces | length | one_char).\(($display.spaces | index($space)) + 1 | one_char):\($windows | length | one_char).\([$windows[].app | ascii_downcase] | unique | length | one_char):",
             ([$spaces[] | select(."is-native-fullscreen" == true)] | length),
             ($empty - $only_empty)
-          ] | map(tostring) | join("\u001f")')
+          ] | map(tostring) | join("\u001f")') || exit 0
+# no focused display / space for a moment (Mission Control, wake, display
+# change): jq prints nothing — keep the last drawn state
+[[ -n "$LABEL" ]] || exit 0
 
 # keep the bar on the built-in display (if it is connected)
 [[ -n "$BUILTIN_INDEX" ]] && sketchybar --bar display="$BUILTIN_INDEX"
