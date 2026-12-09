@@ -1,0 +1,62 @@
+#!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# keylight — control the Elgato Key Light over the local network.
+#
+#   keylight toggle        switch the light on ↔ off            (Q1: F13)
+#   keylight boost         full brightness ↔ back to previous   (Q1: shift + F13)
+#   keylight set [0-100]   set brightness and switch on; asks
+#                          for the value if none is given       (fn - b)
+#
+# The light's address is KEYLIGHT_URL in lib/common.sh.
+# ─────────────────────────────────────────────────────────────────────────────
+source "$HOME/.config/lib/common.sh"
+
+BOOST_SAVE_FILE=/tmp/elgato_saved_brightness   # brightness to return to after a boost
+
+# api_get — the light's current state as JSON.
+api_get() { curl -s "$KEYLIGHT_URL"; }
+
+# api_put <json object> — change the light, e.g. api_put '{"on":1}'.
+api_put() {
+    curl -s -X PUT "$KEYLIGHT_URL" \
+        -d "{\"lights\":[$1]}" \
+        -H "Content-Type: application/json" >/dev/null 2>&1
+}
+
+case "${1:-}" in
+    toggle)
+        if api_get | grep -q '"on":1'; then
+            api_put '{"on":0}'
+        else
+            api_put '{"on":1}'
+        fi
+        ;;
+
+    boost)
+        if [[ -f "$BOOST_SAVE_FILE" ]]; then
+            api_put "{\"brightness\":$(cat "$BOOST_SAVE_FILE")}"
+            rm -f "$BOOST_SAVE_FILE"
+        else
+            current=$(api_get | grep -o '"brightness":[0-9]*' | grep -o '[0-9]*')
+            # nothing to boost if the light is unreachable or already at 100
+            [[ -z "$current" || "$current" -eq 100 ]] && exit 0
+            echo "$current" > "$BOOST_SAVE_FILE"
+            api_put '{"brightness":100}'
+        fi
+        ;;
+
+    set)
+        brightness=${2:-}
+        [[ -z "$brightness" ]] && read -r -p "Enter brightness percentage (0-100): " brightness
+        if ! [[ "$brightness" =~ ^[0-9]+$ ]] || (( brightness > 100 )); then
+            echo "Please enter a valid number between 0 and 100."
+            exit 1
+        fi
+        api_put "{\"brightness\":$brightness,\"on\":1}"
+        ;;
+
+    *)
+        echo "usage: keylight toggle | boost | set [0-100]" >&2
+        exit 1
+        ;;
+esac

@@ -1,4 +1,5 @@
 #!/bin/bash
+source "$HOME/.config/lib/common.sh"
 
 # SWAP="$(sysctl vm.swapusage | awk '{print $7}' | sed 's/M//' | awk '{gb = $1 / 1024; printf "%02d\n", (gb*10 == int(gb*10)) ? gb*10 : int(gb*10) + 1}')"
 # RAM="$(memory_pressure | grep "System-wide memory free percentage:" | awk '{ printf("%02.0f\n", 100-$5"%") }')"
@@ -23,9 +24,9 @@ DISK3="${DISK3:-XX}"
     # CHARGING="$(pmset -g batt | grep 'AC Power')"
 
 if pgrep -xq "Disk Utility"; then
-    ICON_COLOR="icon.color=0xff4e4e4e"
+    ICON_COLOR="icon.color=$COLOR_DIM"
 else
-    ICON_COLOR="icon.color=0xffc7c7c7"
+    ICON_COLOR="icon.color=$COLOR_TEXT"
 fi
 
     # if [[ "$CHARGING" != "" ]]; then

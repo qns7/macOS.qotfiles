@@ -1,4 +1,5 @@
 #!/bin/bash
+source "$HOME/.config/lib/common.sh"
 
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
@@ -8,7 +9,7 @@ case "$STATUS" in
     *"Status update: Connected"*|*"Status update: Connecting"*)
         warp-cli disconnect || exit 1
 
-        sketchybar --set cfwarp icon.color=0xff4e4e4e
+        sketchybar --set cfwarp icon.color=$COLOR_DIM
         sleep 0.37
 
         osascript -e 'if application "Cloudflare WARP" is running then tell application "Cloudflare WARP" to quit'
@@ -18,7 +19,7 @@ case "$STATUS" in
         open -a "Cloudflare WARP"
         warp-cli connect || exit 1
 
-        sketchybar --set cfwarp icon.color=0xffff9500
+        sketchybar --set cfwarp icon.color=$COLOR_ACTIVE
         ;;
 
     *)

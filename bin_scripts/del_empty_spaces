@@ -1,11 +1,8 @@
 #!/bin/bash
+source "$HOME/.config/lib/common.sh"
 
-SPACES=$(yabai -m query --spaces)
-IGNORED=$(yabai -m query --windows | jq '[.[] | select(."is-sticky" or .app == "Shottr" or .role == "AXHelpTag") | .id]')
-FULLSCREEN_COUNT=$(echo "$SPACES" | jq '[.[] | select(."is-native-fullscreen")] | length')
-if [[ "$FULLSCREEN_COUNT" -eq 0 ]]; then
-    echo "$SPACES" | jq -r --argjson ign "$IGNORED" '.[] | select((.windows - $ign) == []) | .index' | sort -nr | xargs -I {} yabai -m space {} --destroy
-fi
+# yabai can't destroy spaces while a native-fullscreen space exists.
+has_native_fullscreen || destroy_empty_spaces
 # sleep 0.1
 sketchybar --update
 

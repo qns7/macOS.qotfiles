@@ -4,7 +4,7 @@ sketchybar --add item week right \
            --set week script="$PLUGIN_DIR/week.sh" \
                       click_script="$PLUGIN_DIR/click_week.sh" \
                       icon=":" \
-                      icon.color=0xffc7c7c7 \
+                      icon.color=$COLOR_TEXT \
                       icon.width=9 \
                       icon.y_offset=0 \
                       label.padding_left=2 \

@@ -1,4 +1,5 @@
 #!/bin/bash
+source "$HOME/.config/lib/common.sh"
 
 # KARABINER="/Library/Application Support/org.pqrs/Karabiner-Elements/bin/karabiner_cli"
 # PID_FILE="/tmp/keyboard_block.pid"
@@ -45,7 +46,7 @@
 STATUS=$(pgrep -x KeyboardCleanTool)
 
 if [ "$STATUS" = "" ]; then
-    sketchybar --set kb icon.color=0xffff9500
+    sketchybar --set kb icon.color=$COLOR_ACTIVE
     sleep 0.37
     killall mouseless
     '/Library/Application Support/org.pqrs/Karabiner-Elements/bin/karabiner_cli' --select-profile 'OFF'
@@ -56,9 +57,9 @@ else
     osascript -e 'tell application "KeyboardCleanTool" to quit'
     /Users/q/Developer/APPS/capslock_off/capslock_off
     '/Library/Application Support/org.pqrs/Karabiner-Elements/bin/karabiner_cli' --select-profile 'q'
-    sketchybar --set kb icon.color=0xFFFC5753
+    sketchybar --set kb icon.color=$COLOR_ALERT
     launchctl kickstart -k gui/$(id -u)/org.pqrs.service.agent.karabiner_console_user_server
     open -a "mouseless"
     sleep 4.9
-    sketchybar --set kb icon.color=0xff4e4e4e
+    sketchybar --set kb icon.color=$COLOR_DIM
 fi

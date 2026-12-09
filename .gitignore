@@ -4,12 +4,14 @@
 /*
 !/.gitignore
 !/.gitleaks.toml
+!/.shellcheckrc
 !/README.md
 !/Brewfile
 !/install.sh
 !/githooks/
 !/docs/
 !/bin_scripts/
+!/lib/
 !/zsh_configs/
 !/skhd/
 !/yabai/

@@ -1,11 +1,12 @@
 #!/bin/bash
+source "$HOME/.config/lib/common.sh"
 
 sleep 3
 
 if [ "$(defaults read -g com.apple.keyboard.fnState)" = 1 ]; then
     sketchybar --set fn icon="FN"
-    sketchybar --set fn icon.color=0xff4e4e4e
+    sketchybar --set fn icon.color=$COLOR_DIM
 else
     sketchybar --set fn icon="SF"
-    sketchybar --set fn icon.color=0xffc7c7c7
+    sketchybar --set fn icon.color=$COLOR_TEXT
 fi

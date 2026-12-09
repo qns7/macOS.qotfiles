@@ -1,14 +1,10 @@
 #!/bin/bash
-
-export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+source "$HOME/.config/lib/common.sh"
 
 LOCK=/tmp/custom_wake.lock
-BUILTIN_UUID="37D8832A-2D66-02CA-B9F7-8F30A301B230"
 SOUNDID="SoundID Reference"
 RME_PATTERN="Babyface"
 FORCE_COREAUDIO_RESTART=0
-
-t() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 
 if ! mkdir "$LOCK" 2>/dev/null; then
     sleep 0.2
@@ -29,15 +25,6 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
-
-wait_for() {
-    local i
-    for ((i = 0; i < $1 * 5; i++)); do
-        "${@:2}" && return 0
-        sleep 0.2
-    done
-    return 1
-}
 
 running()     { pgrep -qf "/$1\.app/Contents/MacOS/"; }
 stopped()     { ! running "$1"; }
@@ -75,7 +62,7 @@ for _ in 1 2; do
 done
 
 desk=1
-t 5 yabai -m query --displays 2>/dev/null | jq -e --arg u "$BUILTIN_UUID" 'length == 1 and .[0].uuid == $u' >/dev/null 2>&1 && desk=0
+t 5 yabai -m query --displays 2>/dev/null | jq -e --arg u "$BUILTIN_DISPLAY_UUID" 'length == 1 and .[0].uuid == $u' >/dev/null 2>&1 && desk=0
 
 if (( desk )); then
     if (( FORCE_COREAUDIO_RESTART )) || ! wait_for 10 has_output "$RME_PATTERN"; then

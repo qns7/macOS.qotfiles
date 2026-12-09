@@ -1,4 +1,5 @@
 #!/bin/bash
+source "$HOME/.config/lib/common.sh"
 
 SWAP="$(sysctl vm.swapusage | awk '{print $7}' | sed 's/M//' | awk '{gb = $1 / 1024; printf "%02d\n", (gb*10 == int(gb*10)) ? gb*10 : int(gb*10) + 1}')"
 RAM="$(memory_pressure | grep "System-wide memory free percentage:" | awk '{ printf("%02.0f\n", 100-$5"%") }')"
@@ -23,13 +24,13 @@ RAM="$(memory_pressure | grep "System-wide memory free percentage:" | awk '{ pri
 # Memory pressure color
 # if Activity Monitor is open, skip pressure check and use fixed color
 if pgrep -xq "Activity Monitor"; then
-    ICON_COLOR="icon.color=0xff4e4e4e"
+    ICON_COLOR="icon.color=$COLOR_DIM"
 else
     PRESSURE="$(sysctl -n kern.memorystatus_vm_pressure_level)"
     case "$PRESSURE" in
-        2) ICON_COLOR="icon.color=0xFFFDBC40" ;;  # 🟡 apple yellow #FDBC40
-        4) ICON_COLOR="icon.color=0xFFFC5753" ;;  # 🔴 apple red #FC5753
-        *) ICON_COLOR="icon.color=0xffc7c7c7" ;;  # 🟢 apple green : 0xFF28C840, default: 0xffc7c7c7 #36C84B real, claude got it wrong - yellow and red already refined..
+        2) ICON_COLOR="icon.color=$COLOR_WARN" ;;  # 🟡 apple yellow #FDBC40
+        4) ICON_COLOR="icon.color=$COLOR_ALERT" ;;  # 🔴 apple red #FC5753
+        *) ICON_COLOR="icon.color=$COLOR_TEXT" ;;  # 🟢 apple green : 0xFF28C840, default: 0xffc7c7c7 #36C84B real, claude got it wrong - yellow and red already refined..
     esac
 fi
 # PRESSURE="$(sysctl -n kern.memorystatus_vm_pressure_level)"

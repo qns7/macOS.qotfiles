@@ -1,4 +1,6 @@
 #!/bin/bash
+source "$HOME/.config/lib/common.sh"
+
 APP="${1:-Firefox}"
 
 is_running() {
@@ -13,14 +15,7 @@ is_ready() {
   [ "$(win_field "$1" '."has-focus" and ."is-visible"')" = "true" ]
 }
 
-wait_until() {
-  local i
-  for i in $(seq 1 80); do
-    "$@" && return 0
-    sleep 0.015
-  done
-  return 1
-}
+wait_until() { poll 80 0.015 "$@"; }   # up to ~1.2 s
 
 space_is_current() {
   [ "$(yabai -m query --spaces --space 2>/dev/null | jq -r '.index')" = "$1" ]

@@ -1,0 +1,114 @@
+#!/bin/bash
+# shellcheck disable=SC2034  # the constants below are used by the scripts that source this file
+# ─────────────────────────────────────────────────────────────────────────────
+# lib/common.sh — shared settings and helpers for bin_scripts and sketchybar.
+#
+# Load it at the top of a script with:
+#     source "$HOME/.config/lib/common.sh"
+#
+# Everything machine-specific lives here, so a new monitor, a new Key Light
+# address or a colour change is a one-line edit instead of a search through
+# a dozen scripts.
+# ─────────────────────────────────────────────────────────────────────────────
+
+[[ -n "${_COMMON_SH_LOADED:-}" ]] && return 0   # already loaded
+_COMMON_SH_LOADED=1
+
+# ── PATH ─────────────────────────────────────────────────────────────────────
+# skhd, Karabiner and launchd start scripts with a minimal PATH. Append
+# Homebrew and ~/bin so plain `yabai`, `jq`, `cliclick`, ... always resolve.
+for _dir in /opt/homebrew/bin /usr/local/bin "$HOME/bin"; do
+    [[ ":$PATH:" == *":$_dir:"* ]] || PATH="$PATH:$_dir"
+done
+unset _dir
+export PATH
+
+# ── this machine ─────────────────────────────────────────────────────────────
+BUILTIN_DISPLAY_UUID="37D8832A-2D66-02CA-B9F7-8F30A301B230"   # the MacBook's own screen
+# The built-in screen's top strip is taken by the notch, menu bar and
+# sketchybar, so its usable centre sits lower than its geometric centre.
+BUILTIN_DISPLAY_Y_OFFSET=19
+KEYLIGHT_URL="http://192.168.178.42:9123/elgato/lights"         # Elgato Key Light REST API
+
+# ── colours (sketchybar format 0xAARRGGBB) ───────────────────────────────────
+# Lower-case on purpose: `sketchybar --query` returns them like this, so they
+# can be compared directly.
+COLOR_TEXT=0xffc7c7c7     # normal text / "on"
+COLOR_DIM=0xff4e4e4e      # off, inactive, separators
+COLOR_ACTIVE=0xffff9500   # running, highlighted (orange)
+COLOR_WARN=0xfffdbc40     # warning (Apple yellow)
+COLOR_ALERT=0xfffc5753    # alert (Apple red)
+COLOR_WHITE=0xffffffff    # emphasis
+COLOR_BAR=0xff000000      # bar background
+
+# ── general helpers ──────────────────────────────────────────────────────────
+
+# t <seconds> <command…> — run a command, kill it if it takes longer.
+t() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+
+# poll <tries> <interval> <command…> — retry a command until it succeeds.
+poll() {
+    local tries=$1 interval=$2 i
+    shift 2
+    for ((i = 0; i < tries; i++)); do
+        "$@" && return 0
+        sleep "$interval"
+    done
+    return 1
+}
+
+# wait_for <seconds> <command…> — check every 0.2 s until the command succeeds.
+wait_for() { poll $(( $1 * 5 )) 0.2 "${@:2}"; }
+
+# app_running <process name> — exact process-name match.
+app_running() { pgrep -xq "$1"; }
+
+# ── displays, spaces, cursor ─────────────────────────────────────────────────
+
+# display_center [selector] — print "x,y", the usable centre of a display
+# (on the built-in screen shifted down by BUILTIN_DISPLAY_Y_OFFSET).
+# Selector is anything yabai accepts (index, next, prev, mouse, …);
+# without one it is the focused display.
+display_center() {
+    yabai -m query --displays --display ${1:+"$1"} 2>/dev/null \
+        | jq -r --arg builtin "$BUILTIN_DISPLAY_UUID" --argjson offset "$BUILTIN_DISPLAY_Y_OFFSET" '
+            (if .uuid == $builtin then $offset else 0 end) as $dy
+            | .frame | "\((.x + .w / 2) | floor),\((.y + .h / 2 + $dy) | floor)"'
+}
+
+# center_cursor_on_display [selector] — move the mouse to a display's centre.
+center_cursor_on_display() {
+    local pos
+    pos=$(display_center "${1:-}")
+    [[ -n "$pos" ]] && cliclick "m:$pos"
+}
+
+# visible_space_is_empty <display> — no windows on the display's visible space.
+visible_space_is_empty() {
+    [[ $(yabai -m query --spaces --display "$1" \
+        | jq '.[] | select(."is-visible" == true) | .windows | length') == 0 ]]
+}
+
+# reveal_desktop — click the desktop and unhide hidden apps, so an empty
+# space really shows the desktop instead of keeping a hidden app focused.
+reveal_desktop() {
+    cliclick c:.
+    osascript -e 'tell application "System Events" to set visible of every process whose visible is false to true'
+}
+
+# has_native_fullscreen — true if any space is a macOS native-fullscreen space.
+has_native_fullscreen() {
+    [[ $(yabai -m query --spaces | jq '[.[] | select(."is-native-fullscreen")] | length') -gt 0 ]]
+}
+
+# destroy_empty_spaces — remove every space without real windows. Sticky
+# windows, Shottr and tooltips (AXHelpTag) don't count as real.
+destroy_empty_spaces() {
+    local spaces ignored
+    spaces=$(yabai -m query --spaces)
+    ignored=$(yabai -m query --windows \
+        | jq '[.[] | select(."is-sticky" or .app == "Shottr" or .role == "AXHelpTag") | .id]')
+    jq -r --argjson ign "$ignored" '.[] | select((.windows - $ign) == []) | .index' <<< "$spaces" \
+        | sort -nr \
+        | xargs -I {} yabai -m space {} --destroy
+}

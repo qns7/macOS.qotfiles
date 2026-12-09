@@ -1,4 +1,5 @@
 #!/bin/bash
+source "$HOME/.config/lib/common.sh"
 
 SPACES=$(yabai -m query --spaces)
 DISPLAYS=$(yabai -m query --displays)
@@ -9,7 +10,7 @@ IGNORED_APPS='["shottr"]'
 IGNORED_IDS=$(jq -c --argjson ignore "$IGNORED_APPS" '[.[] | select(.["is-sticky"] or .role == "AXHelpTag" or ((.app | ascii_downcase) as $a | ($ignore | index($a)) != null)) | .id]' <<< "$ALL_WINDOWS")
 FILTERED_WINDOWS=$(jq -c --argjson ignore "$IGNORED_APPS" 'map(select(.["is-minimized"] == false and .["is-hidden"] == false and (.["is-sticky"] | not) and .role != "AXHelpTag" and ((.app | ascii_downcase) as $a | ($ignore | index($a)) == null)))' <<< "$WINDOWS_CURRENT_SPACE")
 
-UUID_INBUILT_DISPLAY="37D8832A-2D66-02CA-B9F7-8F30A301B230"
+UUID_INBUILT_DISPLAY="$BUILTIN_DISPLAY_UUID"
 INDEX_INBUILT_DISPLAY=$(jq -r --arg uuid "$UUID_INBUILT_DISPLAY" '.[] | select(.uuid == $uuid) | .index' <<< "$DISPLAYS")
 sketchybar --bar display="$INDEX_INBUILT_DISPLAY"
 
@@ -40,7 +41,7 @@ CONVERT_NUM() {
 FOCUSED_DISPLAY_UUID=$(jq -r '.[] | select(.["has-focus"] == true) | .uuid' <<< "$DISPLAYS")
 DISPLAY_ICON=$( [[ "$FOCUSED_DISPLAY_UUID" == "$UUID_INBUILT_DISPLAY" ]] && echo "􁈸" || echo "􀢹" )
 
-ICON_COLOR=$([[ $SUM_FULLSCREENS -gt 0 ]] && echo "0xffff9500" || ([[ $NEW_SUM_EMPTY_SPACES -gt 0 ]] && echo "0xff4e4e4e" || echo "0xffc7c7c7"))
+ICON_COLOR=$([[ $SUM_FULLSCREENS -gt 0 ]] && echo "$COLOR_ACTIVE" || ([[ $NEW_SUM_EMPTY_SPACES -gt 0 ]] && echo "$COLOR_DIM" || echo "$COLOR_TEXT"))
 
 CONVERT_0=$(CONVERT_NUM "$SUM_SPACES_CURRENT_DISPLAY")
 CONVERT_1=$(CONVERT_NUM "$CURRENT_SPACE_CURRENT_DISPLAY")

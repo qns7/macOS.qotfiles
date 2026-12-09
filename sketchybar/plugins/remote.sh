@@ -1,11 +1,12 @@
 #!/bin/bash
+source "$HOME/.config/lib/common.sh"
 
 sleep 3
 
 STATUS=$(pgrep -x "Remote for Mac")
 
 if [ "$STATUS" = "" ]; then
-    sketchybar --set remote icon.color=0xff4e4e4e
+    sketchybar --set remote icon.color=$COLOR_DIM
 else
-    sketchybar --set remote icon.color=0xffff9500
+    sketchybar --set remote icon.color=$COLOR_ACTIVE
 fi

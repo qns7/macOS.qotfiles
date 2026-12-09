@@ -5,7 +5,7 @@ sketchybar --add item radio right \
                        click_script="$PLUGIN_DIR/click_radio.sh" \
                        icon="􀪕" \
                        icon.font.size="16" \
-                       icon.color=0xff4e4e4e \
+                       icon.color=$COLOR_DIM \
                        icon.font.family="SF Mono" \
                        icon.font.style="Medium" \
                        icon.width=23 \

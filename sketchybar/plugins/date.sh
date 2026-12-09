@@ -1,12 +1,13 @@
 #!/bin/bash
+source "$HOME/.config/lib/common.sh"
 
 if [ -f /tmp/show.clock ]; then
     sketchybar --set date icon="$(date +'%H:%M')" \
                           icon.font.style="Medium" \
-                          icon.color=0xffffffff
+                          icon.color=$COLOR_WHITE
 else
     sketchybar --set date icon="$(date +'%d.%m')" \
                           icon.font.style="Regular" \
-                          icon.color=0xffc7c7c7
+                          icon.color=$COLOR_TEXT
 fi
 sketchybar --set date label="$(date +':%u')"

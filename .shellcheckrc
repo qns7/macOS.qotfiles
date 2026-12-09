@@ -1,0 +1,3 @@
+# shellcheck settings for this repo
+# Scripts load lib/common.sh via $HOME, which shellcheck cannot follow.
+disable=SC1091

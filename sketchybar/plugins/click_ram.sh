@@ -1,4 +1,5 @@
 #!/bin/bash
+source "$HOME/.config/lib/common.sh"
 
 # if pgrep -xq "Activity Monitor"; then
 #     pkill -x "Activity Monitor"
@@ -12,9 +13,9 @@ if pgrep -xq "Activity Monitor"; then
         # AM was frontmost → now closed: revert to pressure-based color
         PRESSURE="$(sysctl -n kern.memorystatus_vm_pressure_level)"
         case "$PRESSURE" in
-            2) ICON_COLOR="icon.color=0xFFFDBC40" ;;
-            4) ICON_COLOR="icon.color=0xFFFC5753" ;;
-            *) ICON_COLOR="icon.color=0xffc7c7c7" ;;
+            2) ICON_COLOR="icon.color=$COLOR_WARN" ;;
+            4) ICON_COLOR="icon.color=$COLOR_ALERT" ;;
+            *) ICON_COLOR="icon.color=$COLOR_TEXT" ;;
         esac
         sketchybar --set ram $ICON_COLOR
     else
@@ -24,5 +25,5 @@ if pgrep -xq "Activity Monitor"; then
 else
     open -a "Activity Monitor"
     # AM was closed → now open: immediately show dimmed color
-    sketchybar --set ram icon.color=0xff4e4e4e
+    sketchybar --set ram icon.color=$COLOR_DIM
 fi

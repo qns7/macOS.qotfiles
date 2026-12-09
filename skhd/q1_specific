@@ -1,5 +1,5 @@
-f13 : curl -s "http://192.168.178.42:9123/elgato/lights" | grep -q '"on":1' && curl -X PUT "http://192.168.178.42:9123/elgato/lights" -d '{"lights":[{"on":0}]}' -H "Content-Type: application/json" || curl -X PUT "http://192.168.178.42:9123/elgato/lights" -d '{"lights":[{"on":1}]}' -H "Content-Type: application/json"
-    shift - f13 : ~/bin/elgato_boost
+f13 : keylight toggle
+    shift - f13 : keylight boost
 f14 : SwitchAudioSource -m toggle
 
 # zum Setzen !!

@@ -1,12 +1,13 @@
 #!/bin/bash
+source "$HOME/.config/lib/common.sh"
 
 TOQ=$(pgrep -x ThreemaDesktop)
 if [ -z "$TOQ" ]; then
-    sketchybar --set front_app icon.color=0xff4e4e4e
+    sketchybar --set front_app icon.color=$COLOR_DIM
     open_or_focus "Threema Beta"
     sleep 3
     killall ThreemaDesktopLauncher
-    sketchybar --set front_app icon.color=0xffc7c7c7
+    sketchybar --set front_app icon.color=$COLOR_TEXT
 else
     open_or_focus "Threema Beta"
 fi

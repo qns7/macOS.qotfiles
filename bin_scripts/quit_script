@@ -1,11 +1,9 @@
 #!/bin/bash
+source "$HOME/.config/lib/common.sh"
 
 DISPLAYS=$(yabai -m query --displays)
-NUM_DISPLAYS=$(echo "$DISPLAYS" | jq length)
 CURRENT_DISPLAY=$(echo "$DISPLAYS" | jq -r '.[] | select(.["has-focus"] == true) | .uuid')
 CURRENT_DISPLAY_INDEX=$(echo "$DISPLAYS" | jq -r --arg uuid "$CURRENT_DISPLAY" '.[] | select(.uuid == $uuid) | .index')
-CURRENT_DISPLAY_FRAME=$(echo "$DISPLAYS" | jq -c --arg uuid "$CURRENT_DISPLAY" '.[] | select(.uuid == $uuid) | .frame')
-UUID_INBUILT_DISPLAY="37D8832A-2D66-02CA-B9F7-8F30A301B230"
 CURRENT_APP=$(yabai -m query --windows --window | jq -r '.app')
 CURRENT_APP_ALT=$(sketchybar --query front_app | jq -r '.icon.value')
 
@@ -24,12 +22,11 @@ case "$CURRENT_APP_ALT" in
         skhd -k "cmd - w"
         ;;
     "LogiTune") 
-        sketchybar --set logi icon.color=0xff4e4e4e
+        sketchybar --set logi icon.color=$COLOR_DIM
         osascript -e 'tell application "Logi Tune" to quit'
         sketchybar --update
-        CURRENT_DISPLAY="$UUID_INBUILT_DISPLAY"
-        CURRENT_DISPLAY_INDEX=$(echo "$DISPLAYS" | jq -r --arg uuid "$UUID_INBUILT_DISPLAY" '.[] | select(.uuid == $uuid) | .index')
-        CURRENT_DISPLAY_FRAME=$(echo "$DISPLAYS" | jq -c --arg uuid "$UUID_INBUILT_DISPLAY" '.[] | select(.uuid == $uuid) | .frame')
+        # Logi Tune lives on the built-in display: return the cursor there.
+        CURRENT_DISPLAY_INDEX=$(echo "$DISPLAYS" | jq -r --arg uuid "$BUILTIN_DISPLAY_UUID" '.[] | select(.uuid == $uuid) | .index')
         ;;
     "Threema Beta") 
         killall ThreemaDesktop &> /dev/null
@@ -55,7 +52,7 @@ case "$CURRENT_APP_ALT" in
         killall calibre &> /dev/null
         ;;
     "Elgato Control Center")
-        sketchybar --set elgato icon.color=0xff4e4e4e
+        sketchybar --set elgato icon.color=$COLOR_DIM
         killall "Elgato Control Center" &> /dev/null
         # osascript -e 'tell application "Elgato Control Center" to quit'
         ;;
@@ -82,21 +79,13 @@ esac
 # sleep 0.37 # 0.73
 sleep 0.37 # sleep 0.73 #0.37 # 1 # 2.1 # # # 
 
-if [[ -n "$CURRENT_DISPLAY_FRAME" && "$CURRENT_DISPLAY_FRAME" != "null" ]]; then
-    read -r TARGET_X TARGET_Y <<< "$(echo "$CURRENT_DISPLAY_FRAME" | jq -r '"\(.x + .w/2 | floor) \(.y + .h/2 | floor)"')"
-    cliclick m:${TARGET_X},${TARGET_Y}
-elif [[ $NUM_DISPLAYS -eq 1 ]]; then
-    cliclick m:900,603
-elif [[ $CURRENT_DISPLAY == "$UUID_INBUILT_DISPLAY" ]]; then
-    cliclick m:3460,603
-else
-    cliclick m:1280,720
-fi
+# Put the cursor back in the middle of the display we started on.
+center_cursor_on_display "$CURRENT_DISPLAY_INDEX"
 
 # ~/bin/cliclick_focus # # # 
 # sleep 0.1
 sleep 0.37 # sleep 1 # # # 
-[[ $(yabai -m query --spaces --display "$(display_query_cliclick)" | jq '.[] | select(."is-visible" == true) | ."windows" | length') == 0 ]] && cliclick c:. && osascript -e 'tell application "System Events" to set visible of every process whose visible is false to true'
+visible_space_is_empty "$(display_query_cliclick)" && reveal_desktop
 # sleep 0.1
 sleep 0.37
 safe_cliclick_focus

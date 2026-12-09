@@ -1,11 +1,11 @@
 #!/bin/bash
+source "$HOME/.config/lib/common.sh"
 
 SPACES=$(yabai -m query --spaces)
-IGNORED=$(yabai -m query --windows | jq '[.[] | select(."is-sticky" or .app == "Shottr" or .role == "AXHelpTag") | .id]')
 CURRENT_SPACE_INDEX=$(echo "$SPACES" | jq '.[] | select(."has-focus") | .index')
 FULLSCREENS=$(echo "$SPACES" | jq '[.[] | select(."is-native-fullscreen")]')
 if [[ -z "$FULLSCREENS" || "$(echo "$FULLSCREENS" | jq 'length')" -eq 0 ]]; then
-    echo "$SPACES" | jq -r --argjson ign "$IGNORED" '.[] | select((.windows - $ign) == []) | .index' | sort -nr | xargs -I {} yabai -m space {} --destroy
+    destroy_empty_spaces
     sleep 0.1
     ~/bin/cliclick_focus
     sleep 0.1
