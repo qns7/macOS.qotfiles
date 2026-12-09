@@ -266,9 +266,10 @@ Karabiner changes keys first:
 | ctrl + **I J K L** | arrow keys |
 
 Five more rules are in `karabiner.json` but switched off: tab → ctrl and
-space → fn when held, left `cmd` tapped → Mouseless, left `shift` held →
-trackball scrolls, arrow keys off ([docs/hotkeys.md](docs/hotkeys.md) lists
-which rules are active).
+space → fn when held, left `shift` held → trackball scrolls, arrow keys off,
+and left `cmd` tapped → Mouseless (a workaround from before Mouseless fixed
+it — Mouseless now opens its overlay on a left `cmd` tap itself).
+[docs/hotkeys.md](docs/hotkeys.md) lists which rules are active.
 
 skhd then turns key combinations into commands. So in this README, `ctrl`
 means caps lock held, and `fn` the physical ctrl key.
