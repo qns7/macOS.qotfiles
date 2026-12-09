@@ -46,7 +46,20 @@ alias gc="ghostty +show-config --default --docs > ~/Shelf/ghostty_man_cfg.txt"
 alias up="brewup"
 alias sf="sudo nano /etc/pam.d/sudo"
 alias sv="sudo visudo"
-alias uy='echo "$(whoami) ALL=(root) NOPASSWD: sha256:$(shasum -a 256 $(which yabai) | cut -d " " -f 1) $(which yabai) --load-sa" | sudo tee /private/etc/sudoers.d/yabai; sleep 0.37; yabai --restart-service'
+# uy — after a yabai upgrade: renew the sudo rule for its scripting addition
+# (docs/sudoers.md). Checked with visudo before it goes in: a broken file in
+# sudoers.d would break sudo altogether.
+uy() {
+    local y tmp
+    y=$(command -v yabai) || { echo "uy: yabai not found" >&2; return 1; }
+    tmp=$(mktemp)
+    echo "$(whoami) ALL=(root) NOPASSWD: sha256:$(shasum -a 256 "$y" | cut -d " " -f 1) $y --load-sa" > "$tmp"
+    if sudo visudo -cf "$tmp" > /dev/null && sudo install -m 0440 -o root -g wheel "$tmp" /private/etc/sudoers.d/yabai; then
+        rm -f "$tmp"; sleep 0.37; yabai --restart-service
+    else
+        rm -f "$tmp"; echo "uy: rule not valid — sudoers.d/yabai left as it was" >&2; return 1
+    fi
+}
 alias ugw='cd ~/qns7.github.io && git pull origin main && git add . && git commit -m "$(date +"%Y-%m-%d %H:%M:%S")" && git push origin main'
 alias lun="launchctl unload ~/Library/LaunchAgents/com.q.custom_start.plist"
 alias lre="launchctl remove ~/Library/LaunchAgents/com.q.custom_start.plist"

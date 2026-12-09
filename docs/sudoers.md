@@ -10,9 +10,14 @@ The rule is pinned to the sha256 of the yabai binary, so it must be **refreshed 
 yabai upgrade** — that's what the `uy` alias in `.zshrc` does:
 
 ```bash
-echo "$(whoami) ALL=(root) NOPASSWD: sha256:$(shasum -a 256 $(which yabai) | cut -d " " -f 1) $(which yabai) --load-sa" \
-  | sudo tee /private/etc/sudoers.d/yabai
+y=$(command -v yabai)
+echo "$(whoami) ALL=(root) NOPASSWD: sha256:$(shasum -a 256 "$y" | cut -d " " -f 1) $y --load-sa" > /tmp/yabai.sudoers
+sudo visudo -cf /tmp/yabai.sudoers \
+  && sudo install -m 0440 -o root -g wheel /tmp/yabai.sudoers /private/etc/sudoers.d/yabai
 ```
+
+(`visudo -cf` checks the rule first — a broken file in `sudoers.d` breaks
+sudo altogether.)
 
 ## coreaudiod restart (used by `custom_wake`)
 
