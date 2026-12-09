@@ -184,7 +184,7 @@ wth() {
 
 alias yt='yt-dlp -S "vcodec:h264,res,acodec:m4a" -P ~/Desktop/ --cookies-from-browser firefox'
 alias yta='yt-dlp -f "bv*+ba/b" -P ~/Desktop/ --cookies-from-browser firefox'
-alias fbplay='~/bin/foobar_play; sleep 0.1; skhd -k "ctrl - t"'
+alias fbplay='~/bin/foobar_play; sleep 0.1; skhd -k "hyper - t"'
 ytc() { yt-dlp -f "bv*+ba/b" -P ~/Desktop/ --cookies-from-browser firefox "$(pbpaste)"; }
 
 # mdpdf <file.md> — Markdown to an A4 PDF next to it (pandoc + xelatex)
