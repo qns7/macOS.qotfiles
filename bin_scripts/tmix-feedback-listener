@@ -1,0 +1,18 @@
+#!/bin/bash
+
+STATE="$HOME/.config/tmix-volume/current"
+LOCK="$HOME/.config/tmix-volume/lock"
+
+while true; do
+    /opt/homebrew/bin/receivemidi dev "IAC Driver TMX Feedback" ch 1 pb |
+    while IFS= read -r line; do
+        VALUE="${line##* }"
+
+        if [[ "$VALUE" =~ ^[0-9]+$ ]]; then
+            /usr/bin/lockf "$LOCK" /bin/sh -c \
+                'printf "%s\n" "$1" > "$2"' sh "$VALUE" "$STATE"
+        fi
+    done
+
+    sleep 2
+done

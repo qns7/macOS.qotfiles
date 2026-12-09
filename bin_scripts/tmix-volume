@@ -1,0 +1,41 @@
+#!/bin/bash
+
+STATE="$HOME/.config/tmix-volume/current"
+LOCK="$HOME/.config/tmix-volume/lock"
+SENDMIDI="/opt/homebrew/bin/sendmidi"
+STEP=416
+
+# Serialize simultaneous scroll events.
+if [ "${1:-}" != "--locked" ]; then
+    exec /usr/bin/lockf -t 2 "$LOCK" "$0" --locked "$1"
+fi
+
+DIRECTION="$2"
+
+case "$DIRECTION" in
+    up)   DELTA=$STEP ;;
+    down) DELTA=-$STEP ;;
+    *)    exit 1 ;;
+esac
+
+if [ ! -f "$STATE" ]; then
+    echo "No fader feedback available yet."
+    exit 1
+fi
+
+CURRENT=$(cat "$STATE")
+
+if ! [[ "$CURRENT" =~ ^[0-9]+$ ]]; then
+    echo "Invalid fader value: $CURRENT"
+    exit 1
+fi
+
+NEW=$((CURRENT + DELTA))
+
+# Clamp to the 14-bit MIDI range.
+(( NEW < 0 )) && NEW=0
+(( NEW > 16383 )) && NEW=16383
+
+# Send first, then update our optimistic state.
+"$SENDMIDI" dev "IAC Driver TMX" ch 1 pb "$NEW" || exit 1
+printf '%s\n' "$NEW" > "$STATE"

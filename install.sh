@@ -1,0 +1,68 @@
+#!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# install.sh — put this setup in place on a Mac. Safe to run again any time.
+#
+# The repo (~/.config) is the single source of truth: files that apps expect
+# somewhere else are SYMLINKED from there to here, so editing either path
+# edits the repo. Anything already in the way is moved to
+# ~/.dotfiles-backup/<timestamp>/ first — nothing is deleted.
+#
+# Expects the repo to be cloned to ~/.config (skhd, yabai, sketchybar,
+# karabiner, linearmouse and btop read their configs from there directly).
+# ─────────────────────────────────────────────────────────────────────────────
+set -euo pipefail
+
+REPO="$(cd "$(dirname "$0")" && pwd)"
+BACKUP="$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)"
+
+# link <path in repo> <where it should appear>
+link() {
+    local src="$REPO/$1" dst="$2"
+    [[ -L "$dst" && "$(readlink "$dst")" == "$src" ]] && return   # already linked
+    if [[ -e "$dst" || -L "$dst" ]]; then
+        mkdir -p "$BACKUP"
+        mv "$dst" "$BACKUP/"
+        echo "  backed up  $dst"
+    fi
+    mkdir -p "$(dirname "$dst")"
+    ln -s "$src" "$dst"
+    echo "  linked     $dst"
+}
+
+echo "shell"
+link zsh_configs/.zshrc            "$HOME/.zshrc"
+link zsh_configs/.zprofile         "$HOME/.zprofile"
+link zsh_configs/.pydoro.ini       "$HOME/.pydoro.ini"
+link zsh_configs/keyboard_info.txt "$HOME/keyboard_info.txt"
+
+echo "scripts"
+for script in "$REPO"/bin_scripts/*; do
+    name="$(basename "$script")"
+    case "$name" in
+        tmix-*) link "bin_scripts/$name" "$HOME/.local/bin/$name" ;;   # called by Karabiner / launchd
+        *)      link "bin_scripts/$name" "$HOME/bin/$name" ;;
+    esac
+done
+
+echo "swift tools (sources; build with: swiftc <file>.swift -o <name>)"
+link tools/capslock_off/capslock_off.swift      "$HOME/Developer/APPS/capslock_off/capslock_off.swift"
+link tools/keyboardcleaner/keyboardcleaner.swift "$HOME/Developer/APPS/keyboardcleaner/keyboardcleaner.swift"
+
+echo "launch agents (copied, launchd wants real files)"
+for plist in "$REPO"/launchagents/*.plist; do
+    dst="$HOME/Library/LaunchAgents/$(basename "$plist")"
+    if [[ ! -e "$dst" ]]; then
+        cp "$plist" "$dst"
+        launchctl bootstrap "gui/$(id -u)" "$dst"
+        echo "  installed  $dst"
+    elif ! cmp -s "$plist" "$dst"; then
+        echo "  DIFFERS    $dst — left alone, compare by hand"
+    fi
+done
+
+echo "git"
+git -C "$REPO" config core.hooksPath githooks
+echo "  pre-commit secret scan active"
+
+[[ -d "$BACKUP" ]] && echo "Replaced files are in $BACKUP"
+echo "Done. Homebrew packages: brew bundle --file=$REPO/Brewfile"

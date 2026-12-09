@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.tmix.feedback</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/q/.local/bin/tmix-feedback-listener</string>
+    </array>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>KeepAlive</key>
+    <true/>
+
+    <key>StandardOutPath</key>
+    <string>/tmp/tmix-feedback.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>/tmp/tmix-feedback-error.log</string>
+</dict>
+</plist>

@@ -1,16 +1,28 @@
+# ~/.config is shared by many apps. This repo uses an ALLOW-LIST:
+# everything at the top level is ignored unless it is opted in below.
+# To add a new folder to the repo, add a "!/folder/" line here.
+/*
+!/.gitignore
+!/.gitleaks.toml
+!/README.md
+!/Brewfile
+!/install.sh
+!/githooks/
+!/docs/
+!/bin_scripts/
+!/zsh_configs/
+!/skhd/
+!/yabai/
+!/sketchybar/
+!/karabiner/
+!/linearmouse/
+!/btop/
+!/mouseless_gh-backup/
+!/launchagents/
+!/tools/
+
+# --- never anywhere, in any folder ---
 .DS_Store
-bat
-gtk-2.0
-gtk-3.0
-htop
-iterm2
-mpv
-tera
-xm1
-mole
-gh
-weechat
-.build/
 
 # --- never publish ---
 # compiled AppleScript stores values from its last run -> keep .applescript sources instead
@@ -26,3 +38,5 @@ karabiner/automatic_backups/
 *.log
 # runtime state of ~/.local/bin/tmix-volume
 tmix-volume/
+# compiled sketchybar helper (build it from sketchybar/clock.c)
+sketchybar/clock

@@ -1,0 +1,40 @@
+FINDER SHORTCUTS:
+Enclosing Folder  cmd - up [new window & close recent : + alt]
+Open Folder       cmd - down
+Back              cmd - left
+Forward           cmd - right
+To Startup Disk   shift + cmd - up
+Got to Folder     shift + cmd - g
+Connect to Server cmd - k
+-------
+Downloads    ctrl + alt + cmd - l [ <<< alt + cmd - l; and opening new]
+Applications shift + cmd - a
+Documents :  shift + cmd - o
+iCloud Drive shift + cmd - i
+Library      shift + cmd - l
+Desktop      shift + cmd - d
+Utilities    shift + cmd - u
+Home         shift + cmd - h
+Computer     shift + cmd - c
+AirDrop      shift + cmd - r
+Network      shift + cmd - k
+Shared       shift + cmd - s
+Recents      shift + cmd - f
+
+FN/ALGR WORKAROUNDS:
+² : : fn - 2
+³ : : fn - 3
+-------
+~ : alt - n : fn - +
+@ : alt - l : fn - q
+-------
+\ : shift + alt - 7 : fn - ß
+| : alt - 7 : fn - <
+-------
+{ : alt - 8 : fn - 7
+} : alt - 9 : fn - 0
+[ : alt - 5 : fn - 8
+] : alt - 6 : fn - 9
+-------
+€ : alt - e : fn - e
+µ : alt - m : fn - m

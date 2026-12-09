@@ -1,0 +1,64 @@
+#!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# ug — "update GitHub": commit and push this setup (~/.config) to GitHub.
+#
+#   ug        snapshot, commit, push
+#   ug -n     dry run: snapshot and show what would be committed, then stop
+#
+# Most files are edited in place (they live in ~/.config or are symlinked
+# there by install.sh). Only a few must be copied in, because their app
+# can't follow a symlink — those are refreshed in "snapshots" below.
+# The pre-commit hook (githooks/pre-commit) blocks the commit if it finds
+# secrets or private data.
+# ─────────────────────────────────────────────────────────────────────────────
+set -euo pipefail
+
+REPO="$HOME/.config"
+DRY_RUN=0
+[[ "${1:-}" == "-n" || "${1:-}" == "--dry-run" ]] && DRY_RUN=1
+
+cd "$REPO"
+git pull --ff-only --quiet origin main
+
+# ── snapshots: files that live outside the repo ─────────────────────────────
+# Mouseless is sandboxed and only reads its config from its own container.
+cp -p "$HOME/Library/Containers/net.sonuscape.mouseless/Data/.mouseless/configs/config.yaml" \
+      mouseless_gh-backup/config.yaml
+
+# launchd wants real files in ~/Library/LaunchAgents, so these are copies.
+for agent in launchagents/*.plist; do
+    cp -p "$HOME/Library/LaunchAgents/$(basename "$agent")" launchagents/
+done
+
+# Everything installed via Homebrew / the App Store.
+brew bundle dump --file=Brewfile --force --quiet 2>/dev/null
+
+# ── commit ──────────────────────────────────────────────────────────────────
+# A dry run stages into a throwaway copy of git's index, so it changes nothing.
+if (( DRY_RUN )); then
+    export GIT_INDEX_FILE
+    GIT_INDEX_FILE="$(mktemp)"
+    cp "$(git rev-parse --git-dir)/index" "$GIT_INDEX_FILE"
+    trap 'rm -f "$GIT_INDEX_FILE"' EXIT
+fi
+
+git add --all
+
+if git diff --cached --quiet; then
+    echo "ug: nothing changed."
+    exit 0
+fi
+
+# Commit message: timestamp + the top-level folders that changed.
+AREAS=$(git diff --cached --name-only | cut -d/ -f1 | sort -u | paste -sd ',' - | sed 's/,/, /g')
+MESSAGE="$(date +'%Y-%m-%d %H:%M:%S') · $AREAS"
+
+if (( DRY_RUN )); then
+    echo "ug (dry run) would commit: $MESSAGE"
+    git status --short
+    exit 0
+fi
+
+git commit --quiet -m "$MESSAGE"
+git push --quiet origin main
+echo "ug: pushed — $MESSAGE"
