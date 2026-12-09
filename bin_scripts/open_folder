@@ -20,4 +20,7 @@ yabai -m signal --add \
           yabai -m window $YABAI_WINDOW_ID --grid 1:2:0:0:1:1; \
           $HOME/bin/cliclick_focus'
 
-osascript -e "tell application \"Finder\" to make new Finder window to (POSIX file \"$1\")"
+# no window (e.g. /Volumes/Screenshots not mounted): don't leave the signal
+# armed, or the next Finder window opened by hand would snap left
+osascript -e "tell application \"Finder\" to make new Finder window to (POSIX file \"$1\")" \
+    || yabai -m signal --remove finder_open_once
