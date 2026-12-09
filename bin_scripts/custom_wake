@@ -5,9 +5,10 @@
 #
 #   1. quit foobar2000 and SoundID Reference, restart AltTab
 #   2. bounce display focus twice so yabai re-detects the displays
-#   3. at the desk (external display connected):
-#        make sure the RME Babyface is visible (restart coreaudiod if not),
-#        start SoundID Reference, route audio through it, set TotalMix
+#   3. restart coreaudiod, then
+#      at the desk (external display connected):
+#        wait for the RME Babyface, start SoundID Reference, route audio
+#        through it, set TotalMix
 #      laptop only:
 #        MacBook speakers at 50 % volume
 #   4. restart yabai, Mouseless and Karabiner's user agent, reload sketchybar
@@ -23,7 +24,6 @@ source "$HOME/.config/lib/common.sh"
 LOCK=/tmp/custom_wake.lock
 SOUNDID="SoundID Reference"
 RME_PATTERN="Babyface"          # part of the audio interface's device name
-FORCE_COREAUDIO_RESTART=0       # 1 = restart coreaudiod at the desk every time
 
 # ── one run at a time ───────────────────────────────────────────────────────
 # A second press while a run is active does nothing. A lock left behind by a
@@ -94,18 +94,16 @@ done
 desk=1
 t 5 yabai -m query --displays 2>/dev/null | jq -e --arg u "$BUILTIN_DISPLAY_UUID" 'length == 1 and .[0].uuid == $u' >/dev/null 2>&1 && desk=0
 
-# Restarting coreaudiod fixes (at least) two problems:
+# Restart coreaudiod on every run (SoundID is quit at this point). It fixes
+# (at least) two problems:
 #   • a glitch between the Babyface and SoundID Reference that needs a reset
-#     when the interface is connected or disconnected
+#     when the interface is connected AND when it is disconnected
 #   • SoundID Reference sometimes losing its connection to Core Audio
-# Here it runs at the desk when the Babyface isn't listed as an output within
-# 10 s (or every time with FORCE_COREAUDIO_RESTART=1). If the Babyface still
-# isn't there afterwards, fall back to the laptop settings.
+restart_coreaudio
+
+# At the desk, wait for the Babyface; if it doesn't show up, use the laptop settings.
 if (( desk )); then
-    if (( FORCE_COREAUDIO_RESTART )) || ! wait_for 10 has_output "$RME_PATTERN"; then
-        restart_coreaudio
-        wait_for 15 has_output "$RME_PATTERN" || desk=0
-    fi
+    wait_for 15 has_output "$RME_PATTERN" || desk=0
 fi
 
 if (( desk )); then
