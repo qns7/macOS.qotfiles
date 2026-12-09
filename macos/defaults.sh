@@ -34,6 +34,7 @@ fi
 EXPECTED=$(mktemp -d)               # --check: the list is written here instead
 trap 'rm -rf "$EXPECTED"' EXIT
 FAILED=()
+DOCK_DIFFERS=0                      # --check: set by dock_apps
 
 # pref <domain> <key> <type> <value> — one setting. A domain written as
 # currentHost:<domain> is stored per Mac (defaults -currentHost).
@@ -63,7 +64,10 @@ dock_apps() {
         local now
         now=$(defaults read com.apple.dock persistent-apps 2>/dev/null \
               | sed -n 's/.*"file-label" = "\{0,1\}\([^";]*\)"\{0,1\};/\1/p' | paste -sd ' ' -)
-        [[ "$now" == "$*" ]] || echo "  com.apple.dock persistent-apps: this Mac = $now, list = $*"
+        if [[ "$now" != "$*" ]]; then
+            echo "  com.apple.dock persistent-apps: this Mac = $now, list = $*"
+            DOCK_DIFFERS=1
+        fi
         return
     fi
     local tiles=() app path
@@ -320,6 +324,7 @@ if not same(plistlib.load(open(shortcuts, 'rb')), plistlib.load(open(expected + 
 sys.exit(1 if differences else 0)
 PY
     status=$?
+    (( DOCK_DIFFERS )) && status=1
     (( status == 0 )) && echo "macOS settings: this Mac matches macos/defaults.sh"
     exit "$status"
 fi
