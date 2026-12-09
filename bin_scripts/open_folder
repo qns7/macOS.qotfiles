@@ -10,6 +10,7 @@
 #           ctrl + cmd - s (Screenshots), ctrl + alt + cmd - d (Downloads)
 # ─────────────────────────────────────────────────────────────────────────────
 
+yabai -m signal --remove finder_open_once 2> /dev/null   # one left from an interrupted run
 # shellcheck disable=SC2016  # $YABAI_WINDOW_ID is filled in by yabai when the signal fires
 yabai -m signal --add \
   event=window_created \

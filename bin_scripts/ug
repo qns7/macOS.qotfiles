@@ -33,7 +33,9 @@ for agent in launchagents/*.plist; do
     src="$HOME/Library/LaunchAgents/$(basename "$agent")"
     [[ -f "$src" ]] || continue
     repo_home=$(grep -o -m1 '/Users/[^/]*/' "$agent" || echo "$HOME/")
-    sed "s#$HOME/#$repo_home#g" "$src" > "$agent.new" && mv "$agent.new" "$agent"
+    tmp=$(mktemp)   # outside the repo: an interrupted run must not leave a file git add --all picks up
+    sed "s#$HOME/#$repo_home#g" "$src" > "$tmp" && cat "$tmp" > "$agent"
+    rm -f "$tmp"
 done
 
 # Everything installed via Homebrew / the App Store.

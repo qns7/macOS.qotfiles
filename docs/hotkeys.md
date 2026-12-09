@@ -31,7 +31,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `alt + cmd - down` | in Finder | `osascript ~/bin/open_in_new_window.applescript` |
 | `alt + cmd - down` | elsewhere | *passes through* |
 | `alt + cmd - 0x0A` |  | `cliclick m:+0,+1 && cliclick m:+0,-1 && ~/bin/cliclick_focus && skh…` |
-| `alt + cmd - 0x14` |  | `skhd -k "0xA0"; sleep 0.1; [[ ! -f /tmp/mission_control.open ]] && …` |
+| `alt + cmd - 0x14` |  | `if [[ -f /tmp/mission_control.open ]]; then skhd -k "0xA0"; rm -f /…` |
 | `alt + cmd - tab` |  | `skhd -k "hyper - tab"; sleep 0.07; ~/bin/cliclick_focus; sketchybar…` |
 | `fn + alt - tab` |  | `skhd -k "hyper - tab"; sleep 0.07; win_grid fill; sketchybar --trig…` |
 
@@ -280,7 +280,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 8. caps lock → ctrl when held, escape when tapped
 9. keypad 3 → right shift when held, return when tapped
 10. ctrl + T → iTerm2 hotkey window (hyper + T), then focus the window under the mouse
-11. fn + V → hyper + V for OBS (its global hotkey never reaches it through skhd)
+11. fn + V → hyper + V for OBS (virtual camera; an skhd fn - v binding never triggered it)
 
 Switched off (kept in `karabiner.json`, not active):
 
