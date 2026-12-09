@@ -125,10 +125,12 @@ class Files:
         self.file = os.path.join(OUT, name)
 
     def snapshot(self):
+        files = glob.glob(os.path.join(self.folder, self.pattern))
+        if not files:          # app not installed / never run here: keep the saved copy
+            return 0
         os.makedirs(self.file, exist_ok=True)
         for old in glob.glob(os.path.join(self.file, "*")):
             os.remove(old)
-        files = glob.glob(os.path.join(self.folder, self.pattern))
         for f in files:
             shutil.copy2(f, os.path.join(self.file, re.sub(r"(?<=[A-Za-z])\d{6,}(?=\.)", "<serial>", os.path.basename(f))))
         return len(files)
