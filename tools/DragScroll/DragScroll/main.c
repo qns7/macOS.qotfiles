@@ -27,6 +27,9 @@ static CGEventRef tapCallback(CGEventTapProxy proxy, CGEventType type, CGEventRe
     // user input / wake); without this, scrolling silently stops until restart.
     if (type == kCGEventTapDisabledByTimeout || type == kCGEventTapDisabledByUserInput) {
         if (EVENT_TAP) CGEventTapEnable(EVENT_TAP, true);
+        // ctrl / cmd may have been released while the tap was off
+        VERT_HOLDING = false;
+        HORIZ_HOLDING = false;
         return event;
     }
 
