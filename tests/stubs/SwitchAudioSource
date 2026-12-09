@@ -1,0 +1,5 @@
+#!/bin/bash
+echo "SwitchAudioSource $*" >> "$LOG"
+[[ "$*" == "-c" ]] && echo "${AUDIO_OUT:-MacBook Pro Speakers}"
+[[ "$*" == "-a -t output" ]] && printf '%s\n' "MacBook Pro Speakers" ${AUDIO_DEVICES:-}
+exit 0

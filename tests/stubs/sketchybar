@@ -1,0 +1,4 @@
+#!/bin/bash
+echo "sketchybar $*" >> "$LOG"
+[[ "$1" == --query ]] && printf '{"icon":{"value":"%s","color":"%s"},"label":{"color":"%s"}}\n' "${FRONT_APP:-Firefox}" "${QCOLOR:-0xffc7c7c7}" "${QCOLOR:-0xffc7c7c7}"
+exit 0

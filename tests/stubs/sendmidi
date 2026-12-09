@@ -1,0 +1,3 @@
+#!/bin/bash
+echo "sendmidi $*" >> "$LOG"
+exit 0

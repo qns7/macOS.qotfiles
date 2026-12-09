@@ -1,0 +1,154 @@
+#!/bin/bash
+# shellcheck disable=SC2016  # "$HOME" in the sed / grep patterns is literal text on purpose
+# ─────────────────────────────────────────────────────────────────────────────
+# tests/run.sh — check that a change does what you meant, and nothing else.
+#
+#   tests/run.sh <script> <scenario> [VAR=value …]   one script, old vs. new
+#   tests/run.sh --suite                              every check in suite.txt
+#   tests/run.sh --skhd                               all skhd bindings, old vs. new
+#   tests/run.sh --shell                              aliases / functions / PATH, old vs. new
+#
+# "old" = the last commit (or REF=<commit>), "new" = the files as they are now.
+#
+# Scripts run against FAKE commands (stubs/): yabai answers from fixtures/,
+# cliclick, sketchybar, osascript, skhd, … only write down what they would do.
+# Nothing moves on screen, nothing is launched. The two logs are compared;
+# read-only queries are ignored when only their number differs.
+#
+# Script options:  ARGS="…" (arguments), OLD=<path> / OLDARGS="…" (compare
+#                  against a different old file, e.g. after a rename or merge)
+# Fake state:      FRONT_APP, PGREP_RUNNING, MOUSE_POS, MOUSE_DISPLAY, AUDIO_OUT,
+#                  AUDIO_DEVICES, VOLUME, YABAI_FAIL, KEYLIGHT_JSON, … (see stubs/)
+# Scenarios:       fixtures/ — base (external display focused), builtin, single
+#                  (laptop only), empty (empty space), fullscreen, fsfocused
+# ─────────────────────────────────────────────────────────────────────────────
+
+TESTS="$(cd "$(dirname "$0")" && pwd)"
+REPO="$(dirname "$TESTS")"
+REF="${REF:-HEAD}"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-tests.XXXX")"
+
+# ── one script ──────────────────────────────────────────────────────────────
+
+# prep <out> — copy a script so every command resolves to a stub. Refuses to
+# run anything that could still reach a real program by its full path.
+prep() {
+    sed -E \
+        -e 's#/opt/homebrew/bin/##g; s#/usr/local/bin/##g; s#/usr/bin/(osascript|open)#\1#g; s#/bin/launchctl#launchctl#g' \
+        -e 's#(~|\$HOME|/Users/q)/bin/##g; s#(~|\$HOME|/Users/q)/\.local/bin/##g' \
+        -e 's#(~|\$HOME|/Users/q)/\.config/sketchybar/plugins/##g' \
+        -e 's#(~|\$HOME|/Users/q)/Developer/APPS/capslock_off/##g' \
+        -e 's#^export PATH=.*#: PATH line removed for the test#' \
+        -e 's#/System/Library/PrivateFrameworks/SystemAdministration\.framework/Resources/##g' \
+        -e "s#'/Library/Application Support/org\.pqrs/Karabiner-Elements/bin/karabiner_cli'#karabiner_cli#g" \
+        -e 's#/Applications/Karabiner-Elements\.app/Contents/Helpers/karabiner_cli#karabiner_cli#g' \
+        > "$1"
+    if grep -vE '^\s*#' "$1" | grep -vE 'common\.sh|df -H' \
+        | grep -nE '(/opt/|/usr/local/|/Users/|/Library/|/System/|/Applications/|~/|\$HOME/)'; then
+        echo "GATE  $1: a full path to a real program is left — not running it"
+        return 2
+    fi
+}
+
+check_script() {
+    local file=$1 scen=$2; shift 2
+    local args="" old="$file" oldargs="" kv v a rc name
+    for kv in "$@"; do
+        case $kv in
+            ARGS=*)    args=${kv#ARGS=} ;;
+            OLD=*)     old=${kv#OLD=} ;;
+            OLDARGS=*) oldargs=${kv#OLDARGS=} ;;
+        esac
+    done
+    name=$(echo "$file" | tr / _)
+    mkdir -p "$WORK/old" "$WORK/new"
+    git -C "$REPO" show "$REF:$old" 2>/dev/null | prep "$WORK/old/$name" || return 2
+    prep "$WORK/new/$name" < "$REPO/$file" || return 2
+
+    for v in old new; do
+        : > "$WORK/$v.log"
+        if [[ ! -s "$WORK/$v/$name" ]]; then echo "(no $v version)" > "$WORK/$v.log"; continue; fi
+        if [[ $v == old && "$old" != "$file" ]]; then a=$oldargs; else a=$args; fi
+        # shellcheck disable=SC2086  # $a holds several arguments on purpose
+        env -i HOME="$HOME" PATH="$TESTS/stubs:/usr/bin:/bin:/usr/sbin:/sbin" \
+            LOG="$WORK/$v.log" FIX="$TESTS/fixtures/$scen" "$@" \
+            perl -e 'alarm 20; exec @ARGV' bash "$WORK/$v/$name" $a >> "$WORK/$v.log" 2>&1
+        rc=$?
+        # wait for background jobs the script started (they keep writing to the log)
+        for _ in $(seq 1 300); do pgrep -f "$WORK/$v/$name" > /dev/null || break; sleep 0.1; done
+        echo "exit $rc" >> "$WORK/$v.log"
+    done
+
+    actions() { grep -vE '^(yabai -m query|pgrep |sketchybar --query|cliclick p|SwitchAudioSource -c|mouse_display)' "$1"; }
+    if diff -q "$WORK/old.log" "$WORK/new.log" > /dev/null; then
+        echo "SAME  $file [$scen] ($(wc -l < "$WORK/new.log" | tr -d ' ') steps)"
+    elif diff -q <(actions "$WORK/old.log") <(actions "$WORK/new.log") > /dev/null; then
+        echo "SAME  $file [$scen] (same actions; only read-only queries differ)"
+    else
+        echo "DIFF  $file [$scen]"
+        diff "$WORK/old.log" "$WORK/new.log" | sed 's/^/      /'
+        return 1
+    fi
+}
+
+# ── whole areas ─────────────────────────────────────────────────────────────
+
+run_suite() {
+    local line file failed=0 total=0
+    while IFS= read -r line; do
+        [[ -z "$line" || "$line" == \#* ]] && continue
+        read -r -a parts <<< "$line"
+        for file in "$REPO"/${parts[0]}; do          # the script field may be a glob
+            ((total++))
+            check_script "${file#"$REPO"/}" "${parts[@]:1}" || ((failed++))
+        done
+    done < "$TESTS/suite.txt"
+    echo "── $((total - failed)) of $total checks unchanged, $failed changed"
+    (( failed == 0 ))
+}
+
+check_skhd() {
+    mkdir -p "$WORK/skhd_old"
+    git -C "$REPO" archive "$REF" skhd | tar -x -C "$WORK/skhd_old"
+    python3 "$TESTS/skhd_bindings.py" "$WORK/skhd_old/skhd" | sort > "$WORK/skhd_old.txt"
+    python3 "$TESTS/skhd_bindings.py" "$REPO/skhd" | sort > "$WORK/skhd_new.txt"
+    if diff -q "$WORK/skhd_old.txt" "$WORK/skhd_new.txt" > /dev/null; then
+        echo "SAME  skhd: all $(wc -l < "$WORK/skhd_new.txt" | tr -d ' ') bindings unchanged"
+    else
+        echo "DIFF  skhd bindings (< old, > new):"
+        diff "$WORK/skhd_old.txt" "$WORK/skhd_new.txt" | grep '^[<>]' | sed 's/^/      /'
+        return 1
+    fi
+}
+
+check_shell() {
+    # zsh reads .zprofile / .zshrc from $ZDOTDIR: one folder with the old files,
+    # one with the new ones; compare everything the shell ends up defining.
+    mkdir -p "$WORK/zold" "$WORK/znew"
+    git -C "$REPO" show "$REF:zsh_configs/.zshrc"    > "$WORK/zold/.zshrc"
+    git -C "$REPO" show "$REF:zsh_configs/.zprofile" > "$WORK/zold/.zprofile"
+    cp "$REPO/zsh_configs/.zshrc" "$REPO/zsh_configs/.zprofile" "$WORK/znew/"
+    local snapshot='print "== ALIASES"; alias | sort
+        print "== FUNCTIONS"; for f in ${(ok)functions}; do print "-- $f"; functions $f; done
+        print "== PATH"; print -l $path; print "== OPTIONS"; setopt'
+    for v in zold znew; do
+        ZDOTDIR="$WORK/$v" zsh -l -i -c "$snapshot" > "$WORK/$v.txt" 2>&1
+    done
+    if diff -q "$WORK/zold.txt" "$WORK/znew.txt" > /dev/null; then
+        echo "SAME  shell: aliases, function bodies, PATH and options unchanged"
+    else
+        echo "DIFF  shell (< old, > new):"
+        diff "$WORK/zold.txt" "$WORK/znew.txt" | grep '^[<>]' | sed 's/^/      /'
+        return 1
+    fi
+}
+
+# ── main ────────────────────────────────────────────────────────────────────
+trap '[[ -d "$WORK" ]] && rm -rf "$WORK"' EXIT
+case "${1:-}" in
+    --suite) run_suite ;;
+    --skhd)  check_skhd ;;
+    --shell) check_shell ;;
+    ""|-h|--help) sed -n '3,22p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *)       check_script "$@" ;;
+esac

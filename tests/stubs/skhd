@@ -1,0 +1,3 @@
+#!/bin/bash
+echo "skhd $*" >> "$LOG"
+exit 0

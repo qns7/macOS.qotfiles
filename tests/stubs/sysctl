@@ -1,0 +1,7 @@
+#!/bin/bash
+# fake sysctl: swap usage and memory pressure level (override with SWAP_MB / PRESSURE)
+case "$*" in
+    *vm.swapusage*)                   echo "vm.swapusage: total = 2048.00M  used = ${SWAP_MB:-0.00}M  free = 2048.00M  (encrypted)" ;;
+    *kern.memorystatus_vm_pressure_level*) echo "${PRESSURE:-1}" ;;
+    *) /usr/sbin/sysctl "$@" ;;
+esac

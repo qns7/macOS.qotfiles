@@ -1,0 +1,63 @@
+# tests/suite.txt — the checks `tests/run.sh --suite` runs.
+# One check per line: <script (glob allowed)> <scenario> [VAR=value …]
+# Scenarios: base builtin single empty fullscreen fsfocused (see fixtures/)
+
+# ── spaces, displays, desktop ──
+bin_scripts/del_empty_spaces empty
+bin_scripts/del_empty_spaces fullscreen
+bin_scripts/cycle_fullscreens_or_del_empty_spaces base
+bin_scripts/cycle_fullscreens_or_del_empty_spaces fullscreen
+bin_scripts/show_desktop builtin
+bin_scripts/show_desktop single YABAI_FAIL=--focus
+bin_scripts/change_and_focus_display base
+bin_scripts/change_and_focus_display builtin
+bin_scripts/change_and_focus_display single
+bin_scripts/change_and_focus_display empty
+bin_scripts/create_and_focus_new_space base
+bin_scripts/move_current_app_to_new_space_and_focus base
+bin_scripts/move_current_app_to_new_space_and_focus fsfocused
+bin_scripts/move_current_window_to_display base ARGS=next
+bin_scripts/move_current_window_to_display builtin ARGS=prev
+bin_scripts/yabai_space_on_display base ARGS=next
+bin_scripts/yabai_space_on_display base ARGS=prev
+bin_scripts/yabai_space_on_display builtin ARGS=next
+bin_scripts/cliclick_focus base
+bin_scripts/cliclick_focus empty
+bin_scripts/mouse_display base
+
+# ── apps ──
+bin_scripts/open_or_focus base ARGS=Firefox
+bin_scripts/open_or_focus base ARGS=Notes
+bin_scripts/open_or_focus base ARGS=Pages IS_RUNNING=false
+bin_scripts/quit_script base FRONT_APP=Firefox
+bin_scripts/quit_script builtin FRONT_APP=Finder
+bin_scripts/quit_script base FRONT_APP=LogiTune
+bin_scripts/quit_script base FRONT_APP=Thunderbird
+bin_scripts/quit_script single FRONT_APP=TotalMix
+bin_scripts/threema_start base
+bin_scripts/threema_start base PGREP_RUNNING=ThreemaDesktop
+bin_scripts/thunderbird_start base
+bin_scripts/thunderbird_start base PGREP_RUNNING=thunderbird
+bin_scripts/close_soundid base
+bin_scripts/tmx_hotkey base ARGS=f6
+
+# ── wake-up, audio, media ──
+bin_scripts/custom_wake base
+bin_scripts/custom_wake base AUDIO_DEVICES=Babyface PGREP_RUNNING=SoundID
+bin_scripts/custom_wake single
+bin_scripts/custom_start base
+bin_scripts/foobar_play base PGREP_RUNNING=foobar2000
+bin_scripts/foobar_play empty PGREP_RUNNING=foobar2000
+bin_scripts/toggle_brightness base BRVAL=0.470000
+bin_scripts/toggle_brightness base BRVAL=0.000000
+bin_scripts/keyboard_backlight base KBVAL=0.37
+bin_scripts/yabaitoggle base ARGS=fakecfg FAKEVAL=0.0000
+bin_scripts/yabaitoggle base ARGS=fakecfg FAKEVAL=1.0000
+bin_scripts/keylight base ARGS=toggle
+bin_scripts/open_folder base ARGS=/tmp
+
+# ── sketchybar: every plugin in a few states ──
+sketchybar/plugins/*.sh base
+sketchybar/plugins/*.sh base PGREP_RUNNING=Elgato
+sketchybar/plugins/*.sh base SENDER=volume_change INFO=37
+sketchybar/plugins/*.sh base SENDER=front_app_switched INFO=iTerm2

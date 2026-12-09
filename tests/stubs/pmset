@@ -1,0 +1,4 @@
+#!/bin/bash
+# fake pmset -g batt (override with BATT / POWER)
+echo "Now drawing from '${POWER:-AC Power}'"
+echo " -InternalBattery-0 (id=1234)	${BATT:-80}%; charging; 1:00 remaining present: true"

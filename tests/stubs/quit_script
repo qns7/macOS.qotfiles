@@ -1,0 +1,3 @@
+#!/bin/bash
+echo "quit_script $*" >> "$LOG"
+exit 0

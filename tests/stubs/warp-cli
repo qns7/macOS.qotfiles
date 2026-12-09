@@ -1,0 +1,3 @@
+#!/bin/bash
+echo "warp-cli $*" >> "$LOG"
+exit 0

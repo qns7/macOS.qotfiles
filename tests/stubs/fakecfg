@@ -1,0 +1,4 @@
+#!/bin/bash
+echo "fakecfg $*" >> "$LOG"
+[[ $# -eq 0 ]] && echo "$FAKEVAL"
+exit 0

@@ -1,0 +1,6 @@
+#!/bin/bash
+# fake brew (for brewup)
+echo "brew $*" >> "$LOG"
+[[ "$*" == "--repo" ]] && echo "${BREW_REPO:-/nonexistent}"
+[[ "$*" == "status --porcelain" ]] && echo "${GIT_STATUS:-}"
+exit 0

@@ -1,0 +1,3 @@
+#!/bin/bash
+echo "killall $*" >> "$LOG"
+exit 0

@@ -1,0 +1,3 @@
+#!/bin/bash
+echo "activateSettings $*" >> "$LOG"
+exit 0

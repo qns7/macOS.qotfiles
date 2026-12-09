@@ -1,0 +1,5 @@
+#!/bin/bash
+echo "pgrep $*" >> "$LOG"
+name="${!#}"; quiet=0; for a in "$@"; do [[ $a == -*q* ]] && quiet=1; done
+for r in $PGREP_RUNNING; do if [[ "$name" == "$r" || "$name" == *"$r"* ]]; then ((quiet)) || echo "4242 $r"; exit 0; fi; done
+exit 1

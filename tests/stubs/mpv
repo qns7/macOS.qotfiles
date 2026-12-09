@@ -1,0 +1,3 @@
+#!/bin/bash
+echo "mpv $*" >> "$LOG"
+exit 0

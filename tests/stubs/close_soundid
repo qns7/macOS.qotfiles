@@ -1,0 +1,3 @@
+#!/bin/bash
+echo "close_soundid $*" >> "$LOG"
+exit 0

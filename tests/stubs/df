@@ -1,0 +1,8 @@
+#!/bin/bash
+# fake df -H: fixed disk usage for the internal disk, macData and Screenshots
+cat <<'DF'
+Filesystem        Size    Used   Avail Capacity iused ifree %iused  Mounted on
+/dev/disk3s5      994G    577G    417G    58%   2.1M  4.1G    0%   /System/Volumes/Data
+/dev/disk5s2      4.0T    1.4T    2.6T    34%   1.0M  9.9G    0%   /Volumes/macData
+/dev/disk6s1      256G     26G    230G    10%    201  2.2G    0%   /Volumes/Screenshots
+DF

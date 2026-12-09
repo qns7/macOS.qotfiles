@@ -1,0 +1,3 @@
+#!/bin/bash
+echo "tmx_hotkey $*" >> "$LOG"
+exit 0

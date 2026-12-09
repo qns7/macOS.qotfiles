@@ -1,0 +1,4 @@
+#!/bin/bash
+echo "cliclick $*" >> "$LOG"
+[[ "$1" == p || "$1" == p: ]] && echo "${MOUSE_POS:-1280,720}"
+exit 0

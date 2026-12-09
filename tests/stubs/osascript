@@ -1,0 +1,8 @@
+#!/bin/bash
+echo "osascript $*" >> "$LOG"
+case "$*" in
+  *"output volume of"*) echo "${VOLUME:-50}" ;;
+  *"frontmost is true"*) echo "${FRONTMOST:-Firefox}" ;;
+  *"is running"*) echo "${IS_RUNNING:-true}" ;;
+esac
+exit 0

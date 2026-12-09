@@ -1,0 +1,3 @@
+#!/bin/bash
+echo "open $*" >> "$LOG"
+exit 0

@@ -1,0 +1,4 @@
+#!/bin/bash
+echo "curl $*" >> "$LOG"
+[[ "$*" != *PUT* ]] && echo "${KEYLIGHT_JSON:-{\"numberOfLights\":1,\"lights\":[{\"on\":1,\"brightness\":40,\"temperature\":200}]}}"
+exit 0

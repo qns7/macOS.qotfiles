@@ -1,0 +1,3 @@
+#!/bin/bash
+echo "mouse_display" >> "$LOG"
+echo "${MOUSE_DISPLAY:-1}"

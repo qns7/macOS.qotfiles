@@ -1,0 +1,3 @@
+#!/bin/bash
+echo "launchctl $*" >> "$LOG"
+exit 0

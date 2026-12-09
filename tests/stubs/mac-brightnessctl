@@ -1,0 +1,4 @@
+#!/bin/bash
+echo "mac-brightnessctl $*" >> "$LOG"
+[[ $# -eq 0 ]] && echo "keyboard brightness: ${KBVAL:-0.00}"
+exit 0

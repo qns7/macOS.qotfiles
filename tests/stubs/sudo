@@ -1,0 +1,3 @@
+#!/bin/bash
+echo "sudo $*" >> "$LOG"
+exit 0

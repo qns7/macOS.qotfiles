@@ -1,0 +1,4 @@
+#!/bin/bash
+echo "brightness $*" >> "$LOG"
+[[ "$1" == -l ]] && echo "display 0: brightness ${BRVAL:-0.470000}"
+exit 0

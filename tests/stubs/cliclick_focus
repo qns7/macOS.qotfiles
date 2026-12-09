@@ -1,0 +1,3 @@
+#!/bin/bash
+echo "cliclick_focus $*" >> "$LOG"
+exit 0

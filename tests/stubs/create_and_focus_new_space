@@ -1,0 +1,3 @@
+#!/bin/bash
+echo "create_and_focus_new_space $*" >> "$LOG"
+exit 0

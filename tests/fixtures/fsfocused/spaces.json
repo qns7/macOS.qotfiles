@@ -1,0 +1,77 @@
+[
+  {
+    "id": 5,
+    "uuid": "147D2995-8FED-43BC-AD82-474E67AA1448",
+    "index": 1,
+    "label": "",
+    "type": "float",
+    "display": 1,
+    "windows": [
+      503,
+      705,
+      279,
+      980,
+      874,
+      860,
+      749,
+      619,
+      1000
+    ],
+    "first-window": 0,
+    "last-window": 0,
+    "has-focus": true,
+    "is-visible": true,
+    "is-native-fullscreen": true
+  },
+  {
+    "id": 23,
+    "uuid": "49B71326-F9C6-46A0-A0D0-389915FD16EF",
+    "index": 2,
+    "label": "",
+    "type": "float",
+    "display": 1,
+    "windows": [
+      326,
+      619
+    ],
+    "first-window": 0,
+    "last-window": 0,
+    "has-focus": false,
+    "is-visible": false,
+    "is-native-fullscreen": false
+  },
+  {
+    "id": 26,
+    "uuid": "71FAC524-9089-4C04-8424-1208C94A5804",
+    "index": 3,
+    "label": "",
+    "type": "float",
+    "display": 1,
+    "windows": [
+      546,
+      619
+    ],
+    "first-window": 0,
+    "last-window": 0,
+    "has-focus": false,
+    "is-visible": false,
+    "is-native-fullscreen": false
+  },
+  {
+    "id": 7,
+    "uuid": "47E2B364-DD02-452C-8570-8E16FE54EAD9",
+    "index": 4,
+    "label": "",
+    "type": "float",
+    "display": 2,
+    "windows": [
+      806,
+      946
+    ],
+    "first-window": 0,
+    "last-window": 0,
+    "has-focus": false,
+    "is-visible": true,
+    "is-native-fullscreen": false
+  }
+]

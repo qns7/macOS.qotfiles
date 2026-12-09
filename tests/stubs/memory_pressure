@@ -1,0 +1,3 @@
+#!/bin/bash
+# fake memory_pressure: fixed values so ram.sh gives the same result every run
+echo "System-wide memory free percentage: ${MEM_FREE:-50}%"

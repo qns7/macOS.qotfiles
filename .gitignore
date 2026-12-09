@@ -22,6 +22,7 @@
 !/mouseless_gh-backup/
 !/launchagents/
 !/tools/
+!/tests/
 !/qmk/
 
 # --- never anywhere, in any folder ---

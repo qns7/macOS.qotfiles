@@ -1,0 +1,3 @@
+#!/bin/bash
+echo "defaults $*" >> "$LOG"
+exit 0

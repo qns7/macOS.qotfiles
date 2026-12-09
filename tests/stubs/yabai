@@ -1,0 +1,36 @@
+#!/bin/bash
+# fake yabai: answers queries from $FIX/*.json, logs everything else
+echo "yabai $*" >> "$LOG"
+[[ "$1 $2" == "-m query" ]] || { [[ -n "${YABAI_FAIL:-}" && "$*" == *"$YABAI_FAIL"* ]] && exit 1; exit 0; }
+what=$3 flag=${4:-} sel=${5:-}
+D=$(cat "$FIX/displays.json"); S=$(cat "$FIX/spaces.json"); W=$(cat "$FIX/windows.json")
+focused_display() { jq -r '.[] | select(."has-focus") | .index' <<<"$D"; }
+resolve_display() { # selector -> index
+  case "$1" in
+    ""|--*) focused_display ;;
+    next) jq -r --argjson f "$(focused_display)" 'sort_by(.index) | map(.index) | (index($f)) as $i | .[$i+1] // empty' <<<"$D" ;;
+    prev) jq -r --argjson f "$(focused_display)" 'sort_by(.index) | map(.index) | (index($f)) as $i | if $i > 0 then .[$i-1] else empty end' <<<"$D" ;;
+    first) jq -r 'map(.index) | min' <<<"$D" ;;
+    last)  jq -r 'map(.index) | max' <<<"$D" ;;
+    mouse) echo "${MOUSE_DISPLAY:-1}" ;;
+    *) jq -r --argjson s "$1" '.[] | select(.index == $s) | .index' <<<"$D" ;;
+  esac
+}
+out=""
+case "$what" in
+  --displays)
+    if [[ $flag == --display ]]; then i=$(resolve_display "$sel"); [[ -n $i ]] && out=$(jq --argjson i "$i" '.[] | select(.index == $i)' <<<"$D")
+    else out=$D; fi ;;
+  --spaces)
+    if [[ $flag == --space ]]; then
+      if [[ -z $sel ]]; then out=$(jq '.[] | select(."has-focus")' <<<"$S"); else out=$(jq --argjson s "$sel" '.[] | select(.index == $s)' <<<"$S"); fi
+    elif [[ $flag == --display ]]; then i=$(resolve_display "$sel"); [[ -n $i ]] && out=$(jq --argjson i "$i" '[.[] | select(.display == $i)]' <<<"$S")
+    else out=$S; fi ;;
+  --windows)
+    if [[ $flag == --window ]]; then
+      if [[ -z $sel ]]; then out=$(jq '.[] | select(."has-focus")' <<<"$W"); else out=$(jq --argjson s "$sel" '.[] | select(.id == $s)' <<<"$W"); fi
+    elif [[ $flag == --space ]]; then sp=${sel:-$(jq '.[] | select(."has-focus") | .index' <<<"$S")}; out=$(jq --argjson s "$sp" '[.[] | select(.space == $s)]' <<<"$W")
+    else out=$W; fi ;;
+esac
+[[ -z $out || $out == null ]] && exit 1
+echo "$out"

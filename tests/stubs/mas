@@ -1,0 +1,6 @@
+#!/bin/bash
+# fake mas (for brewup)
+echo "mas $*" >> "$LOG"
+[[ "$*" == "--repo" ]] && echo "${BREW_REPO:-/nonexistent}"
+[[ "$*" == "status --porcelain" ]] && echo "${GIT_STATUS:-}"
+exit 0

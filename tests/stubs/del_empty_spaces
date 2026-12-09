@@ -1,0 +1,3 @@
+#!/bin/bash
+echo "del_empty_spaces $*" >> "$LOG"
+exit 0
