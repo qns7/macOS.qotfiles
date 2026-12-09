@@ -193,7 +193,8 @@ Then the parts that can't (or shouldn't) be scripted:
   from [docs/sudoers.md](docs/sudoers.md). After macOS updates, `razpatch` if
   the scripting addition stops loading.
 - **My own apps**: [mkff](https://github.com/qns7/mkff/releases/latest)
-  (release download) and DragScroll (build from [tools/DragScroll](tools/DragScroll)).
+  (release download) and DragScroll (`install.sh` builds it from
+  [tools/DragScroll](tools/DragScroll) with the Command Line Tools).
   Both as login items.
 - **[brightness](https://github.com/nriley/brightness)**, built from source
   into `/usr/local/bin` ([why](#caveats)).
@@ -211,7 +212,8 @@ Then the parts that can't (or shouldn't) be scripted:
 - **Audio drivers and licences**: RME's driver (with the *Fireface USB
   Settings* app) for the Babyface Pro, and iLok License Manager for plug-in
   licences.
-- **Xcode**: needed to build DragScroll.
+- **Command Line Tools** (`xcode-select --install`): `install.sh` builds
+  DragScroll and `capslock_off` with them — no Xcode needed.
 - **Apple Shortcuts**: a few small helpers (e.g. `new.txt` / `new.docx` /
   `new.xlsx` to create files, the `sTrash` / `mTrash` / `Trashes` droplets) —
   they come back via iCloud if Shortcuts sync is on, not via this repo.
