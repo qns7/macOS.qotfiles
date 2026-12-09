@@ -3,7 +3,8 @@
 # Rules: .gitleaks.toml (gitleaks defaults + GPS coordinates, MAC addresses, passwords).
 # Activated once per clone with:  git config core.hooksPath githooks
 
-GITLEAKS=/opt/homebrew/bin/gitleaks
+# Homebrew on Apple silicon, else wherever PATH finds it (Intel: /usr/local/bin)
+GITLEAKS=$(command -v /opt/homebrew/bin/gitleaks gitleaks | head -n 1)
 ROOT="$(git rev-parse --show-toplevel)"
 
 if [[ ! -x "$GITLEAKS" ]]; then
