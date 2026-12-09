@@ -21,12 +21,12 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `hyper - e` |  | `open_folder ~/Developer` |
 | `space` | in OBS Studio | *blocked* |
 | `space` | elsewhere | *passes through* |
-| `cmd - s` | in DeepL | `cliclick $(yabai -m query --windows --window \| jq -r '.frame \| "c:\…` |
+| `cmd - s` | in DeepL | `cliclick $(yabai -m query --windows --window \| jq -r '.frame \| "c:=…` |
 | `cmd - s` | elsewhere | *passes through* |
-| `cmd - d` | in DeepL | `cliclick $(yabai -m query --windows --window \| jq -r '.frame \| "c:\…` |
+| `cmd - d` | in DeepL | `cliclick $(yabai -m query --windows --window \| jq -r '.frame \| "c:=…` |
 | `cmd - d` | in Foobar2000 | `sleep 0.21; cliclick $(yabai -m query --windows --window \| jq -r '.…` |
 | `cmd - d` | elsewhere | *passes through* |
-| `cmd - f` | in Foobar2000 | `cliclick $(yabai -m query --windows --window \| jq -r '.frame \| "c:\…` |
+| `cmd - f` | in Foobar2000 | `cliclick $(yabai -m query --windows --window \| jq -r '.frame \| "c:=…` |
 | `cmd - f` | elsewhere | *passes through* |
 | `alt + cmd - down` | in Finder | `osascript ~/bin/open_in_new_window.applescript` |
 | `alt + cmd - down` | elsewhere | *passes through* |
@@ -163,7 +163,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl - z` |  | `open_or_focus "zoom.us"` |
 | `ctrl - u` |  | *blocked* |
 | `ctrl - o` |  | `open_or_focus "OBS"` — replaces "new line after the cursor" |
-| `ctrl - p` |  | `open_or_focus "PDFGear"` — replaces "line up" |
+| `ctrl - p` |  | `open_or_focus "PDFgear"` — replaces "line up" |
 | `ctrl + cmd - p` |  | `open_or_focus "Passwords"` |
 | `ctrl + alt - p` |  | `open_or_focus "Pixelmator Pro"` |
 | `ctrl - a` |  | `open_or_focus --cold-start 1.37 foobar2000` — replaces "line start" |
@@ -216,7 +216,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl + shift - r` |  | `~/bin/radio` |
 | `ctrl + shift - t` | in Finder | `echo -n "$(date +"%d.%m.%y" \| tr '[:lower:]' '[:upper:]')" \| pbcopy…` |
 | `ctrl + shift - t` | elsewhere | `echo -n "$(date +"%H:%M, %d.%m.%y, %a" \| tr '[:lower:]' '[:upper:]'…` |
-| `ctrl + shift + alt - t` |  | `osascript ~/bin/focused_finder_path.applescript && skhd -k "ctrl - …` |
+| `ctrl + shift + alt - t` |  | `osascript ~/bin/focused_finder_path.applescript && skhd -k "hyper -…` |
 | `ctrl + shift - p` |  | `open_or_focus "Photos"` |
 | `ctrl + shift - a` |  | restart AltTab when it misses windows (Firefox) |
 | `ctrl + shift + cmd - s` |  | `FILE=$(/usr/bin/osascript -e 'tell application "Finder" to get POSI…` |
@@ -281,11 +281,14 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 9. keypad 3 → right shift when held, return when tapped
 10. ctrl + T → iTerm2 hotkey window (hyper + T), then focus the window under the mouse
 11. fn + V → hyper + V for OBS (its global hotkey never reaches it through skhd)
-12. left cmd tapped alone → Mouseless overlay on/off
-13. space → fn when held, space when tapped
-14. hold left shift → trackball scrolls
-15. tab → ctrl when held, tab when tapped
-16. arrow keys disabled (use ctrl + I/J/K/L)
+
+Switched off (kept in `karabiner.json`, not active):
+
+- left cmd tapped alone → Mouseless overlay on/off
+- space → fn when held, space when tapped
+- hold left shift → trackball scrolls
+- tab → ctrl when held, tab when tapped
+- arrow keys disabled (use ctrl + I/J/K/L)
 
 Simple modifications:
 
