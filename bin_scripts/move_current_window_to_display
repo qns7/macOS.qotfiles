@@ -3,6 +3,9 @@
 # move_current_window_to_display next|prev — send the focused window to the
 #                                            next/previous display, maximised.
 #
+# Fixed-size windows (lib/common.sh: fixed_size — TotalMix FX) keep their
+# size and go to the middle of the new display instead.
+#
 # The mouse follows the window: once yabai reports it on the new display
 # (its frame lags behind the move), and again 0.21 s later because the window
 # is sometimes still being resized the first time.
@@ -24,10 +27,10 @@ yabai -m window --display "$1" --focus
 sleep 0.1
 
 # Until yabai reports the window on the new display, cliclick_focus would send
-# the mouse back to the old place (and focus with it); maximise_on_display
-# retries the maximise if the first one didn't take.
+# the mouse back to the old place (and focus with it); place_on_display
+# retries the maximise / centring if the first one didn't take.
 if [[ -n "$ID" && -n "$TARGET" ]]; then
-    maximise_on_display "$ID" "$TARGET"
+    place_on_display "$ID" "$TARGET"
     yabai -m window --focus "$ID" 2>/dev/null
 else
     yabai -m window --grid 1:1:0:0:1:1
