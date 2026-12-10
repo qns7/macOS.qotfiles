@@ -687,6 +687,11 @@ cost money, at **today's prices** (as shown on their sites on 10 December
 headphones edition), plus Creator Studio if you want Pixelmator Pro.
 Viscosity isn't counted.
 
+About Reaper: its 60-day evaluation is fully functional, and afterwards it
+just keeps working — with a short reminder at every start, much like WinRAR
+back in the day 🙃 Its licence does ask you to buy it once the 60 days are
+over, though, and I recommend doing so: it's awesome.
+
 Free, with optional paid upgrades I don't need:
 [BetterDisplay](https://betterdisplay.pro/) (Pro ~20 €),
 [Keysmith](https://www.keysmith.app/) (free up to five macros — I got a few
