@@ -80,6 +80,15 @@ check_script() {
         git -C "$REPO" show "$REF:$old" 2>/dev/null | prep "$WORK/old/$name" || return 2
         prep "$WORK/new/$name" < "$REPO/$file" || return 2
     fi
+    # lib/common.sh: old loads the one from $REF, new the one in this checkout
+    # (not ~/.config's live copy, which would hide changes to it). Copied as is,
+    # like the live file before: it only appends to PATH, so stubs still win.
+    if [[ -n "${COMPARE_OLD:-}" ]]; then cp "$REPO/lib/common.sh" "$WORK/old/common.sh"
+    else git -C "$REPO" show "$REF:lib/common.sh" > "$WORK/old/common.sh" 2>/dev/null || return 2; fi
+    cp "$REPO/lib/common.sh" "$WORK/new/common.sh"
+    for v in old new; do
+        sed -i '' "s#\"\$HOME/\.config/lib/common\.sh\"#\"$WORK/$v/common.sh\"#" "$WORK/$v/$name"
+    done
 
     for v in old new; do
         : > "$WORK/$v.log"
