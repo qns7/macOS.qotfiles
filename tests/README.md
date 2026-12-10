@@ -29,4 +29,6 @@ the fakes; if a full path to a real program is still left, the check refuses to
 run (`GATE`). Window titles in `fixtures/` are neutral placeholders.
 
 **Old vs. a specific commit:** `REF=<commit> tests/run.sh --suite`.
+**Shared helpers:** scripts load `lib/common.sh` from this checkout (old: from
+the last commit / `REF`), so a change to a helper shows up as a `DIFF` too.
 **After a rename or merge:** `tests/run.sh bin_scripts/new base OLD=bin_scripts/old`.
