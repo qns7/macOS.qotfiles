@@ -85,6 +85,20 @@ display_center() {
 # of or above the main one) from being read as a relative move.
 cliclick_at() { cliclick "$1:=${2%,*},=${2#*,}"; }
 
+# window_on_display <window id> <display index> — yabai reports the window's
+# centre inside that display. Its frame lags behind a move to another display
+# (seconds at times), and cliclick_focus would send the mouse to the old place,
+# where focus follows it to another window: poll this before cliclick_focus.
+window_on_display() {
+    local d w
+    d=$(yabai -m query --displays --display "$2" 2>/dev/null) || return 1
+    w=$(yabai -m query --windows --window "$1" 2>/dev/null) || return 1
+    jq -e -n --argjson d "$d" --argjson w "$w" '
+        ($w.frame.x + $w.frame.w / 2) as $x | ($w.frame.y + $w.frame.h / 2) as $y
+        | $x >= $d.frame.x and $x < $d.frame.x + $d.frame.w
+          and $y >= $d.frame.y and $y < $d.frame.y + $d.frame.h' >/dev/null
+}
+
 # center_cursor_on_display [selector] — move the mouse to a display's centre.
 center_cursor_on_display() {
     local pos
