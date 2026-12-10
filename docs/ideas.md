@@ -23,9 +23,6 @@ of from scratch. When one is done, delete it here and say so in the commit.
   directly would avoid both. (LinearMouse 0.13 rewrote this file into its
   new format and added `pointer.redirectsToScroll` — maybe the planned
   DragScroll-like feature; it is off.)
-- **TotalMix restore onto another Babyface**: the snapshot keeps the old
-  serial inside the XML (only the file name gets `<serial>`); `app_settings
-  restore` would need to swap it for the new unit's number.
 
 ## Small, but needs testing at the desk
 

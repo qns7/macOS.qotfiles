@@ -117,7 +117,8 @@ class JsonFile:
 
 class Files:
     """An app whose settings are plain files in a folder (TotalMix FX).
-    A device serial number in a file name is replaced by <serial>."""
+    A device serial number in a file name is replaced by <serial>; restoring
+    onto another unit swaps the old serial for the new one inside the files."""
 
     def __init__(self, name, folder, pattern, why="", process=None):
         self.name, self.folder, self.pattern, self.why = name, os.path.join(HOME, folder), pattern, why
@@ -137,7 +138,13 @@ class Files:
 
     def restore(self):
         os.makedirs(self.folder, exist_ok=True)
-        for f in glob.glob(os.path.join(self.file, "*")):
+        # The device file (<serial> in its name) goes first: on another unit of
+        # the same interface its serial differs, and the old one is also
+        # inside the files (<BabyfacePro71967317>, "Babyface Pro (71967317)"),
+        # so it is swapped for the new unit's number in every file restored.
+        swap = None
+        saved = sorted(glob.glob(os.path.join(self.file, "*")), key=lambda f: "<serial>" not in f)
+        for f in saved:
             name = os.path.basename(f)
             if "<serial>" in name:
                 # the device file exists once TotalMix has seen the interface
@@ -146,10 +153,21 @@ class Files:
                     print(f"  skipped {name}: start {self.name} once with the interface connected, then restore again")
                     continue
                 target = matches[0]
+                prefix = name.split("<serial>")[0]
+                device = prefix.rsplit(".", 1)[-1].encode()          # last.BabyfacePro → BabyfacePro
+                new = os.path.basename(target)[len(prefix):].split(".")[0].encode()
+                with open(f, "rb") as src:                            # not UTF-8: work on bytes
+                    old = re.search(rb"<" + re.escape(device) + rb"(\d{6,})>", src.read())
+                if old and old.group(1) != new:
+                    swap = (old.group(1), new)
+                    print(f"  saved from serial {old.group(1).decode()}, restored onto {new.decode()}")
             else:
                 target = os.path.join(self.folder, name)
-            shutil.copy2(f, target)
-
+            if swap:
+                with open(f, "rb") as src, open(target, "wb") as dst:
+                    dst.write(src.read().replace(*swap))
+            else:
+                shutil.copy2(f, target)
 
 # ── the apps ────────────────────────────────────────────────────────────────
 APPS = [
