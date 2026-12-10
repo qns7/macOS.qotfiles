@@ -10,7 +10,8 @@
 # there by install.sh). Only a few must be copied in, because their app
 # can't follow a symlink — those are refreshed in "snapshots" below.
 # The pre-commit hook (githooks/pre-commit) blocks the commit if it finds
-# secrets or private data.
+# secrets or private data; tests/lint.sh (the same lint CI runs) must pass
+# before anything is committed.
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
@@ -69,6 +70,17 @@ git add --all
 if git diff --cached --quiet; then
     echo "ug: nothing changed."
     exit 0
+fi
+
+# The same lint GitHub runs on every push: fail here instead of in a mail.
+if ! lint_out=$(tests/lint.sh 2>&1); then
+    echo "$lint_out"
+    if (( DRY_RUN )); then
+        echo "ug (dry run): lint failed — a real run would stop here"
+    else
+        echo "ug: lint failed — nothing committed or pushed"
+        exit 1
+    fi
 fi
 
 # Which app settings changed, by key: a key you didn't touch is an app changing
