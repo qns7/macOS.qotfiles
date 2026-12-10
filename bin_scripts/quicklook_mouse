@@ -9,8 +9,8 @@
 # yabai's window list only while it is open.
 #   • preview focused    → save the mouse position, move to the display centre
 #                          (where Quick Look opens); once per preview
-#   • other window/app   → if the preview is gone: move the mouse back
-#     focused              (only when Finder is still in front)
+#   • other Finder window → if the preview is gone: move the mouse back, or to
+#     focused               the window's centre if the old spot isn't on it
 # Focus can also leave the preview while it stays open (focus follows mouse
 # over the Finder window behind it); that's why "gone" is checked in yabai's
 # window list.
@@ -48,4 +48,15 @@ sleep 0.1                                   # give yabai time to drop the window
 preview_open && exit 0
 POS=$(cat "$POS_FILE")
 rm -f "$POS_FILE"
-[[ "$POS" =~ ^-?[0-9]+,-?[0-9]+$ ]] && cliclick_at m "$POS"
+[[ "$POS" =~ ^-?[0-9]+,-?[0-9]+$ ]] || exit 0
+
+# Saved position outside the Finder window (mouse moved there with ctrl held,
+# so focus stayed on Finder): going back would focus the window under it.
+# Centre on the Finder window instead.
+if yabai -m query --windows --window "${YABAI_WINDOW_ID:-}" 2>/dev/null \
+    | jq -e --argjson x "${POS%,*}" --argjson y "${POS#*,}" \
+        '.frame | $x >= .x and $x < .x + .w and $y >= .y and $y < .y + .h' >/dev/null; then
+    cliclick_at m "$POS"
+else
+    cliclick_focus "${YABAI_WINDOW_ID:-}"
+fi
