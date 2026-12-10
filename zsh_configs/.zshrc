@@ -40,6 +40,12 @@ alias m="cmatrix -a -b -u 3"
 alias p="btop"
 alias clean="mole clean"
 alias gc="ghostty +show-config --default --docs > ~/Shelf/ghostty_man_cfg.txt"
+# alias up_fonts="brew upgrade --cask $(brew list --cask | grep '^font-')"
+up_fonts() {
+  local fonts
+  fonts=("${(@f)$(brew list --cask | grep '^font-')}")
+  [[ -n "${fonts[*]}" ]] && brew upgrade --cask "${fonts[@]}"
+}
 
 # ── system and this setup ────────────────────────────────────────────────────
 
