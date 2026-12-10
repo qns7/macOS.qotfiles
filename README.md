@@ -685,6 +685,8 @@ cost money, at **today's prices** (as shown on their sites on 10 December
 
 **In total:** about **360 € once** (about **510 €** with SoundID's speakers &
 headphones edition), plus Creator Studio if you want Pixelmator Pro.
+Guitar Pro and SoundID Reference are the special kids here — they're for
+music, not for the setup itself. Without them: about **190 €**.
 Viscosity isn't counted.
 
 About Reaper: its 60-day evaluation is fully functional, and afterwards it
@@ -712,8 +714,8 @@ month), [Rocket](https://matthewpalmer.net/rocket/) (Pro ~9 €).
 > now. Nostalgia… kinda. Many of these were cheaper for me than they are
 > today, thanks to student pricing or simply prices going up since.
 >
-> **My personal total:** about **270 € once**, plus 30 € / year for Creator
-> Studio.
+> **My personal total:** about **270 € once** (about **110 €** without Guitar
+> Pro and SoundID), plus 30 € / year for Creator Studio.
 
 ---
 
