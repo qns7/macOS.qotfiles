@@ -3,7 +3,7 @@
 --                       /tmp/finder_path ("NO_PATH" if there is none).
 --
 -- Used to open a terminal in that folder.
--- Bound to: ctrl + alt + cmd - t, ctrl + shift + alt - t  (skhd/ctrl_hotkeys)
+-- Bound to: ctrl + alt + cmd - t  (skhd/ctrl_hotkeys)
 -- ─────────────────────────────────────────────────────────────────────────────
 
 try
