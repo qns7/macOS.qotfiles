@@ -694,9 +694,10 @@ more by inviting people), [ProNotes](https://www.pronotes.app/) (Gold ~7 € /
 month), [Rocket](https://matthewpalmer.net/rocket/) (Pro ~9 €).
 
 > **What I actually paid:** Menuwhere, Folder Preview and Shottr — today's
-> price. Mouseless — I was an early adopter and honestly don't remember.
-> Guitar Pro 7 — 65 €. SoundID Reference, Reaper, StroboTuner and Threema —
-> the normal price back then. BatFi — free, in its early days. Pixelmator
+> price. Mouseless — 15 €, as an early adopter.
+> Guitar Pro 7 — 65 €. Reaper, StroboTuner and Threema — the normal price back
+> then. SoundID Reference — the headphone edition at student price in 2019
+> (39 €), sold for 40 € in 2023, then the full version used for 95 €. BatFi — free, in its early days. Pixelmator
 > Pro — the student price of Creator Studio. Remote for Mac — 6 €: the
 > developer's App Store listings are confusing, I found it too expensive and
 > cancelled, and then a popup offered me full access for 6 €. Weird — but the
@@ -705,6 +706,9 @@ month), [Rocket](https://matthewpalmer.net/rocket/) (Pro ~9 €).
 > then; I don't use it anymore, but it (and its SketchyBar item) stay for
 > now. Nostalgia… kinda. Many of these were cheaper for me than they are
 > today, thanks to student pricing or simply prices going up since.
+>
+> **My personal total:** about **270 € once**, plus 30 € / year for Creator
+> Studio.
 
 ---
 
