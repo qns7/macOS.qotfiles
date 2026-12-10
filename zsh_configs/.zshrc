@@ -31,7 +31,6 @@ alias h="code ~/.zsh_history"
 alias c="clear"
 alias a="clear; alias"
 alias s="source ~/.zshrc; clear"
-alias k="clear; cat ~/keyboard_info.txt"
 alias clipstrip='pbpaste | tr "\n" " " | sed "s/  */ /g" | pbcopy'
 alias cal="clear; /opt/homebrew/opt/util-linux/bin/cal -m"
 alias t="tty-clock -c -C 7 -D"   # big clock

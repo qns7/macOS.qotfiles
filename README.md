@@ -172,7 +172,7 @@ here by `install.sh`, so editing either path edits the repo.
 | `lib/common.sh` | shared settings and helpers for all scripts (display ID, the 19 px menu-bar offset, Key Light address, colours, …) |
 | `macos/` | my macOS settings: `defaults.sh` (170 commented settings) and `symbolichotkeys.plist` (keyboard shortcuts) |
 | `app_settings/` | the settings of my vital apps, filtered: no licences, IDs or window positions (`app_settings list` shows what's in and what's left out) |
-| `zsh_configs/` | `.zshrc`, `.zprofile`, `.pydoro.ini`, `keyboard_info.txt` |
+| `zsh_configs/` | `.zshrc`, `.zprofile`, `.pydoro.ini` |
 | `launchagents/` | login items: `custom_start` and the TotalMix feedback listener |
 | `linearmouse/`, `btop/`, `ghostty/`, `mouseless_gh-backup/` | app configs that are plain files |
 | `qmk/` | my Keychron Q1 firmware: `keymap.c` + the compiled `.hex` ([qmk/README.md](qmk/README.md)) |
@@ -468,7 +468,7 @@ helpers.
 
 | Hotkey | Action |
 |---|---|
-| `fn - 2` `3` `8` `9` `ß` `q` `e` `+` `<` `m` | ² ³ [ ] \ @ € ~ \| µ (`fn - 7` → \ via Karabiner) |
+| `fn - 2` `3` `8` `9` `ß` `q` `e` `+` `<` `m` | ² ³ [ ] \ @ € ~ \| µ ([table below](#characters)) |
 | `fn - d` | show desktop |
 | `fn - w` | wake-up routine (`custom_wake`) |
 | `fn - y` / `fn - x` | restart yabai / reload SketchyBar |
@@ -484,8 +484,20 @@ helpers.
 | `alt - delete` / `cmd - delete` | delete the word / the rest of the line to the right |
 | `space` (Finder) | "pimped" Quick Look ([Folder Preview](https://apps.apple.com/de/app/folder-preview/id6698876601?l=en-GB&mt=12)) |
 
-`keyboard_info.txt` (in `zsh_configs/`) is my cheat sheet for which modifiers
-make which bracket on the German layout.
+<a id="characters"></a>
+Special characters on the German layout — the stock key and my shortcut:
+
+| Character | Stock (German layout) | My shortcut |
+|---|---|---|
+| ² ³ | — | `fn - 2` / `fn - 3` |
+| [ ] | `alt - 5` / `alt - 6` | `fn - 8` / `fn - 9`, `ctrl - 8` / `ctrl - 9` (Karabiner) |
+| { } | `alt - 8` / `alt - 9` | — |
+| \ | `shift + alt - 7` | `fn - ß`, `fn - 7` (Karabiner) |
+| \| | `alt - 7` | `fn - <` |
+| ~ | `alt - n` | `fn - +` |
+| @ | `alt - l` | `fn - q` |
+| € | `alt - e` | `fn - e` |
+| µ | `alt - m` | `fn - m` |
 
 ---
 

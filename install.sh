@@ -42,7 +42,6 @@ echo "shell"
 link zsh_configs/.zshrc            "$HOME/.zshrc"
 link zsh_configs/.zprofile         "$HOME/.zprofile"
 link zsh_configs/.pydoro.ini       "$HOME/.pydoro.ini"
-link zsh_configs/keyboard_info.txt "$HOME/keyboard_info.txt"
 
 echo "scripts"
 for script in "$REPO"/bin_scripts/*; do
