@@ -57,8 +57,6 @@ bin_scripts/custom_wake base
 bin_scripts/custom_wake base AUDIO_DEVICES=Babyface PGREP_RUNNING=SoundID
 bin_scripts/custom_wake single
 bin_scripts/custom_start base
-bin_scripts/foobar_play base PGREP_RUNNING=foobar2000
-bin_scripts/foobar_play empty PGREP_RUNNING=foobar2000
 bin_scripts/toggle_brightness base BRVAL=0.470000
 bin_scripts/toggle_brightness base BRVAL=0.000000
 bin_scripts/keyboard_backlight base KBVAL=0.37
@@ -83,7 +81,6 @@ bin_scripts/mouse_display leftexternal MOUSE_POS=-1280,720
 bin_scripts/win_grid leftexternal ARGS=left
 bin_scripts/close_soundid leftexternal MOUSE_POS=-1280,720
 bin_scripts/tmx_hotkey leftexternal ARGS=f6 MOUSE_POS=-1280,720
-bin_scripts/foobar_play leftexternal PGREP_RUNNING=foobar2000 MOUSE_POS=-1280,720
 bin_scripts/yabaitoggle leftexternal ARGS=fakecfg FAKEVAL=0.0000
 bin_scripts/move_current_window_to_display totalmix ARGS=next
 bin_scripts/place_on_mouse_display totalmix YABAI_WINDOW_ID=900

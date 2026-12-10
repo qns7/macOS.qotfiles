@@ -167,7 +167,6 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl + cmd - p` |  | `open_or_focus "Passwords"` |
 | `ctrl + alt - p` |  | `open_or_focus "Pixelmator Pro"` |
 | `ctrl - a` |  | `open_or_focus --cold-start 1.37 foobar2000` — replaces "line start" |
-| `ctrl + alt - a` |  | play / pause without leaving the space |
 | `ctrl + alt + cmd - a` |  | *blocked* |
 | `ctrl - s` |  | `open_or_focus "Safari"` |
 | `ctrl + cmd - s` |  | `open_folder /Volumes/Screenshots` |
