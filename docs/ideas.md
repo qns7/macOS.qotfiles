@@ -17,9 +17,6 @@ of from scratch. When one is done, delete it here and say so in the commit.
 - **SoundID / TotalMix MIDI values**: what `cc 1 1`, `cc 2 1`, `cc 0 127`
   (SoundID) and notes 55 / 57 (TotalMix) switch — for the comments in
   `custom_wake` and `skhd/q1_specific`.
-- **Q1 fn layer**: README says it becomes the *ctrl* layer, but Karabiner maps
-  left ctrl → fn for every keyboard, which would make `C(key)` arrive as
-  fn + key. Check with Karabiner-EventViewer, then fix README ("Keyboard").
 - **`zsh_configs/keyboard_info.txt`**: a few lines are outdated (`{` / `}` on
   fn - 7 / fn - 0, Downloads shortcut).
 - **LinearMouse** (`linearmouse/linearmouse.json`, ctrl + button 3): runs

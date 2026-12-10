@@ -298,7 +298,8 @@ it — Mouseless now opens its overlay on a left `cmd` tap itself).
 [docs/hotkeys.md](docs/hotkeys.md) lists which rules are active.
 
 skhd then turns key combinations into commands. So in this README, `ctrl`
-means caps lock held, and `fn` the physical ctrl key.
+means caps lock held, and `fn` the physical fn or ctrl key (on the Q1: its
+layer key, [see below](#keyboard)).
 With `.blacklist` in `skhdrc` (Ghostty, iTerm2, Maccy, Terminal, Windows App)
 I keep a normal Control key where I need it.
 
@@ -336,8 +337,14 @@ ____     ____     ____                                         C(____)          
 ```
 
 `C(____)` = ctrl + that key, `S(____)` = shift + that key, `____` = unchanged.
-So on the fn layer the whole keyboard becomes the ctrl layer — exactly like
-holding caps lock.
+
+QMK can't send Apple's fn (Globe) key, so the fn layer sends ctrl + key
+instead — and Karabiner's "ctrl → fn" (a simple modification for *every*
+keyboard) turns that into fn + key. On the built-in keyboard the same rule
+makes both keys left of opt (fn and ctrl) fn keys. So the Q1's `MO(FN)` key
+works like the MacBook's fn key, and the bottom-left row matches the built-in
+one as closely as three keys can: fn · opt · cmd (the built-in has
+fn · ctrl · opt · cmd; ctrl lives on caps lock on both).
 
 The extra keys (`skhd/q1_specific`):
 
