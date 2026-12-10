@@ -13,13 +13,28 @@
 # Quick Look opens. (Asking System Events for the real frame took a few
 # hundred ms per press and landed 1 px away.)
 #
+# A frame that doesn't lie on the window's own display (stale after a move
+# to the other display) also counts as unknown: centre of the window's display.
+#
 # Called by: most window/space hotkeys (skhd, Karabiner) and many scripts.
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
-POS=$(yabai -m query --windows --window ${1:+"$1"} 2>/dev/null \
-    | jq -r 'select(.frame.w > 0 and .frame.h > 0)
-        | .frame | "\(.x + (.w/2) | floor),\(.y + (.h/2) | floor)"' 2>/dev/null)
+WIN=$(yabai -m query --windows --window ${1:+"$1"} 2>/dev/null)
+POS=$(jq -r 'select(.frame.w > 0 and .frame.h > 0)
+    | .frame | "\(.x + (.w/2) | floor),\(.y + (.h/2) | floor)"' <<<"$WIN" 2>/dev/null)
+
+# After a move to another display yabai's frame can be stale (old place,
+# while .display is already the new one): the mouse would jump back to the
+# old display and focus with it. Then use the centre of the window's display.
+if [[ -n "$POS" ]]; then
+    WIN_DISPLAY=$(jq -r '.display // empty' <<<"$WIN" 2>/dev/null)
+    if [[ -n "$WIN_DISPLAY" ]] && ! yabai -m query --displays --display "$WIN_DISPLAY" 2>/dev/null \
+        | jq -e --argjson x "${POS%,*}" --argjson y "${POS#*,}" \
+            '.frame | $x >= .x and $x < .x + .w and $y >= .y and $y < .y + .h' >/dev/null 2>&1; then
+        POS=$(display_center "$WIN_DISPLAY")
+    fi
+fi
 
 [[ -z "$POS" ]] && POS=$(display_center)
 

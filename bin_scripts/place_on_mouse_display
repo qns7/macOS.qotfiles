@@ -79,12 +79,12 @@ FROM=$(jq -r '.display' <<<"$FRAME")
 
 yabai -m window "$ID" --display "$TARGET" 2>/dev/null
 sleep 0.1
-yabai -m window "$ID" --grid 1:1:0:0:1:1 2>/dev/null
 
 # open_or_focus already moved the mouse onto the window's OLD place, and
-# focus follows the mouse there, so the window has lost focus: wait until
-# it's on the new display, then focus it and put the mouse on it.
-poll 20 0.05 window_on_display "$ID" "$TARGET"
+# focus follows the mouse there, so the window has lost focus: maximise it
+# until yabai reports it on the new display, then focus it and put the mouse
+# on it.
+maximise_on_display "$ID" "$TARGET"
 yabai -m window --focus "$ID" 2>/dev/null
 cliclick_focus "$ID"
 exit 0

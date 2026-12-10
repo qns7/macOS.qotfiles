@@ -26,6 +26,7 @@ bin_scripts/yabai_space_on_display builtin ARGS=next
 bin_scripts/cliclick_focus base
 bin_scripts/cliclick_focus empty
 bin_scripts/cliclick_focus quicklook
+bin_scripts/cliclick_focus staleframe
 bin_scripts/quicklook_mouse quicklook YABAI_WINDOW_ID=862
 bin_scripts/quicklook_mouse base YABAI_WINDOW_ID=874
 bin_scripts/quicklook_mouse base ARGS=app_switched

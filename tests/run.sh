@@ -26,7 +26,8 @@
 #                  (laptop only), empty (empty space), fullscreen, fsfocused,
 #                  emptytarget (empty visible space on display 2),
 #                  clamshell (lid closed), leftexternal (display at negative x),
-#                  quicklook (Quick Look panel focused, 0×0 frame)
+#                  quicklook (Quick Look panel focused, 0×0 frame),
+#                  staleframe (window on display 2, old frame on display 1)
 # ─────────────────────────────────────────────────────────────────────────────
 
 TESTS="$(cd "$(dirname "$0")" && pwd)"
