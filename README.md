@@ -236,6 +236,12 @@ Then the parts that can't (or shouldn't) be scripted:
 - **Audio drivers and licences**: RME's driver (with the *Fireface USB
   Settings* app) for the Babyface Pro, and iLok License Manager for plug-in
   licences.
+- **TotalMix FX**: its mixer state belongs to one Babyface (serial number in
+  the file name and inside the files). Start TotalMix once with the interface
+  connected *before* `app_settings restore`, or that file is skipped. On a
+  different Babyface, restore swaps the old serial for the new one and says
+  so — tested with fake files only, not with a second unit: check the mixer
+  afterwards.
 - **Command Line Tools** (`xcode-select --install`): `install.sh` builds
   DragScroll and `capslock_off` with them — no Xcode needed.
 - **Apple Shortcuts**: a few small helpers (e.g. `new.txt` / `new.docx` /
