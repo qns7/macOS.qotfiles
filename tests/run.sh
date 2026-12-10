@@ -24,6 +24,7 @@
 #                  AUDIO_DEVICES, VOLUME, YABAI_FAIL, KEYLIGHT_JSON, … (see stubs/)
 # Scenarios:       fixtures/ — base (external display focused), builtin, single
 #                  (laptop only), empty (empty space), fullscreen, fsfocused,
+#                  emptytarget (empty visible space on display 2),
 #                  clamshell (lid closed), leftexternal (display at negative x)
 # ─────────────────────────────────────────────────────────────────────────────
 
