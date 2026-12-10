@@ -25,6 +25,7 @@ bin_scripts/yabai_space_on_display base ARGS=prev
 bin_scripts/yabai_space_on_display builtin ARGS=next
 bin_scripts/cliclick_focus base
 bin_scripts/cliclick_focus empty
+bin_scripts/cliclick_focus quicklook
 bin_scripts/mouse_display base
 bin_scripts/win_grid base ARGS=left
 bin_scripts/win_grid builtin ARGS=bottom-right
