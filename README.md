@@ -34,6 +34,7 @@ week, week 50. The bar is [decoded below](#sketchybar).)*
 - [Kept in mind: tools I don't need right now](#kept-in-mind)
 - [Scripts](#scripts)
 - [Caveats](#caveats)
+- [Thanks](#thanks)
 
 ---
 
@@ -50,6 +51,49 @@ week, week 50. The bar is [decoded below](#sketchybar).)*
   It would be cool to have ONE all-in-one app, preferably just a "formula" like
   [skhd](https://github.com/asmvik/skhd) + [yabai](https://github.com/asmvik/yabai),
   with no UI but a very clean way to manage the config in dedicated dotfiles.
+- This README is an overview. For all the details check the files directly —
+  every script starts with a comment saying what it does and why. They get
+  updated very often 😬
+- Throughout: `alt = opt(ion)` and hotkeys = shortcuts.
+
+### How I work
+
+- **Keyboard first — mouse welcome.** I like using the trackpad, my trackball
+  or a mouse, but everything is keyboard first: apps, windows, spaces,
+  displays, even clicking. That's why [Mouseless](https://mouseless.click/) is
+  such a big part of my setup — tap left `cmd` alone, type the letters shown on
+  the target, and it's clicked. Together with Karabiner's right-`cmd` mouse
+  keys (scroll, click, move — [see below](#mouse)) my hands rarely have to
+  leave the keyboard.
+- **Focus follows the mouse, the mouse follows the focus.** One main feature of
+  the whole setup — it makes everything super fast. (yabai's autoraise +
+  AltTab's "cursor follows focus")
+- **The terminal is always one key away.** iTerm2's hotkey window
+  (`ctrl - t`) comes up over whatever I'm doing, and I use it a lot, for all
+  kinds of things — often faster than opening an app.
+- **No hiding, no minimizing.** I don't use macOS' hide or minimize at all,
+  which is why those hotkeys are switched off completely ([see below](#blocked)).
+- **Control is my app key.** Many people praise the so-called hyper key
+  (`ctrl + shift + alt + cmd`) for app launching. I use the Control key for this
+  instead — it has basically no function in macOS other than in the terminal —
+  while reserving the hyper key for special cases. (Another tip: check out
+  [Rcmd](https://lowtechguys.com/rcmd/), which seems to be a cool solution too.)
+- **The Dock** sits on the left, hides with no delay and holds nothing but
+  Finder, Trash and Clock. SketchyBar replaces the stock menu bar, which is
+  hidden (and quickly toggleable, so it's still there when I need it).
+- **Cables.** Everywhere I can I use cable versions of my peripherals (or of
+  all my devices in general), since personally the general wireless hype makes
+  mostly no sense to me: batteries die, are bad for the environment and the
+  performance is always worse than with their cable counterparts. As long as
+  all cables are well managed I am happy. Honestly... I like the look of
+  well-organized cables more than no cables.
+- **3's and 7's.** The waits and values in the scripts (`sleep 0.37`, `0.73`,
+  `1.37`, the time shown for `3.7` s, a keyboard backlight of 37 %, …) are
+  chosen by feel, not measured minimums. I just love 3's and 7's. A personal
+  touch.
+
+### Why these tools
+
 - **Scripts over apps.** I used to use [Keysmith](https://www.keysmith.app/)
   quite a bit for quick debugging and testing, since it's super convenient, but
   in the end I can implement everything I came across via bash or osascript
@@ -72,30 +116,10 @@ week, week 50. The bar is [decoded below](#sketchybar).)*
   slow for me because of their animations which cannot be disabled completely.
   Warning: to use yabai to its fullest one has to partially disable SIP (e.g.
   for fast space switching).
-- **Keyboard first — mouse welcome.** I like using the trackpad, my trackball
-  or a mouse, but everything is keyboard first: apps, windows, spaces,
-  displays, even clicking. That's why [Mouseless](https://mouseless.click/) is
-  such a big part of my setup — tap left `cmd` alone, type the letters shown on
-  the target, and it's clicked. Together with Karabiner's right-`cmd` mouse
-  keys (scroll, click, move — [see below](#mouse)) my hands rarely have to
-  leave the keyboard.
-- **Focus follows the mouse, the mouse follows the focus.** One main feature of
-  the whole setup — it makes everything super fast. (yabai's autoraise +
-  AltTab's "cursor follows focus")
-- **The terminal is always one key away.** iTerm2's hotkey window
-  (`ctrl - t`) comes up over whatever I'm doing, and I use it a lot, for all
-  kinds of things — often faster than opening an app.
 - **Homebrew for everything.** Whatever can be installed via
   [Homebrew](https://brew.sh/) is: formulae, casks, even App Store apps (via
   `mas`). All of it is listed in the `Brewfile`, so one `brew bundle` brings it
   all back.
-- **No hiding, no minimizing.** I don't use macOS' hide or minimize at all,
-  which is why those hotkeys are switched off completely ([see below](#blocked)).
-- **Control is my app key.** Many people praise the so-called hyper key
-  (`ctrl + shift + alt + cmd`) for app launching. I use the Control key for this
-  instead — it has basically no function in macOS other than in the terminal —
-  while reserving the hyper key for special cases. (Another tip: check out
-  [Rcmd](https://lowtechguys.com/rcmd/), which seems to be a cool solution too.)
 - **No launcher.** I don't use [Raycast](https://www.raycast.com/),
   [Alfred](https://www.alfredapp.com/) or similar, since the inbuilt macOS
   features like Spotlight and the Emoji Picker are good enough for me.
@@ -108,19 +132,6 @@ week, week 50. The bar is [decoded below](#sketchybar).)*
   "**Press 🌐 key to**" function. My guess is that the system needs time to
   check if you are holding or pressing Globe/fn, hence the slight delay so many
   are annoyed by.
-- **The Dock** sits on the left, hides with no delay and holds nothing but
-  Finder, Trash and Clock. SketchyBar replaces the stock menu bar, which is
-  hidden (and quickly toggleable, so it's still there when I need it).
-- **Cables.** Everywhere I can I use cable versions of my peripherals (or of
-  all my devices in general), since personally the general wireless hype makes
-  mostly no sense to me: batteries die, are bad for the environment and the
-  performance is always worse than with their cable counterparts. As long as
-  all cables are well managed I am happy. Honestly... I like the look of
-  well-organized cables more than no cables.
-- **3's and 7's.** The waits and values in the scripts (`sleep 0.37`, `0.73`,
-  `1.37`, the time shown for `3.7` s, a keyboard backlight of 37 %, …) are
-  chosen by feel, not measured minimums. I just love 3's and 7's. A personal
-  touch.
 - **Why macOS and not Linux?** Honestly, my setup is basically a hand-built
   Linux tiling desktop on top of macOS. On Linux (Hyprland, niri or sway +
   Waybar + keyd) most of the glue would simply disappear: no SIP, no patching
@@ -141,10 +152,6 @@ week, week 50. The bar is [decoded below](#sketchybar).)*
   event by about 88 %.
 - **Tested like software.** Lint and a small test kit run before every commit
   and again on GitHub for every push.
-- This README is an overview. For all the details check the files directly —
-  every script starts with a comment saying what it does and why. They get
-  updated very often 😬
-- Throughout: `alt = opt(ion)` and hotkeys = shortcuts.
 
 ---
 
@@ -299,8 +306,14 @@ I keep a normal Control key where I need it.
 <a id="keyboard"></a>
 ## Keyboard: Keychron Q1 with QMK
 
-I use a Keychron Q1 (V1, ISO German) as my external keyboard beside my laptop
-when I'm at home since 2022. Its QMK keymap mimics the built-in keyboard as
+Since 2022 I have used a Keychron Q1 (V1, ISO German) as my external keyboard
+beside my laptop when I'm at home. Before that I went through several Logitech
+K100s over the years and got tired of them breaking. So I went for a nice
+mechanical one I got in a sweet deal — one I can easily repair myself IF
+something happens (nothing has, so far). And after extensive modding it sounds
+and looks SO good, which is a nice side-benefit 🙃
+
+Its QMK keymap mimics the built-in keyboard as
 closely as possible. The source (`qmk/keymap.c`) and the compiled firmware are
 in [qmk/](qmk/README.md) — the last source was lost, so it was rebuilt from the
 firmware, key for key.
@@ -410,28 +423,28 @@ helpers.
 
 | Key | `ctrl` | `ctrl + cmd` | `ctrl + alt` | `ctrl + alt + cmd` | `ctrl + shift` |
 |---|---|---|---|---|---|
-| 1 2 3 | ChatGPT · Claude · Helium | previous · play/pause · next track | | | |
-| 4 5 | texmaker · PDFGear | DiffChecker | | | |
+| 1 2 3 | [ChatGPT](https://chatgpt.com/) · [Claude](https://claude.com/download) · [Helium](https://helium.computer/) | previous · play/pause · next track | | | |
+| 4 5 | [texmaker](https://www.xm1math.net/texmaker/) · [PDFGear](https://apps.apple.com/app/id6469021132) | [DiffChecker](https://www.diffchecker.com/) | | | |
 | Q | **Notes** | **quit the app in front** (`quit_script`) | | | **Quick Note** |
 | W | **TextEdit** | close the window | **Pages** | move app to a new space | wake-up routine (`custom_wake`) |
-| E | **Finder** at ~/Shelf | Finder to the front | Karabiner-Elements | other display (yabai) | |
-| R | Reaper | DaVinci Resolve | **Reminders** | | radio |
+| E | **Finder** at ~/Shelf | Finder to the front | [Karabiner-Elements](https://karabiner-elements.pqrs.org/) | other display (yabai) | |
+| R | [Reaper](https://www.reaper.fm/) | [DaVinci Resolve](https://www.blackmagicdesign.com/products/davinciresolve) | **Reminders** | | radio |
 | T | Terminal ([iTerm2](https://iterm2.com/) hotkey window) | texmaker | Trash in a new window | Terminal in the front Finder folder | paste date / time |
-| Z | Zoom | | | | |
-| O | OBS | | | | |
-| P | PDFGear | **Passwords** | Pixelmator Pro | | **Photos** |
+| Z | [Zoom](https://www.zoom.us/) | | | | |
+| O | [OBS](https://obsproject.com/) | | | | |
+| P | PDFGear | **Passwords** | [Pixelmator Pro](https://apps.apple.com/app/id6746662575) | | **Photos** |
 | A | [foobar2000](https://www.foobar2000.org/mac) | | play / pause foobar2000 | | restart AltTab |
 | S | **Safari** | Finder at Screenshots | **System Settings** | | |
-| D | show the Dock (`mouse_dock`) | | DeepL | Finder at Downloads | |
-| F | Firefox | **native fullscreen** | **Freeform** | **Feedback Assistant** | |
+| D | show the Dock (`mouse_dock`) | | [DeepL](https://www.deepl.com/) | Finder at Downloads | |
+| F | [Firefox](https://www.mozilla.org/firefox/) | **native fullscreen** | **Freeform** | **Feedback Assistant** | |
 | H | Helium | | | | |
 | < | mouse to the focused window | **Screenshot Options** | | | |
-| Y | [Shottr](https://shottr.cc/) fullscreen screenshot | focus the window under the mouse | | Ipe | download the browser tab's video (yt-dlp) |
+| Y | [Shottr](https://shottr.cc/) fullscreen screenshot | focus the window under the mouse | | [Ipe](https://ipe.otfried.org/) | download the browser tab's video (yt-dlp) |
 | X | Shottr area screenshot | [TRex](https://github.com/amebalabs/TRex) to the front | | texmaker | |
 | C | Shottr | show the time for 3.7 s | TRex OCR | **Calculator** | |
-| V | VS Code | IINA | Windows App | OBS virtual camera | paste the clipboard URL shortened |
+| V | [VS Code](https://code.visualstudio.com/) | [IINA](https://iina.io/) | [Windows App](https://apps.apple.com/app/id1295203466) | OBS virtual camera | paste the clipboard URL shortened |
 | B | [Thunderbird](https://www.thunderbird.net/) | | | | background rain sounds |
-| N | Threema | WhatsApp | | | |
+| N | [Threema](https://threema.ch/) | [WhatsApp](https://www.whatsapp.com/) | | | |
 | M | **FaceTime** | | | | restart Mouseless |
 | space | | **Character Viewer** | **Spotlight** | | |
 | return | | | | | menu bar on/off |
@@ -440,8 +453,8 @@ helpers.
 
 | App | `cmd - d` | `cmd - s` | `cmd - f` |
 |---|---|---|---|
-| DeepL | delete the translated text | switch the languages | |
-| foobar2000 | focus the library | | focus the search bar |
+| [DeepL](https://www.deepl.com/) | delete the translated text | switch the languages | |
+| [foobar2000](https://www.foobar2000.org/mac) | focus the library | | focus the search bar |
 
 ### The fn layer and Karabiner keys
 
@@ -452,7 +465,7 @@ helpers.
 | `fn - w` | wake-up routine (`custom_wake`) |
 | `fn - y` / `fn - x` | restart yabai / reload SketchyBar |
 | `fn - b` | set the Key Light brightness |
-| `fn - t` | Strobe Tuner |
+| `fn - t` | [StroboTuner](https://www.katsurashareware.com/strobetuner/) |
 | `fn - f*` | **F\* / special function** |
 | `fn - left / up / down / right` | **Home / Page Up / Page Down / End** |
 | `fn - return` | debug script (`yabai_debug`) |
@@ -623,7 +636,7 @@ two are hidden by the notch) ·
 | [btop](https://github.com/aristocratos/btop) | system monitor in the terminal |
 | [Keysmith](https://www.keysmith.app/) | stays installed — handy sometimes, but I mostly do it with scripts now |
 
-**Audio & video:** RME Babyface Pro with [TotalMix FX](https://www.rme-audio.de/totalmix-fx.html)
+**Audio & video:** RME [Babyface Pro](https://archiv.rme-audio.de/en/products/babyface_pro.php) (not the FS) with [TotalMix FX](https://www.rme-audio.de/totalmix-fx.html)
 (faders on hotkeys via MIDI, mixer state in `app_settings/`) ·
 [SoundID Reference](https://www.sonarworks.com/soundid-reference) for
 headphone/speaker calibration · [foobar2000](https://www.foobar2000.org/mac)
@@ -692,16 +705,42 @@ it does and who calls it.
 | `custom_start` | tidy up after login (launch agent) |
 | `custom_wake` | bring the whole setup back to a known state after waking up — incl. restarting Core Audio, which fixes a Babyface ↔ SoundID glitch on (dis)connecting |
 | `restart_helpers` | restart yabai, Mouseless and Karabiner's user agent |
-| `change_and_focus_display`, `move_current_window_to_display`, `yabai_space_on_display` | displays and spaces |
-| `create_and_focus_new_space`, `move_current_app_to_new_space_and_focus`, `del_empty_spaces`, `cycle_fullscreens_or_del_empty_spaces` | more spaces |
-| `cliclick_focus`, `mouse_dock`, `mouse_display`, `show_desktop` | mouse and focus |
-| `open_folder`, `open_in_new_window.applescript`, `focused_finder_path.applescript` | Finder |
-| `keylight`, `keyboard_backlight`, `toggle_brightness` | lights |
-| `tmix-volume`, `tmix-feedback-listener`, `tmx_hotkey`, `close_soundid`, `foobar_play` | audio |
-| `radio`, `macos_background_noise`, `yt-clip.sh`, `qdl`, `update_qobuz_env` | media |
-| `thunderbird_start`, `threema_start`, `quit_all_apps.applescript`, `paste_shortened_url.applescript` | apps |
-| `app_settings`, `ug`, `brewup` | keeping the setup saved and up to date |
-| `razpatch`, `yabaitoggle`, `yabai_debug` | yabai maintenance and debugging |
+| `change_and_focus_display` | jump to the other display |
+| `move_current_window_to_display next\|prev` | send the focused window to the next / previous display, maximised |
+| `yabai_space_on_display next\|prev` | next / previous space of the current display only (wraps around) |
+| `create_and_focus_new_space` | add a space on the current display and go there |
+| `move_current_app_to_new_space_and_focus` | give the focused app a space of its own and go there |
+| `del_empty_spaces` | remove every space that has no real windows left |
+| `cycle_fullscreens_or_del_empty_spaces` | one key, two jobs: go to the next native-fullscreen space, or — if there are none — remove all empty spaces |
+| `cliclick_focus [window id]` | move the mouse to the centre of a window (default: the focused one) |
+| `mouse_dock` | show the Dock by moving the mouse to it, then bring the mouse back |
+| `mouse_display` | print the index of the display the mouse is on |
+| `show_desktop` | macOS' "Show Desktop", then put focus back in order |
+| `open_folder <path>` | open a folder in a new Finder window on the left half, mouse on it |
+| `open_in_new_window.applescript` | open every folder selected in Finder in its own new window |
+| `focused_finder_path.applescript` | write the front Finder window's folder to `/tmp/finder_path` |
+| `keylight` | control the Elgato Key Light over the local network |
+| `keyboard_backlight` | MacBook keyboard backlight 37 % ↔ off |
+| `toggle_brightness` | built-in display brightness 47 % ↔ off |
+| `tmix-volume up\|down` | move a TotalMix FX fader by one step over MIDI |
+| `tmix-feedback-listener` | keep the TotalMix fader position up to date |
+| `tmx_hotkey <key>` | send one key to TotalMix FX, then quit it again |
+| `close_soundid` | close the SoundID Reference window and put the mouse back |
+| `foobar_play` | foobar2000's play/pause without leaving the space or moving the mouse |
+| `radio` | start / stop my favourite radio station (mpv in the background) |
+| `macos_background_noise` | start / stop a rain recording as background noise |
+| `yt-clip.sh` | download the clipboard URL with yt-dlp in a self-closing iTerm window |
+| `qdl`, `update_qobuz_env` | Qobuz command-line tool and the refresh of its settings |
+| `thunderbird_start` | open Thunderbird on a fresh space of the first display, or jump to it |
+| `threema_start` | open Threema, or focus it |
+| `quit_all_apps.applescript` | quit every app with a window, Finder and Keysmith stay (`qaa`) |
+| `paste_shortened_url.applescript` | replace a URL on the clipboard with a TinyURL link |
+| `app_settings` | keep the settings of my vital apps in this repo |
+| `ug` | "update GitHub": commit and push this setup |
+| `brewup` | update everything from Homebrew and the Mac App Store |
+| `razpatch` | patch yabai's scripting-addition loader so it loads again |
+| `yabaitoggle "<command>"` | flip a yabai setting on / off |
+| `yabai_debug` | scratch script for debugging, result in `~/Desktop/yabai_debug.txt` |
 
 ---
 
@@ -729,3 +768,20 @@ it does and who calls it.
 - **Workarounds**: some lines exist only because an app misbehaves (a wait
   here, a second focus there). They're commented where they live; when an app
   fixes its bug, the workaround can go.
+
+---
+
+<a id="thanks"></a>
+## Thanks
+
+To the people whose work and ideas this setup is built on (more to come as
+they come to mind):
+
+- [Quinn](https://www.youtube.com/@snazzy) — for Handy and TypeWhisper, and
+  for so many good Mac tips
+- [asmvik](https://github.com/asmvik) — skhd and yabai, the heart of this setup
+- [Felix Kratz](https://github.com/FelixKratz) — SketchyBar
+- [lwouis](https://github.com/lwouis) — AltTab
+- [emreyolcu](https://github.com/emreyolcu/drag-scroll) — the original
+  drag-scroll that DragScroll is a rewrite of
+- [pqrs.org](https://karabiner-elements.pqrs.org/) — Karabiner-Elements
