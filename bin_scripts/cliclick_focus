@@ -7,12 +7,36 @@
 # and focus back together. Without a window (empty space) the mouse goes to
 # the centre of the focused display instead.
 #
+# Finder's Quick Look panel (space bar preview) is reported by yabai with a
+# 0×0 frame at 0,0, which sent the mouse to the top-left corner. For such a
+# window the frame comes from System Events instead; if that fails too, the
+# mouse goes to the display's centre.
+#
 # Called by: most window/space hotkeys (skhd, Karabiner) and many scripts.
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
-POS=$(yabai -m query --windows --window ${1:+"$1"} 2>/dev/null \
-    | jq -r '.frame | "\(.x + (.w/2) | floor),\(.y + (.h/2) | floor)"' 2>/dev/null)
+WIN=$(yabai -m query --windows --window ${1:+"$1"} 2>/dev/null)
+POS=$(jq -r 'select(.frame.w > 0 and .frame.h > 0)
+    | .frame | "\(.x + (.w/2) | floor),\(.y + (.h/2) | floor)"' <<<"$WIN" 2>/dev/null)
+
+# Zero-size frame (Quick Look): ask the window's own process for its frame.
+if [[ -z "$POS" && -n "$WIN" ]]; then
+    read -r PID TITLE < <(jq -r '"\(.pid) \(.title)"' <<<"$WIN" 2>/dev/null)
+    POS=$(osascript - "$PID" "$TITLE" 2>/dev/null <<'EOF'
+on run {pid, t}
+    tell application "System Events" to tell (first process whose unix id is (pid as integer))
+        set {x, y} to position of window t
+        set {w, h} to size of window t
+    end tell
+    if w = 0 or h = 0 then return ""
+    return ((x + w div 2) as text) & "," & ((y + h div 2) as text)
+end run
+EOF
+)
+    [[ "$POS" =~ ^-?[0-9]+,-?[0-9]+$ ]] || POS=""
+fi
+
 [[ -z "$POS" ]] && POS=$(display_center)
 
 cliclick_at m "$POS"

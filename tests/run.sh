@@ -25,7 +25,8 @@
 # Scenarios:       fixtures/ — base (external display focused), builtin, single
 #                  (laptop only), empty (empty space), fullscreen, fsfocused,
 #                  emptytarget (empty visible space on display 2),
-#                  clamshell (lid closed), leftexternal (display at negative x)
+#                  clamshell (lid closed), leftexternal (display at negative x),
+#                  quicklook (Quick Look panel focused, 0×0 frame)
 # ─────────────────────────────────────────────────────────────────────────────
 
 TESTS="$(cd "$(dirname "$0")" && pwd)"
