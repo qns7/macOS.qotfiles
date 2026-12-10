@@ -126,6 +126,14 @@ week, week 50. The bar is [decoded below](#sketchybar).)*
   and watched about way more apps and tools than this README lists. What's in
   here is what survived. The rest doesn't really matter for this setup, and if
   something comes around again sometime, I'll remember.
+- **Everything is rebuildable.** Dotfiles, app settings (`app_settings`) and
+  `install.sh`: a new Mac is a few scripts plus some permissions away from
+  this exact setup ([see below](#rebuild)).
+- **Efficiency matters.** Small tools written in C (skhd, yabai, SketchyBar),
+  and a bar that only redraws what changed — that cut its CPU use per window
+  event by about 88 %.
+- **Tested like software.** Lint and a small test kit run before every commit
+  and again on GitHub for every push.
 - This README is an overview. For all the details check the files directly —
   every script starts with a comment saying what it does and why. They get
   updated very often 😬
@@ -457,8 +465,10 @@ make which bracket on the German layout.
 <a id="mouse"></a>
 ## Mouse, trackball & trackpad
 
-Every mouse with the widely available "5 buttons layout" works. I use a
-Microsoft Pro IntelliMouse and a Kensington trackball; the settings live in
+Every mouse with the widely available "5 buttons layout" works. I used
+variants of the Microsoft IntelliMouse Explorer 3.0 for decades (the 2017
+Classic IntelliMouse was a letdown, the 2019 Pro IntelliMouse perfect again),
+and today I love a Kensington Expert trackball; the settings live in
 [LinearMouse](https://linearmouse.app/) (`linearmouse/linearmouse.json`, one
 scheme per device).
 
@@ -481,6 +491,11 @@ scheme per device).
 | hyper + mouse buttons 2 / 3 | headphone volume (TotalMix FX fader, Karabiner) |
 | three fingers up / down (trackpad) | **Mission Control** / **App Exposé** |
 
+The right-`cmd` mouse keys (scrolling, clicking, moving the pointer) are things
+Mouseless can do too. There I still run into a few small inconveniences and
+bugs, so for now Karabiner handles them — until they're perfect in Mouseless,
+which they will be ♥️
+
 ---
 
 <a id="sketchybar"></a>
@@ -492,13 +507,21 @@ hidden (yabai makes it invisible) and quickly toggleable. The bar is only on
 the built-in screen — the external screen has no permanent bar at all — and
 you gain a few pixels under the notch.
 
+![SketchyBar on the built-in display, 10 December 2026](docs/bar_2026-12-10.png)
+
+The text is **not vertically centred** on purpose (`y_offset=7`): on the
+Mini-LED display with the bar's background black, this looks more balanced
+to me in real life, because the bezels — like the notch — disappear, so the
+screen appears larger and the bezels smaller too.
+
 The bar is **event-driven**: a window or space change redraws only the space
 item, an app launch or quit only the app items (`space_refresh` /
 `apps_changed`, triggered by yabai and the hotkeys). That cut the bar's CPU
 use per window event by about 88 %.
 
 Items from left to right — e.g. the screenshot's bar reads
-`2.2:0.0:Finder` · `KC:FN _ 00S.57R:58I.34E.10S:80C :shutdwn: :restart:` ·
+`2.2:0.0:Finder` · `KC:FN _ 00S.57R:58I.34E.10S:80C :shutdwn: :restart:` (those
+two are hidden by the notch) ·
 `AI:SoundIDReference` · `✉ _ CAM:ELG:REM:CFW:VPN _ 09.12:3:50`.
 
 **Left side**
@@ -522,7 +545,10 @@ Items from left to right — e.g. the screenshot's bar reads
 - **Disks**: used percent of the internal disk `I` . the external disk `E` .
   the Screenshots volume `S` [click: Disk Utility] — `58I.34E.10S`
 - **Battery**: percent, `C` charging / `B` on battery, `FF` = 100 % — `80C`
-- "**Behind the notch**": shut down and restart [click]
+- **The notch: two hidden buttons.** `:shutdwn:` and `:restart:` sit exactly
+  behind the notch, so you never see them — the notch itself becomes two
+  buttons: its left half shuts down, its right half restarts [click: opens
+  macOS' own shut down / restart dialog]
 
 **Right of the notch**
 
@@ -554,7 +580,7 @@ Items from left to right — e.g. the screenshot's bar reads
 |---|---|
 | [**mkff**](https://github.com/qns7/mkff) | Media Key Forwarder for foobar2000: the media keys *always* go to foobar2000 — even when Safari or a browser is playing — and do nothing when it isn't running (no accidental Apple Music). |
 | [**DragScroll**](tools/DragScroll) | hold `ctrl + cmd` and move the mouse to scroll (with `shift`: sideways), the pointer stays where it is. My rewrite of [emreyolcu/drag-scroll](https://github.com/emreyolcu/drag-scroll). |
-| `capslock_off` | tiny Swift tool that switches caps lock off (`tools/capslock_off`) |
+| `capslock_off` | tiny Swift tool that switches caps lock off (`tools/capslock_off`). Wiping the keyboard in cleaning mode (KC in the bar) presses caps lock too, and macOS still toggles it even though KeyboardCleanTool blocks the keys — so leaving cleaning mode runs this first. There's no simple built-in command for it. |
 
 **The core** — what the setup is built on:
 
@@ -562,14 +588,14 @@ Items from left to right — e.g. the screenshot's bar reads
 |---|---|
 | [Karabiner-Elements](https://karabiner-elements.pqrs.org/) | changes what keys *are* |
 | [skhd](https://github.com/asmvik/skhd) | changes what key combinations *do* |
-| [yabai](https://github.com/asmvik/yabai) | windows, spaces, displays — floating, with a grid |
+| [yabai](https://github.com/asmvik/yabai) | windows, spaces and displays management — floating, with a grid |
 | [SketchyBar](https://github.com/FelixKratz/SketchyBar) | the status bar |
-| [AltTab](https://github.com/lwouis/alt-tab-macos) | window switching with previews, cursor follows focus |
+| [AltTab](https://github.com/lwouis/alt-tab-macos) | window switching with a lot of nice features like cursor follows focus — I mostly use list views (settings in `app_settings/`) |
 | [LinearMouse](https://linearmouse.app/) | per-device mouse/trackball settings and button mappings |
 | [Mouseless](https://mouseless.click/) | click anything with the keyboard |
 | [MiddleClick](https://github.com/artginzburg/MiddleClick) | middle click with three fingers |
 | [Menuwhere](https://manytricks.com/menuwhere/) | an app's menus at the pointer |
-| [cliclick](https://github.com/BlueM/cliclick), jq, [SwitchAudioSource](https://github.com/deweller/switchaudio-osx), [SendMIDI](https://github.com/gbevin/SendMIDI), nowplaying-cli, mac-brightnessctl | the small formulae the scripts use |
+| [cliclick](https://github.com/BlueM/cliclick), [jq](https://jqlang.github.io/jq/), [SwitchAudioSource](https://github.com/deweller/switchaudio-osx), [SendMIDI](https://github.com/gbevin/SendMIDI), [nowplaying-cli](https://github.com/kirtan-shah/nowplaying-cli), [mac-brightnessctl](https://github.com/rakalex/mac-brightnessctl) | the small formulae the scripts use |
 
 **Everyday tools:**
 
@@ -582,7 +608,7 @@ Items from left to right — e.g. the screenshot's bar reads
 | [Maccy](https://maccy.app/) | clipboard history |
 | [BetterDisplay](https://betterdisplay.pro/) | display control: resolutions, DDC brightness, colour |
 | [BatFi](https://micropixels.software/apps/batfi) | battery charge limit |
-| [Handy](https://handy.computer/) | speech to text, on the Mac |
+| [Handy](https://handy.computer/) | speech to text, on the Mac (formerly I used [TypeWhisper](https://github.com/TypeWhisper/typewhisper-mac) and still have it installed — thanks [Quinn](https://www.youtube.com/@snazzy) for both) |
 | [ProNotes](https://www.pronotes.app/) | Apple Notes add-on |
 | [Folder Preview](https://apps.apple.com/de/app/folder-preview/id6698876601?l=en-GB&mt=12) | Quick Look for folders |
 | [AdGuard for Safari](https://adguard.com/adguard-safari/overview.html) | ad blocking in Safari |
@@ -604,13 +630,12 @@ and the Key Light (also scriptable: `keylight`).
 
 | Area | Apps |
 |---|---|
-| AI & dictation | ChatGPT, Claude, GEMINI (Safari web app), [LM Studio](https://lmstudio.ai/) for local models, [TypeWhisper](https://github.com/TypeWhisper/typewhisper-mac) next to Handy |
-| Music & practice | Guitar Pro 7, Song Master Pro, Practice Room, Torpedo Remote, Airwindows Consolidated, StroboTuner, Reaper |
-| Audio tools | MIDI Monitor and Protokol (to see what SendMIDI and TotalMix really send), Fireface USB Settings, iLok License Manager |
-| Video & images | DaVinci Resolve (+ Blackmagic tools), Final Cut Pro, Compressor, Affinity, Pixelmator Pro, Photopea, ImageOptim |
-| Utilities | [AppCleaner](https://freemacsoft.net/appcleaner/), Keka, [Rocket](https://matthewpalmer.net/rocket/) (emoji picker), SF Symbols, Xcode, MiKTeX (for texmaker) |
+| AI & dictation | [ChatGPT](https://chatgpt.com/), [Claude](https://claude.ai/download), but no dedicated Gemini app, because Google is and was browser-first for a long time (I like [Helium](https://helium.computer/) — arguably the best Chromium browser right now; antigravity-cli gets used a lot and the [Antigravity](https://antigravity.google/) app gets tested along the way), [LM Studio](https://lmstudio.ai/) for local models — dictation: Handy (see above) |
+| Music & practice | Guitar Pro 7, StroboTuner, Reaper |
+| Audio tools | MIDI Monitor (to see what SendMIDI and TotalMix really send), Fireface USB Settings |
+| Video & images | DaVinci Resolve, ImageOptim, Pixelmator Pro — which I only use because I still have the 30 €/year Apple Creator Studio student subscription; after that I'll try Affinity, Photopea or whatever |
+| Utilities | [AppCleaner](https://freemacsoft.net/appcleaner/), [Keka](https://www.keka.io/), [Rocket](https://matthewpalmer.net/rocket/) (emoji picker), [SF Symbols](https://developer.apple.com/sf-symbols/), [Xcode](https://developer.apple.com/xcode/), [MiKTeX](https://miktex.org/) (for [Texmaker](https://www.xm1math.net/texmaker/)) |
 | Messaging | Threema, WhatsApp, Signal, Telegram |
-| Background | Poolsuite FM, rain.today (rain sounds, Safari web app) |
 
 ---
 
@@ -622,7 +647,7 @@ setups, or if something changes:
 
 - **[Thaw](https://github.com/stonerl/Thaw)** — hides menu bar icons. A fork
   of [Ice](https://github.com/jordanbaird/Ice), and the only one that does it
-  all, for free, and is maintained. I used Hidden Bar, Ice, Bartender and
+  all, for free, and is maintained. I used Hidden (Bar), Ice, Bartender and
   others before (plus a few I uninstalled right away). Needs a newer macOS, and
   with SketchyBar and a hidden menu bar I don't need it right now.
 - **[OnlySwitch](https://github.com/jacklandrin/OnlySwitch)** — lots of system
@@ -635,8 +660,10 @@ setups, or if something changes:
   and app events, Lua config), but only worth it if it could replace skhd
   *and* the glue scripts at once.
 - **[Übersicht](https://tracesof.net/uebersicht/)** — desktop widgets;
-  installed, never really set up.
-- **Raycast / Alfred / [Rcmd](https://lowtechguys.com/rcmd/)** — see
+  installed, never really set up. Not needed for SketchyBar, which has no
+  dependencies.
+- **[Raycast](https://www.raycast.com/) / [Alfred](https://www.alfredapp.com/) /
+  [Rcmd](https://lowtechguys.com/rcmd/)** — see
   [Philosophy](#philosophy).
 
 Ideas for improving this setup itself (looked at, not done yet, and why):
