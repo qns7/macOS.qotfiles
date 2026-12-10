@@ -82,6 +82,13 @@ week, week 50. The bar is [decoded below](#sketchybar).)*
 - **Focus follows the mouse, the mouse follows the focus.** One main feature of
   the whole setup — it makes everything super fast. (yabai's autoraise +
   AltTab's "cursor follows focus")
+- **The terminal is always one key away.** iTerm2's hotkey window
+  (`ctrl - t`) comes up over whatever I'm doing, and I use it a lot, for all
+  kinds of things — often faster than opening an app.
+- **Homebrew for everything.** Whatever can be installed via
+  [Homebrew](https://brew.sh/) is: formulae, casks, even App Store apps (via
+  `mas`). All of it is listed in the `Brewfile`, so one `brew bundle` brings it
+  all back.
 - **No hiding, no minimizing.** I don't use macOS' hide or minimize at all,
   which is why those hotkeys are switched off completely ([see below](#blocked)).
 - **Control is my app key.** Many people praise the so-called hyper key
@@ -398,44 +405,43 @@ All grid layouts go through one script, `win_grid <layout>` (`fill`, `left`,
 ### Apps: the ctrl layer
 
 `ctrl` + key opens or focuses an app (`open_or_focus`); with `cmd`, `alt` or
-`alt + cmd` the same key opens related apps.
+`alt + cmd` the same key opens related apps, and with `shift` it runs small
+helpers.
 
-| Key | `ctrl` | `ctrl + cmd` | `ctrl + alt` | `ctrl + alt + cmd` |
-|---|---|---|---|---|
-| 1 2 3 | ChatGPT · Claude · Helium | previous · play/pause · next track | | |
-| 4 5 | texmaker · PDFGear | DiffChecker | | |
-| Q | **Notes** | **quit the app in front** (`quit_script`) | | |
-| W | **TextEdit** | close the window | **Pages** | move app to a new space |
-| E | **Finder** at ~/Shelf | Finder to the front | Karabiner-Elements | other display (yabai) |
-| R | Reaper | DaVinci Resolve | **Reminders** | |
-| T | Terminal ([iTerm2](https://iterm2.com/) hotkey window) | texmaker | Trash in a new window | Terminal in the front Finder folder |
-| Z | Zoom | | | |
-| O | OBS | | | |
-| P | PDFGear | **Passwords** | Pixelmator Pro | |
-| A | [foobar2000](https://www.foobar2000.org/mac) | | play / pause foobar2000 | |
-| S | **Safari** | Finder at Screenshots | **System Settings** | |
-| D | show the Dock (`mouse_dock`) | | DeepL | Finder at Downloads |
-| F | Firefox | **native fullscreen** | **Freeform** | **Feedback Assistant** |
-| H | Helium | | | |
-| < | mouse to the focused window | **Screenshot Options** | | |
-| Y | [Shottr](https://shottr.cc/) fullscreen screenshot | focus the window under the mouse | | Ipe |
-| X | Shottr area screenshot | [TRex](https://github.com/amebalabs/TRex) to the front | | texmaker |
-| C | Shottr | show the time for 3.7 s | TRex OCR | **Calculator** |
-| V | VS Code | IINA | Windows App | OBS virtual camera |
-| B | [Thunderbird](https://www.thunderbird.net/) | | | |
-| N | Threema | WhatsApp | | |
-| M | **FaceTime** | | | |
-| space | | **Character Viewer** | **Spotlight** | |
+| Key | `ctrl` | `ctrl + cmd` | `ctrl + alt` | `ctrl + alt + cmd` | `ctrl + shift` |
+|---|---|---|---|---|---|
+| 1 2 3 | ChatGPT · Claude · Helium | previous · play/pause · next track | | | |
+| 4 5 | texmaker · PDFGear | DiffChecker | | | |
+| Q | **Notes** | **quit the app in front** (`quit_script`) | | | **Quick Note** |
+| W | **TextEdit** | close the window | **Pages** | move app to a new space | wake-up routine (`custom_wake`) |
+| E | **Finder** at ~/Shelf | Finder to the front | Karabiner-Elements | other display (yabai) | |
+| R | Reaper | DaVinci Resolve | **Reminders** | | radio |
+| T | Terminal ([iTerm2](https://iterm2.com/) hotkey window) | texmaker | Trash in a new window | Terminal in the front Finder folder | paste date / time |
+| Z | Zoom | | | | |
+| O | OBS | | | | |
+| P | PDFGear | **Passwords** | Pixelmator Pro | | **Photos** |
+| A | [foobar2000](https://www.foobar2000.org/mac) | | play / pause foobar2000 | | restart AltTab |
+| S | **Safari** | Finder at Screenshots | **System Settings** | | |
+| D | show the Dock (`mouse_dock`) | | DeepL | Finder at Downloads | |
+| F | Firefox | **native fullscreen** | **Freeform** | **Feedback Assistant** | |
+| H | Helium | | | | |
+| < | mouse to the focused window | **Screenshot Options** | | | |
+| Y | [Shottr](https://shottr.cc/) fullscreen screenshot | focus the window under the mouse | | Ipe | download the browser tab's video (yt-dlp) |
+| X | Shottr area screenshot | [TRex](https://github.com/amebalabs/TRex) to the front | | texmaker | |
+| C | Shottr | show the time for 3.7 s | TRex OCR | **Calculator** | |
+| V | VS Code | IINA | Windows App | OBS virtual camera | paste the clipboard URL shortened |
+| B | [Thunderbird](https://www.thunderbird.net/) | | | | background rain sounds |
+| N | Threema | WhatsApp | | | |
+| M | **FaceTime** | | | | restart Mouseless |
+| space | | **Character Viewer** | **Spotlight** | | |
+| return | | | | | menu bar on/off |
 
-`ctrl + shift` + key: **Quick Note** (Q) · wake-up routine `custom_wake` (W) ·
-radio (R) · paste date / time (T) · **Photos** (P) · restart AltTab (A) ·
-download the browser tab's video with yt-dlp (Y) · paste the clipboard URL
-shortened (V) · background rain sounds (B) · restart Mouseless (M) · menu bar
-on/off (return)
+**App-specific keys** (in `skhdrc`, only while that app is in front):
 
-App-specific keys: in DeepL `cmd - d` deletes the translated text and `cmd - s`
-switches the languages; in foobar2000 `cmd - d` focuses the library and
-`cmd - f` the search bar.
+| App | `cmd - d` | `cmd - s` | `cmd - f` |
+|---|---|---|---|
+| DeepL | delete the translated text | switch the languages | |
+| foobar2000 | focus the library | | focus the search bar |
 
 ### The fn layer and Karabiner keys
 
@@ -631,11 +637,11 @@ and the Key Light (also scriptable: `keylight`).
 | Area | Apps |
 |---|---|
 | AI & dictation | [ChatGPT](https://chatgpt.com/), [Claude](https://claude.ai/download), but no dedicated Gemini app, because Google is and was browser-first for a long time (I like [Helium](https://helium.computer/) — arguably the best Chromium browser right now; antigravity-cli gets used a lot and the [Antigravity](https://antigravity.google/) app gets tested along the way), [LM Studio](https://lmstudio.ai/) for local models — dictation: Handy (see above) |
-| Music & practice | Guitar Pro 7, StroboTuner, Reaper |
-| Audio tools | MIDI Monitor (to see what SendMIDI and TotalMix really send), Fireface USB Settings |
-| Video & images | DaVinci Resolve, ImageOptim, Pixelmator Pro — which I only use because I still have the 30 €/year Apple Creator Studio student subscription; after that I'll try Affinity, Photopea or whatever |
+| Music & practice | [Guitar Pro 7](https://www.guitar-pro.com/), [StroboTuner](https://www.katsurashareware.com/strobetuner/), [Reaper](https://www.reaper.fm/) |
+| Audio tools | [MIDI Monitor](https://www.snoize.com/MIDIMonitor/) (to see what SendMIDI and TotalMix really send), Fireface USB Settings |
+| Video & images | [DaVinci Resolve](https://www.blackmagicdesign.com/products/davinciresolve), [ImageOptim](https://imageoptim.com/mac), [Pixelmator Pro](https://apps.apple.com/app/id6746662575) — which I only use because I still have the 30 €/year Apple Creator Studio student subscription; after that I'll try [Affinity](https://www.affinity.studio/), [Photopea](https://www.photopea.com/) or whatever |
 | Utilities | [AppCleaner](https://freemacsoft.net/appcleaner/), [Keka](https://www.keka.io/), [Rocket](https://matthewpalmer.net/rocket/) (emoji picker), [SF Symbols](https://developer.apple.com/sf-symbols/), [Xcode](https://developer.apple.com/xcode/), [MiKTeX](https://miktex.org/) (for [Texmaker](https://www.xm1math.net/texmaker/)) |
-| Messaging | Threema, WhatsApp, Signal, Telegram |
+| Messaging | [Threema](https://threema.ch/), [WhatsApp](https://www.whatsapp.com/), [Signal](https://signal.org/), [Telegram](https://macos.telegram.org/) |
 
 ---
 
