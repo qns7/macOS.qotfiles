@@ -4,11 +4,9 @@ tap "bpicode/tap", trusted: true
 tap "felixkratz/formulae", "https://github.com/FelixKratz/homebrew-formulae", trusted: true
 tap "gantoreno/macfetch", trusted: true
 tap "gbevin/tools", trusted: true
-tap "homebrew-ffmpeg/ffmpeg"
 tap "mklement0/ttab", "https://github.com/mklement0/ttab.git", trusted: true
 tap "rakalex/mac-brightnessctl", trusted: true
 tap "shinokada/tera", trusted: true
-tap "typewhisper/tap", trusted: true
 tap "xykong/tap", trusted: true
 tap "yoggy/tap", trusted: true
 # Planetarium for your terminal
@@ -31,6 +29,8 @@ brew "coreutils"
 brew "djvu2pdf"
 # Like neofetch, but much faster because written mostly in C
 brew "fastfetch"
+# Play, record, convert, and stream select audio and video codecs
+brew "ffmpeg"
 # Lock file during command
 brew "flock"
 # Command-line fuzzy finder written in Go
@@ -51,8 +51,6 @@ brew "handbrake"
 brew "hello"
 # Improved top (interactive process viewer)
 brew "htop"
-# C/C++ and Java libraries for Unicode and globalization
-brew "icu4c@78"
 # Tools and libraries to manipulate images in select formats
 brew "imagemagick"
 # Convert images to PDF via direct JPEG inclusion
@@ -71,8 +69,6 @@ brew "mailsy"
 brew "mas"
 # Deep clean and optimize your Mac
 brew "mole"
-# Play, record, convert, and stream select audio and video codecs
-brew "ffmpeg"
 # Media player based on MPlayer and mplayer2
 brew "mpv"
 # Ambitious Vim-fork focused on extensibility and agility
@@ -135,8 +131,6 @@ brew "gantoreno/macfetch/macfetch"
 brew "gbevin/tools/receivemidi"
 # Multi-platform command-line tool to send out MIDI messages
 brew "gbevin/tools/sendmidi"
-# Play, record, convert, and stream audio and video
-brew "homebrew-ffmpeg/ffmpeg/ffmpeg", trusted: true
 # CLI for opening tabs/windows in Terminal, iTerm2, or Gnome Terminal
 brew "mklement0/ttab/ttab"
 # CLI tool for controlling keyboard backlight brightness on Mac
@@ -248,7 +242,7 @@ cask "thunderbird"
 # Easy to use text extraction tool
 cask "trex"
 # Speech-to-text and AI text processing
-cask "typewhisper/tap/typewhisper"
+cask "typewhisper"
 # Run commands and display their output on the desktop
 cask "ubersicht"
 # OpenVPN client with AppleScript support
