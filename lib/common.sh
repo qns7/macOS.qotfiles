@@ -99,6 +99,19 @@ window_on_display() {
           and $y >= $d.frame.y and $y < $d.frame.y + $d.frame.h' >/dev/null
 }
 
+# maximise_on_display <window id> <display index> — maximise a window that was
+# just sent to that display, and repeat (up to 3 times) until yabai reports it
+# there. Sometimes the first maximise doesn't take: the window keeps its old
+# size (bigger than the laptop screen, over the notch) and yabai its old frame.
+maximise_on_display() {
+    local _
+    for _ in 1 2 3; do
+        yabai -m window "$1" --grid 1:1:0:0:1:1 2>/dev/null
+        poll 10 0.05 window_on_display "$1" "$2" && return 0
+    done
+    return 1
+}
+
 # center_cursor_on_display [selector] — move the mouse to a display's centre.
 center_cursor_on_display() {
     local pos

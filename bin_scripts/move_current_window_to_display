@@ -22,13 +22,15 @@ TARGET=$(yabai -m query --displays --display "$1" 2>/dev/null | jq -r '.index //
 
 yabai -m window --display "$1" --focus
 sleep 0.1
-yabai -m window --grid 1:1:0:0:1:1
 
-# yabai's frame lags behind the move: until it's on the new display,
-# cliclick_focus would send the mouse back to the old place (and focus with it).
+# Until yabai reports the window on the new display, cliclick_focus would send
+# the mouse back to the old place (and focus with it); maximise_on_display
+# retries the maximise if the first one didn't take.
 if [[ -n "$ID" && -n "$TARGET" ]]; then
-    poll 20 0.05 window_on_display "$ID" "$TARGET"
+    maximise_on_display "$ID" "$TARGET"
     yabai -m window --focus "$ID" 2>/dev/null
+else
+    yabai -m window --grid 1:1:0:0:1:1
 fi
 cliclick_focus ${ID:+"$ID"}
 sleep 0.21
