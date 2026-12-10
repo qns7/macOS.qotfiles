@@ -77,19 +77,6 @@ done
 FROM=$(jq -r '.display' <<<"$FRAME")
 [[ "$FROM" == "$TARGET" ]] && exit 0
 
-# on_target — yabai reports the window's centre inside the target display.
-# (Its frame lags behind a move, and cliclick_focus needs the new one.)
-# shellcheck disable=SC2329  # called through poll
-on_target() {
-    local d w
-    d=$(yabai -m query --displays --display "$TARGET" 2>/dev/null) || return 1
-    w=$(yabai -m query --windows --window "$ID" 2>/dev/null) || return 1
-    jq -e -n --argjson d "$d" --argjson w "$w" '
-        ($w.frame.x + $w.frame.w / 2) as $x | ($w.frame.y + $w.frame.h / 2) as $y
-        | $x >= $d.frame.x and $x < $d.frame.x + $d.frame.w
-          and $y >= $d.frame.y and $y < $d.frame.y + $d.frame.h' >/dev/null
-}
-
 yabai -m window "$ID" --display "$TARGET" 2>/dev/null
 sleep 0.1
 yabai -m window "$ID" --grid 1:1:0:0:1:1 2>/dev/null
@@ -97,7 +84,7 @@ yabai -m window "$ID" --grid 1:1:0:0:1:1 2>/dev/null
 # open_or_focus already moved the mouse onto the window's OLD place, and
 # focus follows the mouse there, so the window has lost focus: wait until
 # it's on the new display, then focus it and put the mouse on it.
-poll 20 0.05 on_target
+poll 20 0.05 window_on_display "$ID" "$TARGET"
 yabai -m window --focus "$ID" 2>/dev/null
 cliclick_focus "$ID"
 exit 0

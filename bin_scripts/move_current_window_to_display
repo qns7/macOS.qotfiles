@@ -3,7 +3,8 @@
 # move_current_window_to_display next|prev — send the focused window to the
 #                                            next/previous display, maximised.
 #
-# The mouse follows the window. cliclick_focus runs twice because the window
+# The mouse follows the window: once yabai reports it on the new display
+# (its frame lags behind the move), and again 0.21 s later because the window
 # is sometimes still being resized the first time.
 #
 # Bound to: ctrl + cmd - right / left, fn + cmd - l / j
@@ -16,10 +17,19 @@ case "${1:-}" in
     *) echo "usage: move_current_window_to_display next|prev" >&2; exit 1 ;;
 esac
 
+ID=$(yabai -m query --windows --window 2>/dev/null | jq -r '.id // empty')
+TARGET=$(yabai -m query --displays --display "$1" 2>/dev/null | jq -r '.index // empty')
+
 yabai -m window --display "$1" --focus
 sleep 0.1
 yabai -m window --grid 1:1:0:0:1:1
-sleep 0.1
-cliclick_focus
+
+# yabai's frame lags behind the move: until it's on the new display,
+# cliclick_focus would send the mouse back to the old place (and focus with it).
+if [[ -n "$ID" && -n "$TARGET" ]]; then
+    poll 20 0.05 window_on_display "$ID" "$TARGET"
+    yabai -m window --focus "$ID" 2>/dev/null
+fi
+cliclick_focus ${ID:+"$ID"}
 sleep 0.21
-cliclick_focus
+cliclick_focus ${ID:+"$ID"}
