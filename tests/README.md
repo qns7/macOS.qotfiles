@@ -21,7 +21,7 @@ fine when it's the change you meant — the point is that you see it.
 | `lint.sh` | static checks of the whole repo: `bash -n`, shellcheck, `~/bin` names under launchd's PATH, absolute cliclick positions, JSON/plist — also run on GitHub for every push (`.github/workflows/checks.yml`, plus gitleaks) |
 | `suite.txt` | the list of checks, one per line: script, scenario, fake state |
 | `stubs/` | fake `yabai`, `cliclick`, `sketchybar`, `osascript`, `skhd`, `curl`, … — they only log what a script would do |
-| `fixtures/` | yabai states: `base` (external display focused), `builtin`, `single` (laptop only), `empty`, `fullscreen`, `fsfocused`, `clamshell` (lid closed: no built-in display), `leftexternal` (external display left of the built-in one: negative x) |
+| `fixtures/` | yabai states: `base` (external display focused), `builtin`, `single` (laptop only), `empty`, `fullscreen`, `fsfocused`, `clamshell` (lid closed: no built-in display), `emptytarget` (empty visible space on display 2), `leftexternal` (external display left of the built-in one: negative x) |
 | `skhd_bindings.py` | turns the skhd files into one line per binding |
 
 **Safety:** before running, every script copy is rewritten so commands go to
