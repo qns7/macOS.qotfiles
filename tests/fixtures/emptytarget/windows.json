@@ -438,5 +438,28 @@
     "is-floating": true,
     "is-sticky": false,
     "is-grabbed": false
+  },
+  {
+    "id": 9999,
+    "pid": 1,
+    "app": "Shottr",
+    "title": "Shottr",
+    "frame": {
+      "x": 3000,
+      "y": 100,
+      "w": 800,
+      "h": 600
+    },
+    "role": "AXWindow",
+    "subrole": "AXStandardWindow",
+    "display": 2,
+    "space": 4,
+    "level": 3,
+    "has-focus": false,
+    "is-visible": false,
+    "is-minimized": false,
+    "is-hidden": false,
+    "is-sticky": true,
+    "is-floating": true
   }
 ]

@@ -92,10 +92,13 @@ center_cursor_on_display() {
     [[ -n "$pos" ]] && cliclick_at m "$pos"
 }
 
-# visible_space_is_empty <display> — no windows on the display's visible space.
+# visible_space_is_empty <display> — no visible windows on the display.
+# Counts windows, not the space's window list: that list also holds windows
+# you can't see (Shottr's invisible window on every space, tooltips), so a
+# space that looks empty never counted as empty.
 visible_space_is_empty() {
-    [[ $(yabai -m query --spaces --display "$1" \
-        | jq '.[] | select(."is-visible" == true) | .windows | length') == 0 ]]
+    [[ $(yabai -m query --windows \
+        | jq --argjson d "$1" '[.[] | select(.display == $d and ."is-visible" == true)] | length') == 0 ]]
 }
 
 # reveal_desktop — click the desktop and unhide hidden apps, so an empty
