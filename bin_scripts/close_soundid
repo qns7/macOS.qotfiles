@@ -6,8 +6,9 @@
 # System Events presses the window's own close button (AXCloseButton) through
 # Accessibility: no mouse move, wherever the window is. (yabai's own
 # `window --close` answers "could not close window" for SoundID, although the
-# button is there — tested 2026-12-10.) Only if that fails, the old way: click
-# 14 px in from the window's top-left corner and put the mouse back.
+# button is there — tested 2026-12-10.) No pixel click as a fallback: the
+# window's frame isn't reliable (it reported y = 0, under the bar, and a click
+# 14 px into that corner hit SketchyBar).
 # SoundID keeps running in the background and keeps processing audio; its
 # window stays in yabai's list, invisible — so only a visible one is closed.
 #
@@ -16,14 +17,9 @@
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
-WINDOW=$(yabai -m query --windows | jq -c 'map(select(.app == "SoundID Reference" and ."is-visible"))[0] // empty')
-[[ -z "$WINDOW" ]] && exit 0
+VISIBLE=$(yabai -m query --windows | jq 'any(.[]; .app == "SoundID Reference" and ."is-visible")')
+[[ "$VISIBLE" == true ]] || exit 0
 
-if ! osascript -e 'tell application "System Events" to tell process "SoundID Reference" to click (first button of window 1 whose subrole is "AXCloseButton")' &>/dev/null; then
-    PREV_MOUSE=$(cliclick p: | tr -d '[:space:]')
-    cliclick_at c "$(jq -r '.frame | "\(.x + 14 | floor),\(.y + 14 | floor)"' <<< "$WINDOW")"
-    sleep 0.1
-    cliclick_at m "$PREV_MOUSE"
-fi
+osascript -e 'tell application "System Events" to tell process "SoundID Reference" to click (first button of window 1 whose subrole is "AXCloseButton")' &>/dev/null
 sleep 0.1
 cliclick_focus
