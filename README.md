@@ -667,6 +667,8 @@ cost money, at **today's prices** (as shown on their sites on 10 December
 2026). Where a site only shows dollars, the euro price is an estimate at
 1 € ≈ 1.09 $ (same date), with the dollar price in brackets.
 
+**The setup itself** — about **120 € once**:
+
 | App | Price | Kind |
 |---|---|---|
 | [Menuwhere](https://manytricks.com/menuwhere/) | ~3 € ($3) | one-time |
@@ -676,18 +678,27 @@ cost money, at **today's prices** (as shown on their sites on 10 December
 | [BatFi](https://micropixels.software/batfi) | ~14 € ($15) | one-time |
 | [Remote for Mac](https://cherpake.com/apps/remote-mouse-keyboard/) | ~37 € ($39.99, Pro) | one-time; the app itself is free |
 | [Threema](https://threema.com/en/pricing) | 6 € | one-time |
+
+**Music** — about **240 € once** (about **390 €** with SoundID's speakers &
+headphones edition):
+
+| App | Price | Kind |
+|---|---|---|
 | [SoundID Reference](https://www.sonarworks.com/soundid-reference) | 99 € (headphones) / 249 € (speakers & headphones) | one-time |
 | [Guitar Pro 8](https://www.guitar-pro.com/) | 69.95 € | one-time |
 | [Reaper](https://www.reaper.fm/purchase.php) | ~55 € ($60, discounted licence) | one-time |
 | [StroboTuner](https://www.katsurashareware.com/strobetuner/) | ~14 € ($15) | one-time (shareware) |
-| [Pixelmator Pro](https://creatorstudio.apple.com/) | ~119 € ($129) / year; students ~30 € ($29.99) | subscription (Apple Creator Studio) |
-| [Viscosity](https://www.sparklabs.com/viscosity/) | ~15 € ($16) | one-time (30-day trial) — not in use anymore, see below |
 
-**In total:** about **360 € once** (about **510 €** with SoundID's speakers &
-headphones edition), plus Creator Studio if you want Pixelmator Pro.
-Guitar Pro and SoundID Reference are the special kids here — they're for
-music, not for the setup itself. Without them: about **190 €**.
-Viscosity isn't counted.
+**Everything else:**
+
+| App | Price | Kind |
+|---|---|---|
+| [Pixelmator Pro](https://creatorstudio.apple.com/) | ~119 € ($129) / year; students ~30 € ($29.99) | subscription (Apple Creator Studio) |
+| [Viscosity](https://www.sparklabs.com/viscosity/) | ~15 € ($16) | one-time (30-day trial) — not in use anymore, not counted |
+
+**In total:** about **360 € once** (about **510 €** with the bigger SoundID
+edition), plus Creator Studio if you want Pixelmator Pro. The whole
+keyboard-driven setup is the smallest part of it.
 
 About Reaper: its 60-day evaluation is fully functional, and afterwards it
 just keeps working — with a short reminder at every start, much like WinRAR
@@ -714,8 +725,8 @@ month), [Rocket](https://matthewpalmer.net/rocket/) (Pro ~9 €).
 > now. Nostalgia… kinda. Many of these were cheaper for me than they are
 > today, thanks to student pricing or simply prices going up since.
 >
-> **My personal total:** about **270 € once** (about **110 €** without Guitar
-> Pro and SoundID), plus 30 € / year for Creator Studio.
+> **My personal total:** about **270 € once** — about **40 €** for the setup
+> itself and about **230 €** for music — plus 30 € / year for Creator Studio.
 
 ---
 
