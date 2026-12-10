@@ -123,13 +123,18 @@ fixed_size() {
 }
 
 # center_on_display <window id> <display index> <w> <h> — give the window that
-# size and put it in the middle of the display's whole frame (menu bar and
-# sketchybar included); repeat (up to 3 times) until yabai reports it there.
+# size and put it in the middle of the display, where macOS's own "Centre"
+# (ctrl + alt - down) puts it: on the external display the whole frame, on the
+# built-in one the part below the notch strip (shifted down by
+# BUILTIN_DISPLAY_Y_OFFSET, like display_center). Repeated (up to 3 times)
+# until yabai reports the window there.
 center_on_display() {
     local x y _
     read -r x y < <(yabai -m query --displays --display "$2" 2>/dev/null \
         | jq -r --argjson w "$3" --argjson h "$4" \
-            '.frame | "\((.x + (.w - $w) / 2) | floor) \((.y + (.h - $h) / 2) | floor)"')
+            --arg builtin "$BUILTIN_DISPLAY_UUID" --argjson offset "$BUILTIN_DISPLAY_Y_OFFSET" '
+            (if .uuid == $builtin then $offset else 0 end) as $dy
+            | .frame | "\((.x + (.w - $w) / 2) | floor) \((.y + (.h - $h) / 2 + $dy) | floor)"')
     [[ -n "$x" && -n "$y" ]] || return 1
     for _ in 1 2 3; do
         yabai -m window "$1" --resize "abs:$3:$4" 2>/dev/null
