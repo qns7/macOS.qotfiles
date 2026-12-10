@@ -69,7 +69,6 @@ ctrl - p : open_or_focus "PDFgear"   # replaces "line up"
 
 # ── A S D F ─────────────────────────────────────────────────────────────────
 ctrl - a : open_or_focus --cold-start 1.37 foobar2000   # replaces "line start"
-    ctrl + alt - a : ~/bin/foobar_play   # play / pause without leaving the space
     ctrl + alt + cmd - a : return
 
 ctrl - s : open_or_focus "Safari"

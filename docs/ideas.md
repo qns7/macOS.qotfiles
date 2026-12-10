@@ -27,10 +27,8 @@ of from scratch. When one is done, delete it here and say so in the commit.
 ## Small, but needs testing at the desk
 
 - **Accessibility instead of pixel clicks**: `close_soundid` clicks 14 px into
-  the window corner, `foobar_play` clicks 49 px above the bottom centre. A
-  System Events "click button …" (find the button with Accessibility
-  Inspector) works regardless of window position and scaling — and
-  `foobar_play` wouldn't need to switch spaces at all.
+  the window corner. A System Events "click button …" (find the button with
+  Accessibility Inspector) works regardless of window position and scaling.
 - **Fixed sleeps → wait for a condition** (`wait_for` / `poll` in
   `lib/common.sh`): `custom_wake`, `quit_script`, `ctrl + cmd - w`,
   `open_or_focus --cold-start`. The values were chosen by feel, and some
@@ -55,7 +53,7 @@ of from scratch. When one is done, delete it here and say so in the commit.
   mouse first) changes how the jump feels — try it at the desk.
 - **Assertions in the test kit**: `tests/run.sh` proves old == new; a few
   expected-output checks (space_info on `clamshell`, open_or_focus for a
-  two-word app, foobar_play with another app in front) would keep fixed bugs
+  two-word app, close_soundid with another app in front) would keep fixed bugs
   fixed even when both versions change.
 - **DragScroll upstream**: the event-tap re-enable fix (commit 756f4ac) is
   generic — could go to emreyolcu/drag-scroll as a pull request.
