@@ -824,7 +824,7 @@ it does and who calls it.
 | `tmix-volume up\|down` | move a TotalMix FX fader by one step over MIDI |
 | `tmix-feedback-listener` | keep the TotalMix fader position up to date |
 | `tmx_hotkey <key>` | send one key to TotalMix FX, then quit it again |
-| `close_soundid` | close the SoundID Reference window and put the mouse back |
+| `close_soundid` | close the SoundID Reference window (its own close button, via yabai) |
 | `radio` | start / stop my favourite radio station (mpv in the background) |
 | `macos_background_noise` | start / stop a rain recording as background noise |
 | `yt-clip.sh` | download the clipboard URL with yt-dlp in a self-closing iTerm window |
