@@ -1,5 +1,5 @@
 {
-  "$schema" : "https:\/\/schema.linearmouse.app\/0.10.3-beta.2",
+  "$schema" : "https:\/\/schema.linearmouse.app\/0.13.0",
   "schemes" : [
     {
       "buttons" : {
@@ -13,62 +13,121 @@
         },
         "mappings" : [
           {
-            "action" : "mouse.button.left",
-            "button" : 0,
-            "control" : true
-          },
-          {
-            "action" : {
-              "run" : "\/opt\/homebrew\/bin\/skhd -k 'fn - y'"
+            "outcomes" : {
+              "press" : {
+                "action" : "mouse.button.left",
+                "behavior" : "remap"
+              }
             },
-            "button" : 3,
-            "control" : true
-          },
-          {
-            "action" : {
-              "run" : "\/bin\/bash -c '$HOME\/.config\/sketchybar\/plugins\/click_week.sh'"
-            },
-            "button" : 4,
-            "control" : true
-          },
-          {
-            "action" : {
-              "keyPress" : [
-                "command",
-                "0"
+            "trigger" : {
+              "input" : {
+                "button" : 0
+              },
+              "modifiers" : [
+                "control"
               ]
+            }
+          },
+          {
+            "outcomes" : {
+              "shortPress" : {
+                "run" : "\/opt\/homebrew\/bin\/skhd -k 'fn - y'"
+              }
             },
-            "button" : 3,
-            "option" : true
-          },
-          {
-            "action" : "smartZoom",
-            "button" : 4,
-            "option" : true
-          },
-          {
-            "action" : {
-              "keyPress" : [
-                "option",
-                "command",
-                "arrowLeft"
+            "trigger" : {
+              "input" : {
+                "button" : 3
+              },
+              "modifiers" : [
+                "control"
               ]
-            },
-            "button" : 0,
-            "command" : true,
-            "option" : true
+            }
           },
           {
-            "action" : {
-              "keyPress" : [
-                "option",
-                "command",
-                "arrowRight"
-              ]
+            "outcomes" : {
+              "shortPress" : {
+                "run" : "\/bin\/bash -c '$HOME\/.config\/sketchybar\/plugins\/click_week.sh'"
+              }
             },
-            "button" : 1,
-            "command" : true,
-            "option" : true
+            "trigger" : {
+              "input" : {
+                "button" : 4
+              },
+              "modifiers" : [
+                "control"
+              ]
+            }
+          },
+          {
+            "outcomes" : {
+              "shortPress" : {
+                "keyPress" : [
+                  "command",
+                  "0"
+                ]
+              }
+            },
+            "trigger" : {
+              "input" : {
+                "button" : 3
+              },
+              "modifiers" : [
+                "option"
+              ]
+            }
+          },
+          {
+            "outcomes" : {
+              "shortPress" : "smartZoom"
+            },
+            "trigger" : {
+              "input" : {
+                "button" : 4
+              },
+              "modifiers" : [
+                "option"
+              ]
+            }
+          },
+          {
+            "outcomes" : {
+              "shortPress" : {
+                "keyPress" : [
+                  "option",
+                  "command",
+                  "arrowLeft"
+                ]
+              }
+            },
+            "trigger" : {
+              "input" : {
+                "button" : 0
+              },
+              "modifiers" : [
+                "command",
+                "option"
+              ]
+            }
+          },
+          {
+            "outcomes" : {
+              "shortPress" : {
+                "keyPress" : [
+                  "option",
+                  "command",
+                  "arrowRight"
+                ]
+              }
+            },
+            "trigger" : {
+              "input" : {
+                "button" : 1
+              },
+              "modifiers" : [
+                "command",
+                "option"
+              ]
+            }
           }
         ],
         "universalBackForward" : true
@@ -104,12 +163,20 @@
       "buttons" : {
         "mappings" : [
           {
-            "action" : "mouse.button.left",
-            "button" : 0,
-            "command" : false,
-            "control" : true,
-            "option" : false,
-            "shift" : false
+            "outcomes" : {
+              "press" : {
+                "action" : "mouse.button.left",
+                "behavior" : "remap"
+              }
+            },
+            "trigger" : {
+              "input" : {
+                "button" : 0
+              },
+              "modifiers" : [
+                "control"
+              ]
+            }
           }
         ]
       },
@@ -123,6 +190,7 @@
       },
       "pointer" : {
         "acceleration" : 2,
+        "redirectsToScroll" : false,
         "speed" : 1
       },
       "scrolling" : {
@@ -141,104 +209,156 @@
       "buttons" : {
         "mappings" : [
           {
-            "action" : {
-              "run" : "\/bin\/bash -c '$HOME\/bin\/foobar_play'"
+            "outcomes" : {
+              "shortPress" : {
+                "run" : "\/bin\/bash -c '$HOME\/bin\/foobar_play'"
+              }
             },
-            "button" : 1,
-            "command" : false,
-            "control" : false,
-            "option" : false,
-            "shift" : true
-          },
-          {
-            "action" : {
-              "keyPress" : [
-                "option",
-                "command",
-                "arrowRight"
+            "trigger" : {
+              "input" : {
+                "button" : 1
+              },
+              "modifiers" : [
+                "shift"
               ]
+            }
+          },
+          {
+            "outcomes" : {
+              "shortPress" : {
+                "keyPress" : [
+                  "option",
+                  "command",
+                  "arrowRight"
+                ]
+              }
             },
-            "button" : 1,
-            "command" : true,
-            "control" : false,
-            "option" : true,
-            "shift" : false
-          },
-          {
-            "action" : "mouse.button.forward",
-            "button" : 1,
-            "command" : false,
-            "control" : true,
-            "option" : false,
-            "shift" : false
-          },
-          {
-            "action" : {
-              "keyPress" : [
-                "option",
+            "trigger" : {
+              "input" : {
+                "button" : 1
+              },
+              "modifiers" : [
                 "command",
-                "arrowRight"
+                "option"
               ]
-            },
-            "button" : 1,
-            "command" : true,
-            "control" : true,
-            "option" : false,
-            "shift" : false
+            }
           },
           {
-            "action" : {
-              "keyPress" : [
-                "option",
+            "outcomes" : {
+              "press" : {
+                "action" : "mouse.button.forward",
+                "behavior" : "remap"
+              }
+            },
+            "trigger" : {
+              "input" : {
+                "button" : 1
+              },
+              "modifiers" : [
+                "control"
+              ]
+            }
+          },
+          {
+            "outcomes" : {
+              "shortPress" : {
+                "keyPress" : [
+                  "option",
+                  "command",
+                  "arrowRight"
+                ]
+              }
+            },
+            "trigger" : {
+              "input" : {
+                "button" : 1
+              },
+              "modifiers" : [
                 "command",
-                "arrowLeft"
+                "control"
               ]
+            }
+          },
+          {
+            "outcomes" : {
+              "shortPress" : {
+                "keyPress" : [
+                  "option",
+                  "command",
+                  "arrowLeft"
+                ]
+              }
             },
-            "button" : 2,
-            "command" : true,
-            "control" : false,
-            "option" : true,
-            "shift" : false
-          },
-          {
-            "action" : "mouse.button.back",
-            "button" : 2,
-            "command" : false,
-            "control" : true,
-            "option" : false,
-            "shift" : false
-          },
-          {
-            "action" : {
-              "keyPress" : [
-                "option",
+            "trigger" : {
+              "input" : {
+                "button" : 2
+              },
+              "modifiers" : [
                 "command",
-                "arrowLeft"
+                "option"
               ]
-            },
-            "button" : 2,
-            "command" : true,
-            "control" : true,
-            "option" : false,
-            "shift" : false
+            }
           },
           {
-            "action" : "media.playPause",
-            "button" : 3,
-            "command" : false,
-            "control" : false,
-            "option" : false,
-            "shift" : false
+            "outcomes" : {
+              "press" : {
+                "action" : "mouse.button.back",
+                "behavior" : "remap"
+              }
+            },
+            "trigger" : {
+              "input" : {
+                "button" : 2
+              },
+              "modifiers" : [
+                "control"
+              ]
+            }
           },
           {
-            "action" : {
-              "run" : "\/bin\/bash -c '$HOME\/bin\/foobar_play'"
+            "outcomes" : {
+              "shortPress" : {
+                "keyPress" : [
+                  "option",
+                  "command",
+                  "arrowLeft"
+                ]
+              }
             },
-            "button" : 3,
-            "command" : false,
-            "control" : false,
-            "option" : false,
-            "shift" : true
+            "trigger" : {
+              "input" : {
+                "button" : 2
+              },
+              "modifiers" : [
+                "command",
+                "control"
+              ]
+            }
+          },
+          {
+            "outcomes" : {
+              "shortPress" : "media.playPause"
+            },
+            "trigger" : {
+              "input" : {
+                "button" : 3
+              }
+            }
+          },
+          {
+            "outcomes" : {
+              "shortPress" : {
+                "run" : "\/bin\/bash -c '$HOME\/bin\/foobar_play'"
+              }
+            },
+            "trigger" : {
+              "input" : {
+                "button" : 3
+              },
+              "modifiers" : [
+                "shift"
+              ]
+            }
           }
         ],
         "universalBackForward" : true
@@ -326,62 +446,121 @@
         },
         "mappings" : [
           {
-            "action" : "mouse.button.left",
-            "button" : 0,
-            "control" : true
-          },
-          {
-            "action" : {
-              "run" : "\/opt\/homebrew\/bin\/skhd -k 'fn - y'"
+            "outcomes" : {
+              "press" : {
+                "action" : "mouse.button.left",
+                "behavior" : "remap"
+              }
             },
-            "button" : 3,
-            "control" : true
-          },
-          {
-            "action" : {
-              "run" : "\/bin\/bash -c '$HOME\/.config\/sketchybar\/plugins\/click_week.sh'"
-            },
-            "button" : 4,
-            "control" : true
-          },
-          {
-            "action" : {
-              "keyPress" : [
-                "command",
-                "0"
+            "trigger" : {
+              "input" : {
+                "button" : 0
+              },
+              "modifiers" : [
+                "control"
               ]
+            }
+          },
+          {
+            "outcomes" : {
+              "shortPress" : {
+                "run" : "\/opt\/homebrew\/bin\/skhd -k 'fn - y'"
+              }
             },
-            "button" : 3,
-            "option" : true
-          },
-          {
-            "action" : "smartZoom",
-            "button" : 4,
-            "option" : true
-          },
-          {
-            "action" : {
-              "keyPress" : [
-                "option",
-                "command",
-                "arrowLeft"
+            "trigger" : {
+              "input" : {
+                "button" : 3
+              },
+              "modifiers" : [
+                "control"
               ]
-            },
-            "button" : 0,
-            "command" : true,
-            "option" : true
+            }
           },
           {
-            "action" : {
-              "keyPress" : [
-                "option",
-                "command",
-                "arrowRight"
-              ]
+            "outcomes" : {
+              "shortPress" : {
+                "run" : "\/bin\/bash -c '$HOME\/.config\/sketchybar\/plugins\/click_week.sh'"
+              }
             },
-            "button" : 1,
-            "command" : true,
-            "option" : true
+            "trigger" : {
+              "input" : {
+                "button" : 4
+              },
+              "modifiers" : [
+                "control"
+              ]
+            }
+          },
+          {
+            "outcomes" : {
+              "shortPress" : {
+                "keyPress" : [
+                  "command",
+                  "0"
+                ]
+              }
+            },
+            "trigger" : {
+              "input" : {
+                "button" : 3
+              },
+              "modifiers" : [
+                "option"
+              ]
+            }
+          },
+          {
+            "outcomes" : {
+              "shortPress" : "smartZoom"
+            },
+            "trigger" : {
+              "input" : {
+                "button" : 4
+              },
+              "modifiers" : [
+                "option"
+              ]
+            }
+          },
+          {
+            "outcomes" : {
+              "shortPress" : {
+                "keyPress" : [
+                  "option",
+                  "command",
+                  "arrowLeft"
+                ]
+              }
+            },
+            "trigger" : {
+              "input" : {
+                "button" : 0
+              },
+              "modifiers" : [
+                "command",
+                "option"
+              ]
+            }
+          },
+          {
+            "outcomes" : {
+              "shortPress" : {
+                "keyPress" : [
+                  "option",
+                  "command",
+                  "arrowRight"
+                ]
+              }
+            },
+            "trigger" : {
+              "input" : {
+                "button" : 1
+              },
+              "modifiers" : [
+                "command",
+                "option"
+              ]
+            }
           }
         ],
         "universalBackForward" : true
