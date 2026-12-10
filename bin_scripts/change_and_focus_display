@@ -20,9 +20,14 @@ if [ -f /tmp/mission_control.open ]; then     # set by a yabai signal (yabairc)
     yabai -m config mouse_follows_focus on
     yabai -m display --focus next || yabai -m display --focus prev
 else
-    center_cursor_on_display next || center_cursor_on_display first
+    # The target is the display after the one the MOUSE is on (wrapping
+    # around), not after yabai's focused one: after landing on an empty
+    # space focus stays on the old display, and the next press went nowhere.
+    SOURCE=$(mouse_display)
+    TARGET=$(yabai -m query --displays | jq --argjson s "${SOURCE:-0}" \
+        '[.[].index] | sort | (map(select(. > $s)) | first) // first')
+    center_cursor_on_display "$TARGET"
     sleep 0.1
-    TARGET=$(mouse_display)
     # The mouse already sits at the target display's centre. cliclick_focus
     # follows yabai's focused window, which can still be on the display we
     # just left — so only call it once focus has arrived on the target.
