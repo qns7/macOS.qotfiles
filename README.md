@@ -31,6 +31,7 @@ week, week 50. The bar is [decoded below](#sketchybar).)*
 - [Mouse, trackball & trackpad](#mouse)
 - [System status bar (SketchyBar)](#sketchybar)
 - [The toolbox: apps I use](#apps)
+- [What it costs](#costs)
 - [Kept in mind: tools I don't need right now](#kept-in-mind)
 - [Scripts](#scripts)
 - [Caveats](#caveats)
@@ -582,7 +583,7 @@ two are hidden by the notch) ·
 - **ELG**: [Elgato Control Center](https://formulae.brew.sh/cask/elgato-control-center) [click: open/quit]
 - **REM**: [Remote for Mac](https://cherpake.com/apps/remote-mouse-keyboard/) [click: start/quit]
 - **CFW**: [Cloudflare WARP](https://formulae.brew.sh/cask/cloudflare-warp) [click: connect/disconnect]
-- **VPN**: [Viscosity](https://formulae.brew.sh/cask/viscosity#default) [click: connect/quit]
+- **VPN**: [Viscosity](https://formulae.brew.sh/cask/viscosity#default) [click: connect/quit] — not in use anymore, kept for nostalgia ([see costs](#costs))
 - **Numbers**: date (DD.MM) [click: show the time] : day of the week : week of
   the year (orange while the menu bar is shown) [click: menu bar on/off] —
   `09.12:3:50`
@@ -655,6 +656,55 @@ and the Key Light (also scriptable: `keylight`).
 | Video & images | [DaVinci Resolve](https://www.blackmagicdesign.com/products/davinciresolve), [ImageOptim](https://imageoptim.com/mac), [Pixelmator Pro](https://apps.apple.com/app/id6746662575) — which I only use because I still have the 30 €/year Apple Creator Studio student subscription; after that I'll try [Affinity](https://www.affinity.studio/), [Photopea](https://www.photopea.com/) or whatever |
 | Utilities | [AppCleaner](https://freemacsoft.net/appcleaner/), [Keka](https://www.keka.io/), [Rocket](https://matthewpalmer.net/rocket/) (emoji picker), [SF Symbols](https://developer.apple.com/sf-symbols/), [Xcode](https://developer.apple.com/xcode/), [MiKTeX](https://miktex.org/) (for [Texmaker](https://www.xm1math.net/texmaker/)) |
 | Messaging | [Threema](https://threema.ch/), [WhatsApp](https://www.whatsapp.com/), [Signal](https://signal.org/), [Telegram](https://macos.telegram.org/) |
+
+---
+
+<a id="costs"></a>
+## What it costs
+
+Almost everything here is free and/or open source. These are the apps that
+cost money, at **today's prices** (as shown on their sites on 10 December
+2026). Where a site only shows dollars, the euro price is an estimate at
+1 € ≈ 1.09 $ (same date), with the dollar price in brackets.
+
+| App | Price | Kind |
+|---|---|---|
+| [Menuwhere](https://manytricks.com/menuwhere/) | ~3 € ($3) | one-time |
+| [Folder Preview](https://apps.apple.com/de/app/folder-preview/id6698876601?l=en-GB&mt=12) | 1.99 € | one-time (App Store) |
+| [Shottr](https://shottr.cc/) | ~11 € ($12) | one-time (usable for free, nags after 30 days) |
+| [Mouseless](https://mouseless.click/) | 49.99 € (students: 25 % off) | lifetime licence (a subscription exists too); sales now and then |
+| [BatFi](https://micropixels.software/batfi) | ~14 € ($15) | one-time |
+| [Remote for Mac](https://cherpake.com/apps/remote-mouse-keyboard/) | ~37 € ($39.99, Pro) | one-time; the app itself is free |
+| [Threema](https://threema.com/en/pricing) | 6 € | one-time |
+| [SoundID Reference](https://www.sonarworks.com/soundid-reference) | 99 € (headphones) / 249 € (speakers & headphones) | one-time |
+| [Guitar Pro 8](https://www.guitar-pro.com/) | 69.95 € | one-time |
+| [Reaper](https://www.reaper.fm/purchase.php) | ~55 € ($60, discounted licence) | one-time |
+| [StroboTuner](https://www.katsurashareware.com/strobetuner/) | ~14 € ($15) | one-time (shareware) |
+| [Pixelmator Pro](https://creatorstudio.apple.com/) | ~119 € ($129) / year; students ~30 € ($29.99) | subscription (Apple Creator Studio) |
+| [Viscosity](https://www.sparklabs.com/viscosity/) | ~15 € ($16) | one-time (30-day trial) — not in use anymore, see below |
+
+**In total:** about **360 € once** (about **510 €** with SoundID's speakers &
+headphones edition), plus Creator Studio if you want Pixelmator Pro.
+Viscosity isn't counted.
+
+Free, with optional paid upgrades I don't need:
+[BetterDisplay](https://betterdisplay.pro/) (Pro ~20 €),
+[Keysmith](https://www.keysmith.app/) (free up to five macros — I got a few
+more by inviting people), [ProNotes](https://www.pronotes.app/) (Gold ~7 € /
+month), [Rocket](https://matthewpalmer.net/rocket/) (Pro ~9 €).
+
+> **What I actually paid:** Menuwhere, Folder Preview and Shottr — today's
+> price. Mouseless — I was an early adopter and honestly don't remember.
+> Guitar Pro 7 — 65 €. SoundID Reference, Reaper, StroboTuner and Threema —
+> the normal price back then. BatFi — free, in its early days. Pixelmator
+> Pro — the student price of Creator Studio. Remote for Mac — 6 €: the
+> developer's App Store listings are confusing, I found it too expensive and
+> cancelled, and then a popup offered me full access for 6 €. Weird — but the
+> app is extremely awesome: I use it from bed, with my desk setup and the
+> external monitor as a TV. Viscosity was licensed by my university back
+> then; I don't use it anymore, but it (and its SketchyBar item) stay for
+> now. Nostalgia… kinda. Many of these were cheaper for me than they are
+> today, thanks to student pricing or simply prices going up since.
 
 ---
 
@@ -753,9 +803,8 @@ it does and who calls it.
   in `lib/common.sh`; window sizes like 1800 × 1131 are in `skhd/`. Some click
   positions are fixed on purpose — I change them when an app changes.
 - **Dependencies**: many apps are needed; the `Brewfile` installs them. Most
-  are free; [Menuwhere](https://manytricks.com/menuwhere/) and
-  [Folder Preview](https://apps.apple.com/de/app/folder-preview/id6698876601?l=en-GB&mt=12)
-  are paid, Shottr and BetterDisplay have paid licences.
+  are free — the paid ones and what they cost are in
+  [What it costs](#costs).
 - **Timing**: chosen by feel — 3's and 7's ([Philosophy](#philosophy)).
 - **[brightness](https://github.com/nriley/brightness)** (used by
   `toggle_brightness`) has to be
