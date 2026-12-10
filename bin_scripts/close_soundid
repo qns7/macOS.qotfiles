@@ -3,20 +3,23 @@
 # close_soundid — close the SoundID Reference window, then put the focus back
 #                 in order.
 #
-# yabai presses the window's own close button through Accessibility: no mouse
-# move, wherever the window is. Only if that fails, the old way: click 14 px
-# in from the window's top-left corner and put the mouse back.
-# SoundID keeps running in the background and keeps processing audio.
+# System Events presses the window's own close button (AXCloseButton) through
+# Accessibility: no mouse move, wherever the window is. (yabai's own
+# `window --close` answers "could not close window" for SoundID, although the
+# button is there — tested 2026-12-10.) Only if that fails, the old way: click
+# 14 px in from the window's top-left corner and put the mouse back.
+# SoundID keeps running in the background and keeps processing audio; its
+# window stays in yabai's list, invisible — so only a visible one is closed.
 #
 # Called by: ctrl + cmd - w in SoundID (skhd), custom_wake, the audio item
 #            in sketchybar
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
-WINDOW=$(yabai -m query --windows | jq -c 'map(select(.app == "SoundID Reference"))[0] // empty')
+WINDOW=$(yabai -m query --windows | jq -c 'map(select(.app == "SoundID Reference" and ."is-visible"))[0] // empty')
 [[ -z "$WINDOW" ]] && exit 0
 
-if ! yabai -m window "$(jq '.id' <<< "$WINDOW")" --close 2>/dev/null; then
+if ! osascript -e 'tell application "System Events" to tell process "SoundID Reference" to click (first button of window 1 whose subrole is "AXCloseButton")' &>/dev/null; then
     PREV_MOUSE=$(cliclick p: | tr -d '[:space:]')
     cliclick_at c "$(jq -r '.frame | "\(.x + 14 | floor),\(.y + 14 | floor)"' <<< "$WINDOW")"
     sleep 0.1

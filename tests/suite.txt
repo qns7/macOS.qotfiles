@@ -51,7 +51,7 @@ bin_scripts/thunderbird_start base
 bin_scripts/thunderbird_start base PGREP_RUNNING=thunderbird
 bin_scripts/close_soundid base
 bin_scripts/close_soundid soundid
-bin_scripts/close_soundid soundid YABAI_FAIL=--close MOUSE_POS=1280,720
+bin_scripts/close_soundid soundid OSASCRIPT_FAIL=AXCloseButton MOUSE_POS=1280,720
 bin_scripts/tmx_hotkey base ARGS=f6
 
 # ── wake-up, audio, media ──

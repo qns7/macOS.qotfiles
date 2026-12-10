@@ -5,4 +5,5 @@ case "$*" in
   *"frontmost is true"*) echo "${FRONTMOST:-Firefox}" ;;
   *"is running"*) echo "${IS_RUNNING:-true}" ;;
 esac
+[[ -n "${OSASCRIPT_FAIL:-}" && "$*" == *"$OSASCRIPT_FAIL"* ]] && exit 1
 exit 0
