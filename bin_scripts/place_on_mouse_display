@@ -1,0 +1,107 @@
+#!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# place_on_mouse_display launched|created — a freshly started app opens on the
+#                       display with the mouse.
+#
+# `window_origin_display cursor` (yabairc) isn't enough: apps that restore
+# their saved window frame right after creating the window (Helium and other
+# Chromium browsers) end up back on the display they were last closed on —
+# after switching between laptop and desk often the built-in one.
+#
+#   launched  (application_launched) — note the app's pid, the time and the
+#             display the mouse is on right now
+#   created   (window_created) — a standard window of an app started in the
+#             last 10 s: wait until its frame stops changing; if it's on
+#             another display, move it to the noted one:
+#               • same size, shrunk only if it doesn't fit
+#               • its centre keeps its offset from the display's centre
+#               • kept inside the display (on the built-in one below the
+#                 notch strip)
+#
+# Apps with a yabai rule for display, sticky or manage=off are left alone.
+#
+# Called by: yabai signals (yabai/yabairc).
+# ─────────────────────────────────────────────────────────────────────────────
+source "$HOME/.config/lib/common.sh"
+
+STATE_DIR="/tmp/place_on_mouse_display"   # one file per pid: "<epoch> <display index>"
+MAX_AGE=10                                # seconds after launch that windows count
+
+case "${1:-}" in
+launched)
+    [[ -n "${YABAI_PROCESS_ID:-}" ]] || exit 0
+    mkdir -p "$STATE_DIR"
+    find "$STATE_DIR" -type f -mmin +1 -delete 2>/dev/null   # old leftovers
+    DISPLAY_IDX=$(yabai -m query --displays --display mouse 2>/dev/null | jq -r '.index // empty')
+    [[ -n "$DISPLAY_IDX" ]] && echo "$(date +%s) $DISPLAY_IDX" > "$STATE_DIR/$YABAI_PROCESS_ID"
+    exit 0 ;;
+created) ;;
+*) echo "usage: place_on_mouse_display launched|created" >&2; exit 1 ;;
+esac
+
+ID="${YABAI_WINDOW_ID:-}"
+[[ -n "$ID" ]] || exit 0
+WIN=$(yabai -m query --windows --window "$ID" 2>/dev/null) || exit 0
+PID=$(jq -r '.pid' <<<"$WIN")
+STATE="$STATE_DIR/$PID"
+[[ -f "$STATE" ]] || exit 0                 # not a fresh start
+read -r STARTED TARGET < "$STATE"
+if (( $(date +%s) - STARTED > MAX_AGE )); then
+    rm -f "$STATE"
+    exit 0
+fi
+
+# Only normal windows (no dialogs, panels, popovers) and no sticky ones.
+[[ $(jq -r '.subrole == "AXStandardWindow" and (."is-sticky" | not)' <<<"$WIN") == true ]] || exit 0
+
+# A yabai rule decides for this app (display=…, sticky, manage=off)?
+APP=$(jq -r '.app' <<<"$WIN")
+yabai -m rule --list 2>/dev/null | jq -e --arg app "$APP" \
+    'any(.[]; .app as $re | (.display > 0 or .sticky == true or .manage == false) and ($app | test($re)))' \
+    >/dev/null && exit 0
+
+# Wait until the app has finished placing the window (same frame twice).
+FRAME=""
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    sleep 0.1
+    NEW=$(yabai -m query --windows --window "$ID" 2>/dev/null | jq -c '{display, frame}') || exit 0
+    [[ "$NEW" == "$FRAME" ]] && break
+    FRAME=$NEW
+done
+
+FROM=$(jq -r '.display' <<<"$FRAME")
+[[ "$FROM" == "$TARGET" ]] && exit 0
+
+DISPLAYS=$(yabai -m query --displays 2>/dev/null)
+
+# usable (jq) — a display's frame minus the built-in screen's
+# notch / sketchybar strip (BUILTIN_DISPLAY_Y_OFFSET is half of it).
+# The jq prints "x y w h" of the new frame.
+# shellcheck disable=SC2016  # jq variables
+read -r X Y W H < <(jq -r --argjson from "$FROM" --argjson to "$TARGET" \
+    --argjson win "$FRAME" --arg builtin "$BUILTIN_DISPLAY_UUID" --argjson off "$BUILTIN_DISPLAY_Y_OFFSET" '
+    def usable: .frame as $f | (if .uuid == $builtin then 2 * $off else 0 end) as $top
+        | {x: $f.x, y: ($f.y + $top), w: $f.w, h: ($f.h - $top)};
+    def clamp($lo; $hi): if . < $lo then $lo elif . > $hi then $hi else . end;
+    (.[] | select(.index == $from) | usable) as $a
+    | (.[] | select(.index == $to) | usable) as $b
+    | $win.frame as $f
+    | ([$f.w, $b.w] | min) as $w
+    | ([$f.h, $b.h] | min) as $h
+    # offset of the window centre from the old display centre, kept on the new one
+    | (($f.x + $f.w / 2) - ($a.x + $a.w / 2)) as $dx
+    | (($f.y + $f.h / 2) - ($a.y + $a.h / 2)) as $dy
+    | (($b.x + $b.w / 2 + $dx - $w / 2) | clamp($b.x; $b.x + $b.w - $w)) as $x
+    | (($b.y + $b.h / 2 + $dy - $h / 2) | clamp($b.y; $b.y + $b.h - $h)) as $y
+    | "\($x | floor) \($y | floor) \($w | floor) \($h | floor)"' <<<"$DISPLAYS" 2>/dev/null)
+[[ -n "$H" ]] || exit 0
+
+yabai -m window "$ID" --display "$TARGET" 2>/dev/null
+yabai -m window "$ID" --resize "abs:$W:$H" 2>/dev/null
+yabai -m window "$ID" --move "abs:$X:$Y" 2>/dev/null
+
+# The mouse may have followed the window to its old place (open_or_focus):
+# put it back onto the window if it's the focused one.
+[[ $(yabai -m query --windows --window "$ID" 2>/dev/null | jq -r '."has-focus"') == true ]] \
+    && cliclick_focus "$ID"
+exit 0

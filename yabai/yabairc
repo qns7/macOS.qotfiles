@@ -42,6 +42,14 @@ yabai -m signal --add label=quicklook_mouse event=window_focused app="^Finder$" 
 yabai -m signal --add label=quicklook_mouse_app event=application_front_switched \
     action="[ -f /tmp/quicklook_mouse.pos ] && $HOME/.config/bin_scripts/quicklook_mouse app_switched"
 
+# A freshly started app opens on the display with the mouse (also when it
+# restores its old frame on the other display, like Helium does).
+rm -rf /tmp/place_on_mouse_display
+yabai -m signal --add label=place_launched event=application_launched \
+    action="$HOME/.config/bin_scripts/place_on_mouse_display launched"
+yabai -m signal --add label=place_created event=window_created \
+    action="[ -d /tmp/place_on_mouse_display ] && $HOME/.config/bin_scripts/place_on_mouse_display created"
+
 # Running custom_wake on display_added / display_removed was tried and wasn't
 # reliable — it's started by hand (ctrl + shift - w).
 
