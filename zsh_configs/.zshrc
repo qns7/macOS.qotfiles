@@ -78,7 +78,10 @@ alias qaa="osascript ~/bin/quit_all_apps.applescript"
 # ── network ──────────────────────────────────────────────────────────────────
 
 alias ip="echo \"LAN: \$(ipconfig getifaddr en7)\nWLN: \$(ipconfig getifaddr en0)\nNET: \$(curl -s -4 ifconfig.me)\""
-alias st='clear; (while true; do for var in / - \\ \|; do echo -en "\r$var"; sleep .1; done; done & SPINNER_PID=$!; PYTHONWARNINGS="ignore" speedtest-cli --simple > /tmp/speedtest_output; kill $SPINNER_PID; wait $SPINNER_PID 2>/dev/null; echo -en "\r\033[K"; cat /tmp/speedtest_output; /bin/rm /tmp/speedtest_output)'
+# st (speed test): switched off — speedtest-cli is deprecated and no longer
+# installed. If a speed test is needed again, look for a maintained
+# alternative first (and adjust the command below to it).
+# alias st='clear; (while true; do for var in / - \\ \|; do echo -en "\r$var"; sleep .1; done; done & SPINNER_PID=$!; PYTHONWARNINGS="ignore" speedtest-cli --simple > /tmp/speedtest_output; kill $SPINNER_PID; wait $SPINNER_PID 2>/dev/null; echo -en "\r\033[K"; cat /tmp/speedtest_output; /bin/rm /tmp/speedtest_output)'
 
 ct() {
     curl "cheat.sh/$1"
