@@ -22,14 +22,16 @@ if [ -f /tmp/mission_control.open ]; then     # set by a yabai signal (yabairc)
 else
     center_cursor_on_display next || center_cursor_on_display first
     sleep 0.1
-    if visible_space_is_empty "$(mouse_display)"; then
-        # The mouse already sits at the display's centre. No cliclick_focus:
-        # on an empty space yabai's focused window can still be the one on
-        # the display we just left, and it would pull the mouse back there.
+    TARGET=$(mouse_display)
+    # The mouse already sits at the target display's centre. cliclick_focus
+    # follows yabai's focused window, which can still be on the display we
+    # just left — so only call it once focus has arrived on the target.
+    if visible_space_is_empty "$TARGET"; then
         reveal_desktop
     else
         sleep 0.1
-        cliclick_focus
+        [[ $(yabai -m query --windows --window 2>/dev/null | jq '.display') == "$TARGET" ]] \
+            && cliclick_focus
     fi
     sleep 0.1
     sketchybar --trigger space_refresh

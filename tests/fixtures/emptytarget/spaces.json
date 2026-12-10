@@ -64,7 +64,9 @@
     "label": "",
     "type": "float",
     "display": 2,
-    "windows": [],
+    "windows": [
+      9999
+    ],
     "first-window": 0,
     "last-window": 0,
     "has-focus": false,
