@@ -34,6 +34,14 @@ yabai -m signal --add event=window_destroyed       action="sketchybar --trigger 
 yabai -m signal --add event=application_launched   action="sketchybar --trigger apps_changed"
 yabai -m signal --add event=application_terminated action="sketchybar --trigger apps_changed"
 
+# Finder's Quick Look (space bar preview): mouse to the centre while it's open,
+# back where it was when it closes (the preview only fires window_focused).
+rm -f /tmp/quicklook_mouse.pos
+yabai -m signal --add label=quicklook_mouse event=window_focused app="^Finder$" \
+    action="$HOME/.config/bin_scripts/quicklook_mouse"
+yabai -m signal --add label=quicklook_mouse_app event=application_front_switched \
+    action="[ -f /tmp/quicklook_mouse.pos ] && $HOME/.config/bin_scripts/quicklook_mouse app_switched"
+
 # Running custom_wake on display_added / display_removed was tried and wasn't
 # reliable — it's started by hand (ctrl + shift - w).
 

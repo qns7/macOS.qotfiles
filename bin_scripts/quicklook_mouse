@@ -1,0 +1,51 @@
+#!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# quicklook_mouse — centre the mouse while Finder's Quick Look (space bar
+#                   preview) is open, and put it back when the preview closes.
+#
+# yabai fires no window_created / window_destroyed for the preview, only
+# window_focused: focus goes to the preview window (subrole "Quick Look") when
+# it opens and back to a Finder window when it closes. The preview is in
+# yabai's window list only while it is open.
+#   • preview focused    → save the mouse position, move to the display centre
+#                          (where Quick Look opens); once per preview
+#   • other window/app   → if the preview is gone: move the mouse back
+#     focused              (only when Finder is still in front)
+# Focus can also leave the preview while it stays open (focus follows mouse
+# over the Finder window behind it); that's why "gone" is checked in yabai's
+# window list.
+#
+# Called by: yabai signals (yabai/yabairc): window_focused for Finder, and
+#            application_front_switched (cleans up, no move).
+# ─────────────────────────────────────────────────────────────────────────────
+source "$HOME/.config/lib/common.sh"
+
+POS_FILE="/tmp/quicklook_mouse.pos"   # mouse position before the preview opened
+
+preview_open() {
+    yabai -m query --windows 2>/dev/null | jq -e 'any(.[]; .subrole == "Quick Look")' >/dev/null
+}
+
+# Another app came to the front: forget the position (don't pull the mouse
+# out of the new app), unless the preview is still open.
+if [[ "${1:-}" == app_switched ]]; then
+    [[ -f "$POS_FILE" ]] && ! preview_open && rm -f "$POS_FILE"
+    exit 0
+fi
+
+SUBROLE=$(yabai -m query --windows --window "${YABAI_WINDOW_ID:-}" 2>/dev/null | jq -r '.subrole // empty')
+
+if [[ "$SUBROLE" == "Quick Look" ]]; then
+    [[ -f "$POS_FILE" ]] && exit 0          # already centred for this preview
+    cliclick p > "$POS_FILE"
+    center_cursor_on_display
+    exit 0
+fi
+
+# Some other Finder window got focus: did the preview close?
+[[ -f "$POS_FILE" ]] || exit 0
+sleep 0.1                                   # give yabai time to drop the window
+preview_open && exit 0
+POS=$(cat "$POS_FILE")
+rm -f "$POS_FILE"
+[[ "$POS" =~ ^-?[0-9]+,-?[0-9]+$ ]] && cliclick_at m "$POS"
