@@ -1,6 +1,6 @@
 # tests/suite.txt — the checks `tests/run.sh --suite` runs.
 # One check per line: <script (glob allowed)> <scenario> [VAR=value …]
-# Scenarios: base builtin single empty fullscreen fsfocused clamshell leftexternal (see fixtures/) — and totalmix (TotalMix FX focused on display 2)
+# Scenarios: base builtin single empty fullscreen fsfocused clamshell leftexternal (see fixtures/) — and totalmix / soundid (TotalMix FX / SoundID Reference focused on display 2)
 
 # ── spaces, displays, desktop ──
 bin_scripts/del_empty_spaces empty
@@ -50,6 +50,8 @@ bin_scripts/threema_start base PGREP_RUNNING=ThreemaDesktop
 bin_scripts/thunderbird_start base
 bin_scripts/thunderbird_start base PGREP_RUNNING=thunderbird
 bin_scripts/close_soundid base
+bin_scripts/close_soundid soundid
+bin_scripts/close_soundid soundid YABAI_FAIL=--close MOUSE_POS=1280,720
 bin_scripts/tmx_hotkey base ARGS=f6
 
 # ── wake-up, audio, media ──
@@ -79,7 +81,6 @@ bin_scripts/show_desktop clamshell
 bin_scripts/cliclick_focus leftexternal
 bin_scripts/mouse_display leftexternal MOUSE_POS=-1280,720
 bin_scripts/win_grid leftexternal ARGS=left
-bin_scripts/close_soundid leftexternal MOUSE_POS=-1280,720
 bin_scripts/tmx_hotkey leftexternal ARGS=f6 MOUSE_POS=-1280,720
 bin_scripts/yabaitoggle leftexternal ARGS=fakecfg FAKEVAL=0.0000
 bin_scripts/move_current_window_to_display totalmix ARGS=next

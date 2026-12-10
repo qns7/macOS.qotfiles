@@ -1,9 +1,11 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────────────────────────
-# close_soundid — close the (focused) SoundID Reference window and put the
-#                 mouse back where it was.
+# close_soundid — close the SoundID Reference window, then put the focus back
+#                 in order.
 #
-# Clicks the window's close button, 14 px in from its top-left corner.
+# yabai presses the window's own close button through Accessibility: no mouse
+# move, wherever the window is. Only if that fails, the old way: click 14 px
+# in from the window's top-left corner and put the mouse back.
 # SoundID keeps running in the background and keeps processing audio.
 #
 # Called by: ctrl + cmd - w in SoundID (skhd), custom_wake, the audio item
@@ -11,12 +13,14 @@
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
-PREV_MOUSE=$(cliclick p: | tr -d '[:space:]')
-WINDOW=$(yabai -m query --windows --window)
-WIN_X=$(echo "$WINDOW" | jq '.frame.x | floor')
-WIN_Y=$(echo "$WINDOW" | jq '.frame.y | floor')
+WINDOW=$(yabai -m query --windows | jq -c 'map(select(.app == "SoundID Reference"))[0] // empty')
+[[ -z "$WINDOW" ]] && exit 0
 
-cliclick_at c "$((WIN_X + 14)),$((WIN_Y + 14))"
+if ! yabai -m window "$(jq '.id' <<< "$WINDOW")" --close 2>/dev/null; then
+    PREV_MOUSE=$(cliclick p: | tr -d '[:space:]')
+    cliclick_at c "$(jq -r '.frame | "\(.x + 14 | floor),\(.y + 14 | floor)"' <<< "$WINDOW")"
+    sleep 0.1
+    cliclick_at m "$PREV_MOUSE"
+fi
 sleep 0.1
-cliclick_at m "$PREV_MOUSE"
 cliclick_focus

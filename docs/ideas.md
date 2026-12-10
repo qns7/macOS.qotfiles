@@ -26,9 +26,6 @@ of from scratch. When one is done, delete it here and say so in the commit.
 
 ## Small, but needs testing at the desk
 
-- **Accessibility instead of pixel clicks**: `close_soundid` clicks 14 px into
-  the window corner. A System Events "click button …" (find the button with
-  Accessibility Inspector) works regardless of window position and scaling.
 - **Fixed sleeps → wait for a condition** (`wait_for` / `poll` in
   `lib/common.sh`): `custom_wake`, `quit_script`, `ctrl + cmd - w`,
   `open_or_focus --cold-start`. The values were chosen by feel, and some
