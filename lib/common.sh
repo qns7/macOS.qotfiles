@@ -112,6 +112,48 @@ maximise_on_display() {
     return 1
 }
 
+# fixed_size <app> <title> — print "w h" for windows that always keep one size,
+# centred on their display; nothing for all others (they get maximised).
+#   TotalMix FX main window: 1178×770, its size on 2026-12-10 (the settings
+#   and other small windows are left alone).
+fixed_size() {
+    case "$1|$2" in
+        "TotalMix FX|RME TotalMix FX"*) echo "1178 770" ;;
+    esac
+}
+
+# center_on_display <window id> <display index> <w> <h> — give the window that
+# size and put it in the middle of the display's whole frame (menu bar and
+# sketchybar included); repeat (up to 3 times) until yabai reports it there.
+center_on_display() {
+    local x y _
+    read -r x y < <(yabai -m query --displays --display "$2" 2>/dev/null \
+        | jq -r --argjson w "$3" --argjson h "$4" \
+            '.frame | "\((.x + (.w - $w) / 2) | floor) \((.y + (.h - $h) / 2) | floor)"')
+    [[ -n "$x" && -n "$y" ]] || return 1
+    for _ in 1 2 3; do
+        yabai -m window "$1" --resize "abs:$3:$4" 2>/dev/null
+        yabai -m window "$1" --move "abs:$x:$y" 2>/dev/null
+        poll 10 0.05 window_on_display "$1" "$2" && return 0
+    done
+    return 1
+}
+
+# place_on_display <window id> <display index> — after a window was sent to
+# that display: fixed-size windows (fixed_size) centred at their size, all
+# others maximised (maximise_on_display).
+place_on_display() {
+    local app title w h
+    IFS=$'\t' read -r app title < <(yabai -m query --windows --window "$1" 2>/dev/null \
+        | jq -r '[.app, .title] | @tsv')
+    read -r w h < <(fixed_size "$app" "$title")
+    if [[ -n "$w" ]]; then
+        center_on_display "$1" "$2" "$w" "$h"
+    else
+        maximise_on_display "$1" "$2"
+    fi
+}
+
 # center_cursor_on_display [selector] — move the mouse to a display's centre.
 center_cursor_on_display() {
     local pos

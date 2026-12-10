@@ -15,6 +15,10 @@
 # it goes to that display maximised — the same as moving a window with
 # ctrl + cmd - right / left (move_current_window_to_display). On the right
 # display already, the app's own size and place are kept.
+#
+# Fixed-size windows (lib/common.sh: fixed_size — TotalMix FX) get their size,
+# centred on the display, every time they open: at a fresh start on the
+# mouse's display, otherwise on the one they came up on.
 # (yabai's application_launched comes only after the first window, so it
 # can't be used to note the display — desk trace 2026-12-10.)
 #
@@ -34,6 +38,7 @@ ID="${YABAI_WINDOW_ID:-}"
 MOUSE_DISPLAY=$(yabai -m query --displays --display mouse 2>/dev/null | jq -r '.index // empty')
 WIN=$(yabai -m query --windows --window "$ID" 2>/dev/null) || exit 0
 PID=$(jq -r '.pid' <<<"$WIN")
+FIXED=$(fixed_size "$(jq -r '.app' <<<"$WIN")" "$(jq -r '.title' <<<"$WIN")")   # "w h" or empty
 
 # age <pid> — seconds since the process started (ps etime: [[dd-]hh:]mm:ss)
 age() {
@@ -43,18 +48,23 @@ age() {
     [[ "$t" == *-* ]] && { echo 999999; return; }
     awk -F: '{ s = 0; for (i = 1; i <= NF; i++) s = s * 60 + $i; print s }' <<<"$t"
 }
-(( $(age "$PID") <= MAX_AGE )) || exit 0   # not a fresh start
+FRESH=false
+(( $(age "$PID") <= MAX_AGE )) && FRESH=true
+[[ $FRESH == true || -n "$FIXED" ]] || exit 0   # not a fresh start
 
-mkdir -p "$STATE_DIR"
-find "$STATE_DIR" -type f -mmin +1 -delete 2>/dev/null   # old leftovers
-STATE="$STATE_DIR/$PID"
-if [[ -f "$STATE" ]]; then
-    TARGET=$(cat "$STATE")
-else
-    TARGET=$MOUSE_DISPLAY
-    [[ -n "$TARGET" ]] && echo "$TARGET" > "$STATE"
+TARGET=""
+if [[ $FRESH == true ]]; then
+    mkdir -p "$STATE_DIR"
+    find "$STATE_DIR" -type f -mmin +1 -delete 2>/dev/null   # old leftovers
+    STATE="$STATE_DIR/$PID"
+    if [[ -f "$STATE" ]]; then
+        TARGET=$(cat "$STATE")
+    else
+        TARGET=$MOUSE_DISPLAY
+        [[ -n "$TARGET" ]] && echo "$TARGET" > "$STATE"
+    fi
+    [[ -n "$TARGET" ]] || exit 0
 fi
-[[ -n "$TARGET" ]] || exit 0
 
 # Only normal windows (no dialogs, panels, popovers) and no sticky ones.
 [[ $(jq -r '.subrole == "AXStandardWindow" and (."is-sticky" | not)' <<<"$WIN") == true ]] || exit 0
@@ -75,16 +85,19 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
 done
 
 FROM=$(jq -r '.display' <<<"$FRAME")
-[[ "$FROM" == "$TARGET" ]] && exit 0
+[[ -n "$TARGET" ]] || TARGET=$FROM   # fixed-size window of a running app
+[[ "$FROM" == "$TARGET" && -z "$FIXED" ]] && exit 0
 
-yabai -m window "$ID" --display "$TARGET" 2>/dev/null
-sleep 0.1
+if [[ "$FROM" != "$TARGET" ]]; then
+    yabai -m window "$ID" --display "$TARGET" 2>/dev/null
+    sleep 0.1
+fi
 
 # open_or_focus already moved the mouse onto the window's OLD place, and
 # focus follows the mouse there, so the window has lost focus: maximise it
-# until yabai reports it on the new display, then focus it and put the mouse
-# on it.
-maximise_on_display "$ID" "$TARGET"
+# (fixed-size ones: centre them) until yabai reports it on the new display,
+# then focus it and put the mouse on it.
+place_on_display "$ID" "$TARGET"
 yabai -m window --focus "$ID" 2>/dev/null
 cliclick_focus "$ID"
 exit 0
