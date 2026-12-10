@@ -53,8 +53,10 @@ ctrl - r : open_or_focus Reaper
     ctrl + cmd - t : open_or_focus "texmaker"   # replaces "add to sidebar"
     # Trash in a new Finder window, centred. TODO: the mouse doesn't always end up centred
     ctrl + alt - t : osascript -e 'tell application "Finder"' -e 'activate' -e 'try' -e 'make new Finder window to trash' -e 'on error' -e 'set w to make new Finder window' -e 'set target of w to trash' -e 'end try' -e 'end tell' && sleep 0.73 && skhd -k "ctrl + alt - down" && ~/bin/cliclick_focus
-    # terminal (iTerm2 hotkey window) in the folder of the front Finder window
-    ctrl + alt + cmd - t : osascript ~/bin/focused_finder_path.applescript && skhd -k "hyper - t" && sleep 0.4 && echo "cd '$(cat /tmp/finder_path)'; clear" | pbcopy && skhd -k "cmd - v" && osascript -e 'tell application "System Events" to key code 36'
+    # terminal (iTerm2 hotkey window) in the folder of the front Finder window:
+    # iTerm's own "write text" runs the cd — no clipboard, no typing, any path
+    # (skhd -k sends hyper - t itself: Karabiner never sees keys that skhd sends)
+    ctrl + alt + cmd - t : osascript ~/bin/focused_finder_path.applescript && skhd -k "hyper - t" && sleep 0.4 && osascript -e 'on run {p}' -e 'tell application "iTerm" to tell current session of current window to write text "cd " & quoted form of p & "; clear"' -e 'end run' "$(cat /tmp/finder_path)"
 
 # ── Z U I O P ───────────────────────────────────────────────────────────────
 ctrl - z : open_or_focus "zoom.us"
@@ -149,9 +151,6 @@ ctrl + shift - t [
     "Finder" : echo -n "$(date +"%d.%m.%y" | tr '[:lower:]' '[:upper:]')" | pbcopy; skhd -k "cmd - v"
     * : echo -n "$(date +"%H:%M, %d.%m.%y, %a" | tr '[:lower:]' '[:upper:]')" | pbcopy; skhd -k "cmd - v"
 ]
-    # like ctrl + alt + cmd - t, but types the cd into the iTerm window that ctrl - t opens
-    # (skhd -k sends hyper - t itself: Karabiner never sees keys that skhd sends)
-    ctrl + shift + alt - t : osascript ~/bin/focused_finder_path.applescript && skhd -k "hyper - t" && sleep 0.37 && osascript -e 'tell application "System Events" to keystroke "cd \"$(cat /tmp/finder_path)\"; clear;"' && osascript -e 'tell application "System Events" to key code 36'
 
 ctrl + shift - p : open_or_focus "Photos"
 ctrl + shift - a : killall AltTab &> /dev/null; sleep 1; open_or_focus "AltTab"   # restart AltTab when it misses windows (Firefox)

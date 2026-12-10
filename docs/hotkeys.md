@@ -216,7 +216,6 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl + shift - r` |  | `~/bin/radio` |
 | `ctrl + shift - t` | in Finder | `echo -n "$(date +"%d.%m.%y" \| tr '[:lower:]' '[:upper:]')" \| pbcopy…` |
 | `ctrl + shift - t` | elsewhere | `echo -n "$(date +"%H:%M, %d.%m.%y, %a" \| tr '[:lower:]' '[:upper:]'…` |
-| `ctrl + shift + alt - t` |  | `osascript ~/bin/focused_finder_path.applescript && skhd -k "hyper -…` |
 | `ctrl + shift - p` |  | `open_or_focus "Photos"` |
 | `ctrl + shift - a` |  | restart AltTab when it misses windows (Firefox) |
 | `ctrl + shift + cmd - s` |  | `FILE=$(/usr/bin/osascript -e 'tell application "Finder" to get POSI…` |
