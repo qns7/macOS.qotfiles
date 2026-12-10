@@ -787,6 +787,8 @@ it does and who calls it.
 | `cliclick_focus [window id]` | move the mouse to the centre of a window (default: the focused one) |
 | `mouse_dock` | show the Dock by moving the mouse to it, then bring the mouse back |
 | `mouse_display` | print the index of the display the mouse is on |
+| `quicklook_mouse` | mouse to the centre while Finder's Quick Look is open, back when it closes (yabai signal) |
+| `place_on_mouse_display` | a freshly started app opens on the display with the mouse, same size and offset from the centre (yabai signal) |
 | `show_desktop` | macOS' "Show Desktop", then put focus back in order |
 | `open_folder <path>` | open a folder in a new Finder window on the left half, mouse on it |
 | `open_in_new_window.applescript` | open every folder selected in Finder in its own new window |
