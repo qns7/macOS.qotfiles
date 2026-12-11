@@ -104,7 +104,7 @@ check_script() {
     done
 
     for v in old new; do
-        : > "$WORK/$v.log"; rm -f "$WORK/$v.log.mouse"   # fake mouse back at MOUSE_POS
+        : > "$WORK/$v.log"; rm -f "$WORK/$v.log.mouse" "$WORK/$v.log.reads"   # fake mouse back at MOUSE_POS
         rm -rf "$WORK/tmp" && mkdir -p "$WORK/tmp"   # each version starts with an empty /tmp
         if [[ ! -s "$WORK/$v/$name" ]]; then echo "(no $v version)" > "$WORK/$v.log"; continue; fi
         if [[ $v == old && "$old" != "$file" ]]; then a=$oldargs; else a=$args; fi

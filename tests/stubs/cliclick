@@ -4,7 +4,7 @@ echo "cliclick $*" >> "$LOG"
 source "$(dirname "$0")/.mouse.sh"
 for cmd in "$@"; do
     case $cmd in
-        p|p:) mouse_pos ;;
+        p|p:) user_moves; mouse_pos ;;
         *)    mouse_move "$cmd" ;;
     esac
 done

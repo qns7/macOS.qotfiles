@@ -5,6 +5,17 @@
 # (tests/run.sh starts each run without one).
 MOUSE_FILE="$LOG.mouse"
 
+# user_moves — MOUSE_USER_MOVE='N:x,y': the user moves the mouse to x,y just
+# before the script reads its position for the Nth time (cliclick p).
+user_moves() {
+    [[ -n "${MOUSE_USER_MOVE:-}" ]] || return 0
+    local n
+    n=$(( $(cat "$LOG.reads" 2>/dev/null || echo 0) + 1 ))
+    echo "$n" > "$LOG.reads"
+    [[ $n == "${MOUSE_USER_MOVE%%:*}" ]] && echo "${MOUSE_USER_MOVE#*:}" > "$MOUSE_FILE"
+    return 0
+}
+
 mouse_pos() { if [[ -s "$MOUSE_FILE" ]]; then cat "$MOUSE_FILE"; else echo "${MOUSE_POS:-1280,720}"; fi; }
 
 # mouse_move <cliclick command> — m:=x,=y / c:x,y / m:+0,-1 / c:. …
