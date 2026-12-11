@@ -14,7 +14,9 @@ source "$HOME/.config/lib/common.sh"
 DISPLAYS=$(yabai -m query --displays)
 CURRENT_DISPLAY=$(echo "$DISPLAYS" | jq -r '.[] | select(.["has-focus"] == true) | .uuid')
 CURRENT_DISPLAY_INDEX=$(echo "$DISPLAYS" | jq -r --arg uuid "$CURRENT_DISPLAY" '.[] | select(.uuid == $uuid) | .index')
-CURRENT_APP=$(yabai -m query --windows --window | jq -r '.app')
+FRONT_WINDOW=$(yabai -m query --windows --window)
+CURRENT_APP=$(jq -r '.app' <<< "$FRONT_WINDOW")
+FRONT_WINDOW_ID=$(jq -r '.id // empty' <<< "$FRONT_WINDOW")   # to see it go away
 CURRENT_APP_ALT=$(sketchybar --query front_app | jq -r '.icon.value')   # name as shown in the bar
 
 # After quitting the frontmost app, macOS re-activates whichever app was in
@@ -64,15 +66,18 @@ case "$CURRENT_APP_ALT" in
         killall calibre &> /dev/null
         ;;
     "Elgato Control Center"|"ControlCenter")   # old / new name of the Elgato app
+        FRONT_WINDOW_ID=""                   # no window of its own (yabai shows another app's)
         sketchybar --set elgato icon.color="$COLOR_DIM"
         pkill -f "$ELGATO_APP_EXE"     # by path: never touches macOS's own Control Center
         ;;
     "Mouseless")                             # restart instead of quit
+        FRONT_WINDOW_ID=""                   # no window of its own (yabai shows another app's)
         killall mouseless &> /dev/null
         sleep 2
         open_or_focus "Mouseless"
         ;;
     "AltTab")                                # restart instead of quit
+        FRONT_WINDOW_ID=""                   # no window of its own (yabai shows another app's)
         killall AltTab &> /dev/null
         sleep 1
         open_or_focus "AltTab"
@@ -89,12 +94,31 @@ case "$CURRENT_APP_ALT" in
 esac
 
 # ── put mouse and focus back ────────────────────────────────────────────────
-sleep 0.37
+# Wait for the window that was in front to go (at most 0.5 s; a "save
+# changes?" sheet keeps it): desk trace 2026-12-11, it was gone 0.1–0.27 s
+# after cmd - q. (Apps without a window of their own set FRONT_WINDOW_ID="".)
+front_window_gone() {
+    [[ $(yabai -m query --windows --window "$FRONT_WINDOW_ID" 2>/dev/null | jq -r '."is-visible"') != true ]]
+}
+# macOS re-activates the app that was in front before: a window other than
+# the one we quit has the focus
+focus_moved() {
+    local id
+    id=$(yabai -m query --windows --window 2>/dev/null | jq -r '.id // empty')
+    [[ -z "$FRONT_WINDOW_ID" || ( -n "$id" && "$id" != "$FRONT_WINDOW_ID" ) ]]
+}
+[[ -n "$FRONT_WINDOW_ID" ]] && poll 25 0.02 front_window_gone
 center_cursor_on_display "$CURRENT_DISPLAY_INDEX"
-sleep 0.37
-# the quit app was the last one on this space: show the desktop
-visible_space_is_empty "$(mouse_display)" && reveal_desktop
-sleep 0.37
+if visible_space_is_empty "$(mouse_display)"; then
+    # the quit app was the last one on this space: show the desktop
+    sleep 0.37
+    reveal_desktop
+    sleep 0.37
+else
+    # the trace showed the focus already moved when the window went; the
+    # fixed 2 × 0.37 s waits here waited for nothing
+    poll 19 0.02 focus_moved
+fi
 safe_cliclick_focus
 
 yabai -m window --focus mouse >/dev/null 2>&1 || true
