@@ -1,0 +1,8 @@
+#!/bin/bash
+# fake ps: no process runs (ps -p <pid> fails), unless PS_ETIME is set — then
+# every pid asked for runs and started that long ago ("ps -o etime=" format:
+# [[dd-]hh:]mm:ss, e.g. 00:03 = a fresh launch for place_on_mouse_display).
+echo "ps $*" >> "$LOG"
+[[ -n "${PS_ETIME:-}" ]] || exit 1
+for a in "$@"; do [[ $a == etime= ]] && echo "$PS_ETIME"; done
+exit 0

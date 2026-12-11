@@ -26,7 +26,7 @@
 #                  after its commit. A miss prints FAIL and the new log.
 # Fake mouse:      starts at MOUSE_POS, follows cliclick moves and cliclick_focus;
 #                  each log ends with "mouse at x,y" (stubs/.mouse.sh)
-# Fake state:      FRONT_APP, PGREP_RUNNING, MOUSE_POS, MOUSE_DISPLAY, AUDIO_OUT,
+# Fake state:      FRONT_APP, PGREP_RUNNING, PS_ETIME, MOUSE_POS, MOUSE_DISPLAY, AUDIO_OUT,
 #                  AUDIO_DEVICES, VOLUME, YABAI_FAIL, KEYLIGHT_JSON, … (see stubs/)
 # Scenarios:       a folder of fixtures/ (yabai's displays, spaces, windows);
 #                  tests/README.md says what each one holds
@@ -117,7 +117,7 @@ check_script() {
         echo "mouse at $(cat "$WORK/$v.log.mouse" 2>/dev/null || echo "$start_pos (not moved)")" >> "$WORK/$v.log"
     done
 
-    actions() { grep -vE '^(yabai -m query|pgrep |sketchybar --query|cliclick p|SwitchAudioSource -c|mouse_display)' "$1"; }
+    actions() { grep -vE '^(yabai -m query|pgrep |ps |sketchybar --query|cliclick p|SwitchAudioSource -c|mouse_display)' "$1"; }
     if diff -q "$WORK/old.log" "$WORK/new.log" > /dev/null; then
         echo "SAME  $file [$scen] ($(wc -l < "$WORK/new.log" | tr -d ' ') steps)"
     elif diff -q <(actions "$WORK/old.log") <(actions "$WORK/new.log") > /dev/null; then
