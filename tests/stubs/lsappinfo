@@ -1,0 +1,5 @@
+#!/bin/bash
+# fake lsappinfo: the app type open_or_focus asks for — LSAPPINFO_TYPE
+# (default Foreground, a normal app; UIElement for a menu-bar app)
+echo "lsappinfo $*" >> "$LOG"
+echo "\"ApplicationType\"=\"${LSAPPINFO_TYPE:-Foreground}\""

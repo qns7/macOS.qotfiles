@@ -6,7 +6,9 @@
 #   window on this space (or sticky)  → focus it
 #   window elsewhere                  → go to its space, focus it
 #   only minimised windows            → restore one, focus it
-#   running without windows           → activate the app
+#   running without windows           → reopen it (like a Dock click: a
+#                                       new window), focus that window
+#                                       (menu-bar apps: only activate)
 #   not running                       → open it; a one-shot yabai signal
 #                                       focuses its first window
 #
@@ -124,6 +126,29 @@ focus_window() {
     ) &
 }
 
+# open_watched — `open -a` the app; a one-shot yabai signal focuses the first
+# window it creates and moves the mouse onto it
+open_watched() {
+    yabai -m signal --remove "open_or_focus_once" 2>/dev/null
+    # shellcheck disable=SC2016  # $YABAI_WINDOW_ID is filled in by yabai when the signal fires
+    yabai -m signal --add \
+        event=window_created \
+        app="$(any_case "${YABAI_NAMES[0]}")" \
+        label="open_or_focus_once" \
+        action='yabai -m signal --remove open_or_focus_once; \
+                sleep 0.1; \
+                yabai -m window --focus $YABAI_WINDOW_ID; \
+                $HOME/bin/cliclick_focus $YABAI_WINDOW_ID'
+    # app not found: don't leave the signal waiting for the next window
+    open -a "$APP" || yabai -m signal --remove "open_or_focus_once" 2>/dev/null
+}
+
+# is_regular_app — a normal app with a Dock icon, not a menu-bar app (AltTab,
+# Mouseless: a reopen would show their settings). Unknown names: no.
+is_regular_app() {
+    [[ "$(lsappinfo info -only ApplicationType -app "${YABAI_NAMES[0]}" 2>/dev/null)" == *'"Foreground"'* ]]
+}
+
 # ── cold start ──────────────────────────────────────────────────────────────
 if [[ -n "$COLD_START" ]] && ! pgrep "$APP" > /dev/null; then
     open -a "$APP"
@@ -155,20 +180,16 @@ elif [ -n "$MINIMIZED_ID" ]; then
     sleep 0.1
     focus_window "$MINIMIZED_ID"
 elif is_running; then
-    osascript -e "tell application \"$APP\" to activate"
-    sleep 0.15
-    cliclick_focus
+    if is_regular_app; then
+        # running without a window (TextEdit after its last one was closed):
+        # activating showed nothing and the focus fell back to the window
+        # under the mouse (desk trace 2026-12-11). A reopen gives a new window.
+        open_watched
+    else
+        osascript -e "tell application \"$APP\" to activate"
+        sleep 0.15
+        cliclick_focus
+    fi
 else
-    yabai -m signal --remove "open_or_focus_once" 2>/dev/null
-    # shellcheck disable=SC2016  # $YABAI_WINDOW_ID is filled in by yabai when the signal fires
-    yabai -m signal --add \
-        event=window_created \
-        app="$(any_case "${YABAI_NAMES[0]}")" \
-        label="open_or_focus_once" \
-        action='yabai -m signal --remove open_or_focus_once; \
-                sleep 0.1; \
-                yabai -m window --focus $YABAI_WINDOW_ID; \
-                $HOME/bin/cliclick_focus $YABAI_WINDOW_ID'
-    # app not found: don't leave the signal waiting for the next window
-    open -a "$APP" || yabai -m signal --remove "open_or_focus_once" 2>/dev/null
+    open_watched
 fi

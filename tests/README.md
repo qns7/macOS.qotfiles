@@ -34,6 +34,9 @@ ends up can be pinned: `EXPECT='^mouse at 3460,603$'`.
 `'cmd - q'`), the windows in `YABAI_GONE` (ids) are gone and `YABAI_FOCUS`
 (an id) has the focus (`stubs/.windows.sh`).
 
+**App type:** the fake `lsappinfo` says every app is a normal one
+(`Foreground`); `LSAPPINFO_TYPE=UIElement` makes it a menu-bar app.
+
 | Path | What |
 |---|---|
 | `run.sh` | the runner (options are explained at the top of the file) |
