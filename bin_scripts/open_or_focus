@@ -160,10 +160,14 @@ ALL=$(yabai -m query --windows 2>/dev/null)
 CURRENT_SPACE=$(yabai -m query --spaces --space 2>/dev/null | jq -r '.index // empty')
 
 # prefer a window on the current space (or a sticky one), else any window
-# jq filter: the app's windows (names from YABAI_NAMES, passed with --args)
+# jq filter: the app's windows (names from YABAI_NAMES, passed with --args).
+# Not its tooltips: yabai keeps listing them (role AXHelpTag, invisible) on
+# the space they appeared on. Picking one focused nothing \u2014 a minimised
+# ChatGPT was never restored, its window on another space never shown.
 # shellcheck disable=SC2016  # $ARGS / $names are jq variables
 APP_WINDOWS='[$ARGS.positional[] | ascii_downcase] as $names
-    | [.[] | select((.app | gsub("\u200e"; "") | ascii_downcase) as $a | any($names[]; . == $a))]'
+    | [.[] | select(.role != "AXHelpTag")
+           | select((.app | gsub("\u200e"; "") | ascii_downcase) as $a | any($names[]; . == $a))]'
 
 WIN_ID=$(echo "$ALL" | jq -r --argjson space "${CURRENT_SPACE:-0}" \
     "$APP_WINDOWS"' | map(select(."is-minimized" == false))
