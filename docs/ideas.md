@@ -26,9 +26,6 @@ of from scratch. When one is done, delete it here and say so in the commit.
 
 ## Small, but needs testing at the desk
 
-- **The bar refreshes in `close_window`** (one right away, one 1.73 s later)
-  may be redundant: yabai's `window_destroyed` signal already triggers
-  `space_refresh`. Check at the desk that the bar is right without them.
 - **Audio item**: a tiny CoreAudio listener (default-output and volume
   changes → `sketchybar --trigger`) instead of reading the volume with
   osascript on a `space_refresh` after the output device changed.
@@ -109,3 +106,12 @@ revisited instead of rediscovered.
   when its target key gets an app-specific variant. (Seen on the way:
   `ctrl - down` and `fn - k` run the same command but wait 0.73 s vs.
   0.37 s before centring.)
+- **Dropping `close_window`'s bar refreshes** (2026-12-11). It triggers
+  `space_refresh` right after a close and again 1.73 s later. Probably
+  redundant: `space_info` already updates on sketchybar's own
+  `space_windows_change`, yabai's `window_destroyed` signal (which sends
+  `space_refresh`) and `apps_changed` (an app quitting after its last
+  window). But each extra refresh only re-runs `space_info` once (the audio
+  plugin exits early), so removing them saves nothing noticeable and risks a
+  stale bar in some case not seen yet. Revisit if the bar flickers or lags
+  after a close.
