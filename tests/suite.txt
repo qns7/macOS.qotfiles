@@ -73,8 +73,8 @@ bin_scripts/open_or_focus otherspace ARGS=ChatGPT EXPECT='^yabai -m space --focu
 bin_scripts/quit_script base FRONT_APP=Firefox
 # desk trace 2026-12-11: the quit window goes, macOS focuses Claude — no fixed 0.37 s waits, mouse follows the focus
 bin_scripts/quit_script base FRONT_APP=Firefox YABAI_AFTER='cmd - q' YABAI_GONE=503 YABAI_FOCUS=705 NOT='^sleep 0\.37$' EXPECT='^cliclick_focus' EXPECT='^mouse at 1280,720$'
-# last window on the space: desktop click + unhide, then the focus under the mouse
-bin_scripts/quit_script base FRONT_APP=Firefox YABAI_AFTER='cmd - q' YABAI_GONE='503 705 279 980 874 860 749' EXPECT='set visible of every process' EXPECT='^yabai -m window --focus mouse$'
+# last window on the space: desktop click + unhide (review 2026-12-11: hidden apps from AppKit, not the 1.5 s System Events walk), then the focus under the mouse
+bin_scripts/quit_script base FRONT_APP=Firefox YABAI_AFTER='cmd - q' YABAI_GONE='503 705 279 980 874 860 749' EXPECT='if \(app\.hidden\) app\.unhide' NOT='System Events" to set visible' EXPECT='^yabai -m window --focus mouse$'
 # desk trace 2026-12-11: you moved on during the ~1.5 s (reopened TextEdit) — mouse and focus are left alone
 bin_scripts/quit_script base FRONT_APP=Firefox YABAI_AFTER='cmd - q' YABAI_GONE='503 705 279 980 874 860 749' MOUSE_USER_MOVE=1:100,100 EXPECT='^mouse at 100,100$' NOT='^cliclick_focus' NOT='^yabai -m window --focus mouse$' EXPECT='^sketchybar --trigger space_refresh$'
 bin_scripts/quit_script builtin FRONT_APP=Finder

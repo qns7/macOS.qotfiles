@@ -249,9 +249,18 @@ click_without_modifiers() {
 # reveal_desktop — click the desktop and unhide hidden apps, so an empty
 # space really shows the desktop instead of keeping a hidden app focused.
 # The click carries no modifiers, so the hotkey's keys may still be held.
+# Hidden apps come from AppKit (~70 ms), any kind of app. System Events'
+# "every process whose visible is false" took 1.5–1.8 s: it also walks the
+# ~140 background and menu-bar processes, which it all calls invisible
+# (review 2026-12-11).
 reveal_desktop() {
     click_without_modifiers
-    osascript -e 'tell application "System Events" to set visible of every process whose visible is false to true'
+    osascript -l JavaScript -e 'ObjC.import("AppKit")
+        var apps = $.NSWorkspace.sharedWorkspace.runningApplications
+        for (var i = 0; i < apps.count; i++) {
+            var app = apps.objectAtIndex(i)
+            if (app.hidden) app.unhide
+        }' > /dev/null
 }
 
 # restart_karabiner_agent — restart Karabiner's user agent. Its launchd name
