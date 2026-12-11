@@ -68,6 +68,10 @@ bin_scripts/open_or_focus base ARGS=Notes
 # F4 (f263149): yabai calls it "Code" — focus its window, not the AppleScript activate fallback
 bin_scripts/open_or_focus base ARGS='"Visual Studio Code"' EXPECT='^yabai -m window --focus 546$' NOT='to activate'
 bin_scripts/open_or_focus base ARGS=Pages IS_RUNNING=false
+# B8, desk trace 2026-12-11: the one-shot signal doesn't wait for ever — a normal app: removed after 20 s at most
+bin_scripts/open_or_focus base ARGS=Pages IS_RUNNING=false EXPECT='label=open_or_focus_once' EXPECT='^sleep 15$' EXPECT='^yabai -m signal --remove open_or_focus_once$'
+# …a menu-bar app started by it (AltTab after ctrl + shift - a): removed as soon as lsappinfo knows it, no 15 s wait
+bin_scripts/open_or_focus base ARGS=AltTab IS_RUNNING=false LSAPPINFO_TYPE=UIElement EXPECT='^open -a AltTab$' EXPECT='^lsappinfo info -only ApplicationType -app AltTab$' EXPECT='^yabai -m signal --remove open_or_focus_once$' NOT='^sleep 15$'
 # desk trace 2026-12-11: TextEdit running without a window — reopen it (new window), don't just activate
 bin_scripts/open_or_focus base ARGS=TextEdit EXPECT='^open -a TextEdit$' EXPECT='label=open_or_focus_once' NOT='to activate'
 # a menu-bar app running without a window (AltTab): only activate — a reopen would show its settings
