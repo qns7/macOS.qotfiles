@@ -26,11 +26,15 @@ of from scratch. When one is done, delete it here and say so in the commit.
 
 ## Small, but needs testing at the desk
 
-- **`ctrl + cmd - w`: fixed sleeps → wait for a condition** (`poll` in
-  `lib/common.sh`, as `quit_script` does since 2026-12-11): the window is
-  closed, then 0.37 s + 0.07 s + 1.73 s of fixed waits before mouse, focus
-  and the bar are put in order. The values were chosen by feel; trace first
-  (as for `quit_script`), not a blind replacement.
+- **`open_or_focus` on an app that runs without a window** (TextEdit after
+  its last window was closed): it only activates the app, no window
+  appears, and focus falls straight back to the window under the mouse
+  (desk trace 2026-12-11, 15:45:37 and 15:46:58: focus "none", 0.2 s later
+  Claude again). `open -a` sends a reopen event, which makes most apps show
+  a new or "open" window — maybe use that for this case. Trace first.
+- **The bar refreshes in `close_window`** (one right away, one 1.73 s later)
+  may be redundant: yabai's `window_destroyed` signal already triggers
+  `space_refresh`. Check at the desk that the bar is right without them.
 - **Remaining `skhd -k` bounces** whose target is a longer command line
   (`alt + cmd - #`, `ctrl - down`, …) were kept so the command exists once;
   a small script per command would allow direct calls there too. (These
