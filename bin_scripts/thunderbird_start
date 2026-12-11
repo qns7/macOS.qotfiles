@@ -17,7 +17,8 @@ if ! pgrep -x thunderbird > /dev/null; then
     yabai -m display --focus mouse
     sleep 0.1
     # create the space here instead of create_and_focus_new_space: that one
-    # clicks the desktop, which opens a context menu while ctrl is held
+    # clicked the desktop, which opened a context menu while ctrl was held
+    # (its click carries no modifiers since 1628640 — docs/ideas.md)
     yabai -m space --create
     yabai -m space --focus "$(yabai -m query --spaces --display | jq 'map(select(.["is-native-fullscreen"] == false))[-1].index')"
     sleep 0.1
