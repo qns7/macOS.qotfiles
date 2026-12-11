@@ -132,15 +132,16 @@ fixed_size() {
 # 2026-12-11: a Thunderbird reply window at -1760,580).
 display_rule() {
     case "$1" in
-        Thunderbird|TextEdit) echo first ;;
+        TextEdit)             echo first ;;
         "SoundID Reference")  echo last ;;
     esac
 }
 
-# always_maximise <app> <title> — windows that are maximised whenever they
-# open, even on the right display: Thunderbird's compose windows (reply, new
-# message), which otherwise open at the size and place they were last closed
-# at — often the built-in display's size.
+# always_maximise <app> <title> — windows that open maximised on the display
+# the mouse is on, every time: Thunderbird's compose windows (reply, new
+# message). Thunderbird itself opens them where and at the size the last one
+# was closed — often on the other display (and the rest of Thunderbird
+# follows the mouse like every other app: no display_rule).
 always_maximise() {
     case "$1|$2" in
         "Thunderbird|Write: "*) return 0 ;;
