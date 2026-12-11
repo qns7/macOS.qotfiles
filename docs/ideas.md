@@ -31,11 +31,6 @@ of from scratch. When one is done, delete it here and say so in the commit.
   `open_or_focus --cold-start`. The values were chosen by feel, and some
   states can't be observed (e.g. SoundID's audio engine being ready after its
   window appears), so each one needs trying — not a blind replacement.
-- **`sleep 3` in the sketchybar status plugins** (cfwarp, elgato, fn, kb,
-  logi, remote, viscosity) on every `apps_changed`: the delay is only needed
-  right after their own click. Moving it into the `click_*.sh` scripts saves
-  seven background sleeps per app launch — but an app quit elsewhere may still
-  show in `pgrep` when `apps_changed` fires, so it needs testing.
 - **Remaining `skhd -k` bounces** whose target is a longer command line
   (`alt + cmd - #`, `ctrl - down`, …) were kept so the command exists once;
   a small script per command would allow direct calls there too. (These
@@ -82,3 +77,16 @@ revisited instead of rediscovered.
   while `ctrl - b` was held) is gone since 1628640, but these remain.
   Revisit if `create_and_focus_new_space` ever gets a "no desktop click"
   option and a "mouse's display" option.
+- **Moving the `sleep 3` out of the sketchybar status plugins** (2026-12-11).
+  cfwarp, elgato, kb, logi, remote and viscosity wait 3 s on every
+  `apps_changed` before asking `pgrep` (fn no longer does). Cost: six
+  sleeping background processes per app start/quit — practically nothing.
+  Visible effect: the item's colour lags up to 3 s when its app is started
+  or quit some other way than its click (after a click, the click script
+  sets the colour itself; elgato and logi also re-run their plugin).
+  Moving the wait into the `click_*.sh` scripts would save nothing
+  measurable but risk a wrong state: an app that just quit can still be in
+  `pgrep` when `apps_changed` fires, and nothing would correct it later.
+  Revisit only if the 3 s lag bothers in practice — then trace first how
+  long `pgrep` really needs after `apps_changed` (start / quit an app via
+  Spotlight).
