@@ -52,9 +52,10 @@ yabai -m signal --add label=place_created event=window_created \
 # reliable — it's started by hand (ctrl + shift - w).
 
 # ── rules ───────────────────────────────────────────────────────────────────
-yabai -m rule --add app="SoundID Reference" display=last
-yabai -m rule --add app="^Thunderbird$" display=first
-yabai -m rule --add app="TextEdit" display=first
+# Which display Thunderbird, TextEdit and SoundID Reference open on is not a
+# yabai rule: yabai fixes display=first|last to one display when yabai starts,
+# so after switching between laptop and desk it pointed at the wrong one.
+# place_on_mouse_display does it instead (lib/common.sh: display_rule).
 
 # Shottr's pinned screenshots: on every space, not managed. The empty-space
 # cleanup ignores them (lib/common.sh: destroy_empty_spaces).

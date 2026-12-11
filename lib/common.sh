@@ -122,6 +122,44 @@ fixed_size() {
     esac
 }
 
+# display_rule <app> — the display an app's windows belong on: "first" (at
+# the desk the external display, on the go the built-in one) or "last";
+# nothing for all other apps. place_on_mouse_display looks it up each time a
+# window opens. It replaces yabai's `rule --add … display=first|last`: yabai
+# turns "first" into one fixed display when the rule is added (= when yabai
+# starts), so after switching between laptop and desk the rule pointed at the
+# wrong display, and its move put windows mostly off-screen (desk trace
+# 2026-12-11: a Thunderbird reply window at -1760,580).
+display_rule() {
+    case "$1" in
+        Thunderbird|TextEdit) echo first ;;
+        "SoundID Reference")  echo last ;;
+    esac
+}
+
+# always_maximise <app> <title> — windows that are maximised whenever they
+# open, even on the right display: Thunderbird's compose windows (reply, new
+# message), which otherwise open at the size and place they were last closed
+# at — often the built-in display's size.
+always_maximise() {
+    case "$1|$2" in
+        "Thunderbird|Write: "*) return 0 ;;
+    esac
+    return 1
+}
+
+# window_fully_on_display <window id> <display index> — the whole window lies
+# on that display (1 px tolerance).
+window_fully_on_display() {
+    local d w
+    d=$(yabai -m query --displays --display "$2" 2>/dev/null) || return 1
+    w=$(yabai -m query --windows --window "$1" 2>/dev/null) || return 1
+    jq -e -n --argjson d "$d" --argjson w "$w" '
+        $w.frame as $f | $d.frame as $s
+        | $f.x >= $s.x - 1 and $f.y >= $s.y - 1
+          and $f.x + $f.w <= $s.x + $s.w + 1 and $f.y + $f.h <= $s.y + $s.h + 1' >/dev/null
+}
+
 # center_on_display <window id> <display index> <w> <h> — give the window that
 # size and put it in the middle of the display, where macOS's own "Centre"
 # (ctrl + alt - down) puts it: on the external display the whole frame, on the
