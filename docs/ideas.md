@@ -44,11 +44,6 @@ of from scratch. When one is done, delete it here and say so in the commit.
 - **Audio item**: a tiny CoreAudio listener (default-output and volume
   changes → `sketchybar --trigger`) instead of reading the volume with
   osascript on a `space_refresh` after the output device changed.
-- **`thunderbird_start` could use `create_and_focus_new_space`**: it makes
-  its own space because that script's desktop click used to become a
-  ctrl + click (context menu) while ctrl from `ctrl - b` was held. Since
-  1628640 the click carries no modifiers, so the duplicate could go — try
-  `ctrl - b` with ctrl held at the desk first.
 - **`alt + cmd - d` once moved the mouse to the built-in display** (2026-12-11):
   `quit_script` had just closed the last window of a space on the external
   display, then `alt + cmd - d` on that empty space. Not reproducible since;
@@ -70,3 +65,20 @@ of from scratch. When one is done, delete it here and say so in the commit.
   works; only worth it as a whole (see README, "Kept in mind").
 - **FlashSpace** instead of yabai's scripting addition (SIP stays on, no
   `razpatch`): changes how spaces behave — a different setup, not a fix.
+
+## Decided against (with the reason)
+
+Ideas that were looked at and dropped — kept so the reasoning can be
+revisited instead of rediscovered.
+
+- **`thunderbird_start` using `create_and_focus_new_space`** (2026-12-11).
+  Only two lines are really shared (`yabai -m space --create` + focus the
+  last space). The shared script would add what Thunderbird doesn't need:
+  a desktop click, unhiding *every* hidden app and centring the mouse
+  (`reveal_desktop`) — a side effect on every cold start, while Thunderbird
+  opens on that space right away anyway. It also creates the space on
+  yabai's focused display, whereas `thunderbird_start` first focuses the
+  mouse's display. The old reason (the desktop click became a ctrl + click
+  while `ctrl - b` was held) is gone since 1628640, but these remain.
+  Revisit if `create_and_focus_new_space` ever gets a "no desktop click"
+  option and a "mouse's display" option.

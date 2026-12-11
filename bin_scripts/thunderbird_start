@@ -16,9 +16,11 @@ if ! pgrep -x thunderbird > /dev/null; then
     sketchybar --set front_app icon.color="$COLOR_DIM"
     yabai -m display --focus mouse
     sleep 0.1
-    # create the space here instead of create_and_focus_new_space: that one
-    # clicked the desktop, which opened a context menu while ctrl was held
-    # (its click carries no modifiers since 1628640 — docs/ideas.md)
+    # the space is made here, not with create_and_focus_new_space: that one
+    # also clicks the desktop, unhides every hidden app and centres the mouse
+    # (reveal_desktop) — not needed when Thunderbird opens on the space right
+    # away — and creates it on yabai's focused display, not the mouse's.
+    # (Decided 2026-12-11, see docs/ideas.md "Decided against".)
     yabai -m space --create
     yabai -m space --focus "$(yabai -m query --spaces --display | jq 'map(select(.["is-native-fullscreen"] == false))[-1].index')"
     sleep 0.1
