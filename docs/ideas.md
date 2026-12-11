@@ -26,9 +26,6 @@ of from scratch. When one is done, delete it here and say so in the commit.
 
 ## Small, but needs testing at the desk
 
-- **Audio item**: a tiny CoreAudio listener (default-output and volume
-  changes → `sketchybar --trigger`) instead of reading the volume with
-  osascript on a `space_refresh` after the output device changed.
 - **`alt + cmd - d` once moved the mouse to the built-in display** (2026-12-11):
   `quit_script` had just closed the last window of a space on the external
   display, then `alt + cmd - d` on that empty space. Not reproducible since;
@@ -115,3 +112,14 @@ revisited instead of rediscovered.
   plugin exits early), so removing them saves nothing noticeable and risks a
   stale bar in some case not seen yet. Revisit if the bar flickers or lags
   after a close.
+- **A CoreAudio listener for the audio item** (2026-12-11): a small helper
+  that turns default-output and volume changes into `sketchybar --trigger`.
+  The bar would learn about every device switch at once — today the device
+  name is reread on `space_refresh` / `volume_change`, so a switch without
+  either shows the old device until the next window or space change. It
+  would be the repo's first compiled code: Swift source, a build step and a
+  launch agent running all the time, for a label that's late by seconds at
+  most and never noticed as a problem. Instead the output hotkeys (`fn - #`,
+  `fn + alt - #`) trigger `space_refresh` themselves. Revisit if the bar is
+  seen showing a stale device in practice (plugging in headphones, the
+  Babyface coming and going).
