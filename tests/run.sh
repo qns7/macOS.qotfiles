@@ -28,12 +28,8 @@
 #                  each log ends with "mouse at x,y" (stubs/.mouse.sh)
 # Fake state:      FRONT_APP, PGREP_RUNNING, MOUSE_POS, MOUSE_DISPLAY, AUDIO_OUT,
 #                  AUDIO_DEVICES, VOLUME, YABAI_FAIL, KEYLIGHT_JSON, … (see stubs/)
-# Scenarios:       fixtures/ — base (external display focused), builtin, single
-#                  (laptop only), empty (empty space), fullscreen, fsfocused,
-#                  emptytarget (empty visible space on display 2),
-#                  clamshell (lid closed), leftexternal (display at negative x),
-#                  quicklook (Quick Look panel focused, 0×0 frame),
-#                  staleframe (window on display 2, old frame on display 1)
+# Scenarios:       a folder of fixtures/ (yabai's displays, spaces, windows);
+#                  tests/README.md says what each one holds
 # ─────────────────────────────────────────────────────────────────────────────
 
 TESTS="$(cd "$(dirname "$0")" && pwd)"
@@ -216,6 +212,6 @@ case "${1:-}" in
         [[ "$COMPARE_NEW" == /* ]] || COMPARE_NEW="$REPO/$COMPARE_NEW"
         shift 3
         check_script "$(basename "$COMPARE_NEW")" "$@" ;;
-    ""|-h|--help) sed -n '3,37p' "$0" | sed 's/^# \{0,1\}//' ;;
+    ""|-h|--help) sed -n '3,33p' "$0" | sed 's/^# \{0,1\}//' ;;
     *)       check_script "$@" ;;
 esac

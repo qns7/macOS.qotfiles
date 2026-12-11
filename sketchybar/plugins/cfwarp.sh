@@ -6,7 +6,7 @@ source "$HOME/.config/lib/common.sh"
 
 sleep 3   # give an app a click just started or quit time to show up in (or vanish from) pgrep
 
-STATUS=$(pgrep -x "Cloudflare WARP" && pgrep -x "CloudflareWARP")
+STATUS=$(pgrep -x "Cloudflare WARP")   # the app (its daemon, CloudflareWARP, doesn't decide)
 
 if [ "$STATUS" = "" ]; then
     sketchybar --set cfwarp icon.color="$COLOR_DIM"

@@ -5,7 +5,7 @@
 # Used to look at "the display I'm working on", which isn't always the one
 # yabai considers focused (e.g. right after moving the mouse to another one).
 #
-# Called by: change_and_focus_display, quit_script, ctrl + alt + cmd - e (skhd)
+# Called by: change_and_focus_display, quit_script
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 

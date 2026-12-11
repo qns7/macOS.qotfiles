@@ -2,7 +2,7 @@
 # One check per line: <script (glob allowed)> <scenario> [VAR=value …]
 # EXPECT='regex' / NOT='regex' pin a fixed bug: checked on the new run alone,
 # so they still hold after the fix is committed (the comment above says which).
-# Scenarios: base builtin single empty fullscreen fsfocused clamshell leftexternal (see fixtures/) — and totalmix / soundid (TotalMix FX / SoundID Reference focused on display 2), displayrule (Thunderbird / TextEdit / SoundID windows in the wrong or right place, see lib/common.sh display_rule)
+# Scenarios: the folders in fixtures/ — tests/README.md says what each one holds.
 
 # ── spaces, displays, desktop ──
 bin_scripts/del_empty_spaces empty
