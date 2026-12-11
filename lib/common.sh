@@ -226,16 +226,36 @@ wait_for_modifiers_released() {
 
 # reveal_desktop — click the desktop and unhide hidden apps, so an empty
 # space really shows the desktop instead of keeping a hidden app focused.
-# Keys from the hotkey still held after 2 s: no click (better than hiding
-# every other app).
+# Keys from the hotkey still held after 2 s: click_without_modifiers instead
+# (being tested at the desk since 2026-12-11; if macOS honours it, it can
+# replace the wait altogether).
 reveal_desktop() {
-    wait_for_modifiers_released && cliclick c:.
+    if wait_for_modifiers_released; then
+        cliclick c:.
+    else
+        click_without_modifiers
+    fi
     osascript -e 'tell application "System Events" to set visible of every process whose visible is false to true'
 }
 
 # restart_karabiner_agent — restart Karabiner's user agent. Its launchd name
 # changes between Karabiner versions (…karabiner_console_user_server, now
 # …Karabiner-Console-User-Server-v3), so it is looked up instead of hardcoded.
+# click_without_modifiers — left click at the mouse position whose events
+# carry no modifiers: their own event source (its own modifier state, not the
+# keyboard's) and flags cleared, even while keys are still held.
+click_without_modifiers() {
+    osascript -l JavaScript -e 'ObjC.import("CoreGraphics");
+        var src = $.CGEventSourceCreate($.kCGEventSourceStatePrivate);
+        var loc = $.CGEventGetLocation($.CGEventCreate(null));
+        function post(type) {
+            var e = $.CGEventCreateMouseEvent(src, type, loc, $.kCGMouseButtonLeft);
+            $.CGEventSetFlags(e, 0);
+            $.CGEventPost($.kCGHIDEventTap, e);
+        }
+        post($.kCGEventLeftMouseDown); delay(0.02); post($.kCGEventLeftMouseUp)' > /dev/null 2>&1
+}
+
 restart_karabiner_agent() {
     local label
     label=$(launchctl list | awk 'tolower($3) ~ /karabiner.console.user.server/ { print $3; exit }')
