@@ -529,9 +529,7 @@ scheme per device).
 | scroll-wheel button / three fingers | middle click: open/close tabs, paste in the terminal, … ([MiddleClick](https://github.com/artginzburg/MiddleClick)) |
 | `cmd` + right button | the app's menu at the pointer ([Menuwhere](https://manytricks.com/menuwhere/)) |
 | forward / back buttons | universal forward / back |
-| `alt` + forward / back | smart zoom / `cmd - 0` (often: zoom out) |
 | `alt + cmd` + left / right button | tab to the left / right |
-| `ctrl` + back / forward button | restart yabai / menu bar on/off |
 | `alt` (+ `shift`) + scrolling | faster (horizontal) scrolling |
 | hyper + mouse buttons 2 / 3 | headphone volume (TotalMix FX fader, Karabiner) |
 | three fingers up / down (trackpad) | **Mission Control** / **App Exposé** |

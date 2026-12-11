@@ -23,12 +23,6 @@ of from scratch. When one is done, delete it here and say so in the commit.
 - **SoundID / TotalMix MIDI values**: what `cc 1 1`, `cc 2 1`, `cc 0 127`
   (SoundID) and notes 55 / 57 (TotalMix) switch — for the comments in
   `custom_wake` and `skhd/q1_specific`.
-- **LinearMouse** (`linearmouse/linearmouse.json`, ctrl + button 3): runs
-  `skhd -k 'fn - y'` while ctrl is still held, and skhd ignores it when a
-  `.blacklist` app (iTerm2, Ghostty, …) is in front. `yabai --restart-service`
-  directly would avoid both. (LinearMouse 0.13 rewrote this file into its
-  new format and added `pointer.redirectsToScroll` — maybe the planned
-  DragScroll-like feature; it is off.)
 
 ## Small, but needs testing at the desk
 
@@ -67,6 +61,8 @@ of from scratch. When one is done, delete it here and say so in the commit.
   `cliclick` moves, so `MOUSE_DISPLAY` means where the mouse starts.
 - **DragScroll upstream**: the event-tap re-enable fix (commit 756f4ac) is
   generic — could go to emreyolcu/drag-scroll as a pull request.
+  (LinearMouse 0.13 has `pointer.redirectsToScroll`, maybe a DragScroll-like
+  feature; off in both schemes. Worth a look before any more DragScroll work.)
 
 ## Bigger — probably not worth it now
 
