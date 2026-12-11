@@ -213,20 +213,23 @@ visible_space_is_empty() {
         | jq --argjson d "$1" '[.[] | select(.display == $d and ."is-visible" == true)] | length') == 0 ]]
 }
 
-# wait_for_modifiers_released — wait (at most 1 s) until shift, ctrl, alt and
-# cmd are up. A synthetic click carries the modifiers still held from the
-# hotkey: alt + cmd + click on the desktop hides all other apps, ctrl + click
-# opens the context menu.
+# wait_for_modifiers_released — wait (at most 2 s) until shift, ctrl, alt and
+# cmd are up; fails if they are still held then. A synthetic click carries
+# the modifiers still held from the hotkey: alt + cmd + click on the desktop
+# hides all other apps, ctrl + click opens the context menu. (A fake key-up
+# event instead wouldn't hold: the keyboard still reports the keys as down.)
 wait_for_modifiers_released() {
-    osascript -l JavaScript -e 'ObjC.import("AppKit");
-        for (var i = 0; i < 50 && ($.NSEvent.modifierFlags & 0x1E0000); i++) delay(0.02)' > /dev/null 2>&1
+    [[ $(osascript -l JavaScript -e 'ObjC.import("AppKit"); var i = 0;
+        for (; i < 100 && ($.NSEvent.modifierFlags & 0x1E0000); i++) delay(0.02);
+        i < 100' 2>/dev/null) == true ]]
 }
 
 # reveal_desktop — click the desktop and unhide hidden apps, so an empty
 # space really shows the desktop instead of keeping a hidden app focused.
+# Keys from the hotkey still held after 2 s: no click (better than hiding
+# every other app).
 reveal_desktop() {
-    wait_for_modifiers_released
-    cliclick c:.
+    wait_for_modifiers_released && cliclick c:.
     osascript -e 'tell application "System Events" to set visible of every process whose visible is false to true'
 }
 

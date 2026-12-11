@@ -3,7 +3,8 @@
 # create_and_focus_new_space — add a space on the current display and go there.
 #
 # The new space is the last non-fullscreen space of the display. Clicking its
-# empty desktop and unhiding hidden apps makes sure no hidden app keeps focus.
+# empty desktop and unhiding hidden apps (lib/common.sh: reveal_desktop) makes
+# sure no hidden app keeps focus.
 #
 # Bound to: alt + cmd - w  (skhd/window_space_and_display_management)
 # ─────────────────────────────────────────────────────────────────────────────
@@ -13,6 +14,6 @@ yabai -m space --create
 NEW_SPACE="$(yabai -m query --spaces --display | jq 'map(select(.["is-native-fullscreen"] == false))[-1].index')"
 yabai -m space --focus "${NEW_SPACE}"
 cliclick_focus
-cliclick c:. && sleep 0.1 && osascript -e 'tell application "System Events" to set visible of every process whose visible is false to true'
+reveal_desktop   # waits for alt + cmd to be released before clicking
 sleep 0.1
 sketchybar --trigger space_refresh

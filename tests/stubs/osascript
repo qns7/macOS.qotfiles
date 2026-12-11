@@ -4,5 +4,6 @@ case "$*" in
   *"output volume of"*) echo "${VOLUME:-50}" ;;
   *"frontmost is true"*) echo "${FRONTMOST:-Firefox}" ;;
   *"is running"*) echo "${IS_RUNNING:-true}" ;;
+  *"modifierFlags"*) echo "${MODIFIERS_RELEASED:-true}" ;;   # wait_for_modifiers_released
 esac
 exit 0
