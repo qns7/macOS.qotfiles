@@ -109,6 +109,7 @@ focus_moved() {
 }
 [[ -n "$FRONT_WINDOW_ID" ]] && poll 25 0.02 front_window_gone
 center_cursor_on_display "$CURRENT_DISPLAY_INDEX"
+PLACED=$(display_center "$CURRENT_DISPLAY_INDEX")
 if visible_space_is_empty "$(mouse_display)"; then
     # the quit app was the last one on this space: show the desktop
     sleep 0.37
@@ -119,7 +120,10 @@ else
     # fixed 2 × 0.37 s waits here waited for nothing
     poll 19 0.02 focus_moved
 fi
-safe_cliclick_focus
-
-yabai -m window --focus mouse >/dev/null 2>&1 || true
+# moved on already (the empty-space path takes ~1.5 s — desk trace: you had
+# reopened TextEdit and the mouse was pulled onto it): leave mouse and focus
+if [[ "$(cliclick p: | tr -d '[:space:]')" == "$PLACED" ]]; then
+    safe_cliclick_focus
+    yabai -m window --focus mouse >/dev/null 2>&1 || true
+fi
 sketchybar --trigger space_refresh

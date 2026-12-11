@@ -26,8 +26,13 @@ naming the fix it guards. Tip: `NOT='.'` on any check prints its log.
 1280,720) and follows every `cliclick` move or click; the fake `cliclick_focus`
 moves it to the focused window's centre. `cliclick p`, `mouse_display` and
 `yabai … --display mouse` answer from where it is now (`MOUSE_DISPLAY` only
-says where it starts). Every log ends with `mouse at x,y`, so where the mouse
+says where it starts). `MOUSE_USER_MOVE='N:x,y'` plays the user: the mouse
+is at x,y when the script reads it the Nth time. Every log ends with `mouse at x,y`, so where the mouse
 ends up can be pinned: `EXPECT='^mouse at 3460,603$'`.
+
+**Windows that go away:** once the log contains `YABAI_AFTER` (e.g.
+`'cmd - q'`), the windows in `YABAI_GONE` (ids) are gone and `YABAI_FOCUS`
+(an id) has the focus (`stubs/.windows.sh`).
 
 | Path | What |
 |---|---|
