@@ -829,7 +829,7 @@ it does and who calls it.
 | `macos_background_noise` | start / stop a rain recording as background noise |
 | `yt-clip.sh` | download the clipboard URL with yt-dlp in a self-closing iTerm window |
 | `qdl`, `update_qobuz_env` | Qobuz command-line tool and the refresh of its settings |
-| `thunderbird_start` | open Thunderbird on a fresh space of the first display, or jump to it |
+| `thunderbird_start` | open Thunderbird on a fresh space of the mouse's display, or jump to it |
 | `threema_start` | open Threema, or focus it |
 | `quit_all_apps.applescript` | quit every app with a window, Finder and Keysmith stay (`qaa`) |
 | `paste_shortened_url.applescript` | replace a URL on the clipboard with a TinyURL link |

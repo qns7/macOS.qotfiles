@@ -1,6 +1,6 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────────────────────────
-# thunderbird_start — open Thunderbird on a fresh space of the first display,
+# thunderbird_start — open Thunderbird on a fresh space of the mouse's display,
 #                     or jump to its main window if it's already running.
 #
 # On a cold start the app name in sketchybar is dimmed until Thunderbird is
@@ -14,7 +14,7 @@ source "$HOME/.config/lib/common.sh"
 
 if ! pgrep -x thunderbird > /dev/null; then
     sketchybar --set front_app icon.color="$COLOR_DIM"
-    yabai -m display --focus first
+    yabai -m display --focus mouse
     sleep 0.1
     # create the space here instead of create_and_focus_new_space: that one
     # clicks the desktop, which opens a context menu while ctrl is held

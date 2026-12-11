@@ -34,6 +34,7 @@ bin_scripts/place_on_mouse_display base YABAI_WINDOW_ID=503
 bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=950
 bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=951
 bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=952
+bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=952 MOUSE_DISPLAY=2
 bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=953
 bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=954
 bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=955

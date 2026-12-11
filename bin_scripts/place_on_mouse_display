@@ -22,11 +22,14 @@
 # (yabai's application_launched comes only after the first window, so it
 # can't be used to note the display — desk trace 2026-12-10.)
 #
-# Apps in lib/common.sh display_rule (Thunderbird, TextEdit → first display,
-# SoundID Reference → last) go to that display whenever a window opens,
-# looked up at that moment: once the app has placed it, a window that isn't
-# wholly on that display goes there maximised; compose windows in
-# always_maximise are maximised there every time.
+# Apps in lib/common.sh display_rule (TextEdit → first display, SoundID
+# Reference → last) go to that display whenever a window opens, looked up at
+# that moment: once the app has placed it, a window that isn't wholly on that
+# display goes there maximised.
+#
+# Windows in lib/common.sh always_maximise (Thunderbird's compose windows) go
+# maximised to the display the mouse was on when they appeared — the one with
+# the window you pressed cmd - r in.
 #
 # Windows of apps that are already running (any app, no list): left where
 # the app puts them, unless not wholly on any display — then maximised on
@@ -121,11 +124,16 @@ if [[ $FRESH != true && -z "$FIXED" ]]; then
     [[ $(jq -r '.subrole == "AXStandardWindow" and (."is-sticky" | not) and (."is-floating" | not)' <<<"$WIN") == true ]] || exit 0
     has_yabai_rule && exit 0
     wait_until_placed > /dev/null || exit 0
-    window_fully_on_any_display "$ID" && exit 0
+    TITLE=$(yabai -m query --windows --window "$ID" 2>/dev/null | jq -r '.title') || exit 0
     TARGET=""
-    for d in $(yabai -m query --displays 2>/dev/null | jq -r '.[].index'); do
-        window_on_display "$ID" "$d" && { TARGET=$d; break; }
-    done
+    if always_maximise "$APP" "$TITLE"; then
+        TARGET=$MOUSE_DISPLAY       # compose windows: where the mouse was
+    else
+        window_fully_on_any_display "$ID" && exit 0
+        for d in $(yabai -m query --displays 2>/dev/null | jq -r '.[].index'); do
+            window_on_display "$ID" "$d" && { TARGET=$d; break; }
+        done
+    fi
     [[ -n "$TARGET" ]] || TARGET=$MOUSE_DISPLAY
     [[ -n "$TARGET" ]] || exit 0
     if ! window_on_display "$ID" "$TARGET"; then
