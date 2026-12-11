@@ -59,6 +59,8 @@ bin_scripts/open_or_focus base ARGS=Notes
 bin_scripts/open_or_focus base ARGS='"Visual Studio Code"' EXPECT='^yabai -m window --focus 546$' NOT='to activate'
 bin_scripts/open_or_focus base ARGS=Pages IS_RUNNING=false
 bin_scripts/quit_script base FRONT_APP=Firefox
+# desk trace 2026-12-11: the quit window goes, macOS focuses Claude — no fixed 0.37 s waits, mouse follows the focus
+bin_scripts/quit_script base FRONT_APP=Firefox YABAI_AFTER='cmd - q' YABAI_GONE=503 YABAI_FOCUS=705 NOT='^sleep 0\.37$' EXPECT='^cliclick_focus' EXPECT='^mouse at 1280,720$'
 bin_scripts/quit_script builtin FRONT_APP=Finder
 bin_scripts/quit_script base FRONT_APP=LogiTune
 bin_scripts/quit_script base FRONT_APP=Thunderbird

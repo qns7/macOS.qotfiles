@@ -3,7 +3,7 @@
 echo "yabai $*" >> "$LOG"
 [[ "$1 $2" == "-m query" ]] || { [[ -n "${YABAI_FAIL:-}" && "$*" == *"$YABAI_FAIL"* ]] && exit 1; exit 0; }
 what=$3 flag=${4:-} sel=${5:-}
-D=$(cat "$FIX/displays.json"); S=$(cat "$FIX/spaces.json"); W=$(cat "$FIX/windows.json")
+D=$(cat "$FIX/displays.json"); S=$(cat "$FIX/spaces.json"); source "$(dirname "$0")/.windows.sh"; W=$(fake_windows)
 focused_display() { jq -r '.[] | select(."has-focus") | .index' <<<"$D"; }
 resolve_display() { # selector -> index
   case "$1" in
