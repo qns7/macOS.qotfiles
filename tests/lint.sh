@@ -12,6 +12,7 @@
 #      a plain -100 is read as "100 to the left", which breaks on a display
 #      at negative coordinates
 #   4. JSON and plist files parse
+#   5. no $(yabai … | jq …) || … — that || tests jq, not yabai
 #
 # Exit 1 if anything fails. Works with macOS's /bin/bash 3.2.
 # ─────────────────────────────────────────────────────────────────────────────
@@ -109,6 +110,39 @@ if command -v plutil > /dev/null; then
     for f in $(git ls-files '*.plist'); do plutil -lint -s "$f" || fail "plist $f"; done
 fi
 done_check "JSON / plist files parse"
+
+# ── 5. yabai's exit status hidden behind jq ─────────────────────────────────
+# x=$(yabai -m query … | jq …) || exit — the || sees jq's status, 0 even on
+# empty input, not yabai's "could not locate window": a window that has
+# closed slips through (place_on_mouse_display, review 2026-12-11). Ask
+# yabai on its own first, then jq. jq -e (status from the result) is fine.
+bad=$(git ls-files bin_scripts skhd sketchybar lib | python3 -c '
+import re, sys
+for path in sys.stdin.read().split():
+    for n, line in enumerate(open(path, errors="replace"), 1):
+        if line.lstrip().startswith("#"):
+            continue
+        for m in re.finditer(r"\$\(\s*yabai\b", line):
+            i, depth, quote = m.end(), 1, None       # find the matching ")"
+            while i < len(line) and depth:
+                ch = line[i]
+                if quote:
+                    if ch == quote: quote = None
+                elif ch in "\"\x27": quote = ch
+                elif ch == "(": depth += 1
+                elif ch == ")": depth -= 1
+                i += 1
+            body, rest = line[m.end():i - 1], line[i:]
+            if (re.search(r"\|\s*jq\b", body)
+                    and not re.search(r"\|\s*jq\b[^|\x27]*\s(-[a-z]*e[a-z]*|--exit-status)\b", body)
+                    and re.match(r"\"?\s*\|\|", rest)):
+                print(f"{path}:{n}: {line.strip()[:150]}")
+')
+if [[ -n "$bad" ]]; then
+    while IFS= read -r line; do echo "FAIL  \$(yabai … | jq …) || checks jq, not yabai: $line"; done <<< "$bad"
+    failed=1 section=1
+fi
+done_check "yabai's exit status not hidden behind jq"
 
 (( failed )) && { echo "── lint: FAILED"; exit 1; }
 echo "── lint: all checks passed"
