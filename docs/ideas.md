@@ -6,11 +6,11 @@ of from scratch. When one is done, delete it here and say so in the commit.
 
 ## Needs me first
 
-- **Remove `ctrl + alt + cmd - e`** (`skhd/window_space_and_display_management`),
-  the old workaround for `alt + cmd - e` on empty spaces, once `alt + cmd - e`
-  has proven itself (fixed 2026-12-10/11). It still has the old emptiness check
-  (counts invisible windows) and a plain `cliclick c:.` while ctrl + alt + cmd
-  are held (= ctrl + click). Then `python3 tools/hotkeys_doc.py`.
+- **Delete the `ctrl + alt + cmd - e` note** (`skhd/window_space_and_display_management`).
+  The old workaround for `alt + cmd - e` on empty spaces is switched off
+  (`: return`, 2026-12-11); the note under it records the fix and the old
+  command. Once `alt + cmd - e` has proven itself, delete the line and the
+  note, then `python3 tools/hotkeys_doc.py`.
 
 - **TotalMix over MIDI/OSC instead of its window.** `custom_wake` runs
   `tmx_hotkey f6`: open TotalMix FX, wait 1.37 s, press F6, quit it.

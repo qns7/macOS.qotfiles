@@ -122,7 +122,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl + alt + cmd - w` | elsewhere | `move_current_app_to_new_space_and_focus` |
 | `alt + cmd - d` |  | next fullscreen space, or remove empty spaces |
 | `alt + cmd - e` |  | other display (release the keys quickly: clashes with drag-scrolling) |
-| `ctrl + alt + cmd - e` |  | `trap 'yabai -m config mouse_follows_focus off' EXIT; yabai -m confi…` |
+| `ctrl + alt + cmd - e` |  | off since 2026-12-11: old workaround, see the NOTE under it in skhd/window_space_and_display_management |
 
 ## ctrl layer: apps and tools (`skhd/ctrl_hotkeys`)
 
