@@ -108,8 +108,14 @@ bin_scripts/close_window base YABAI_AFTER='cmd - w' YABAI_GONE=503 YABAI_FOCUS=7
 bin_scripts/close_window base MOUSE_POS=400,300 NOT='^cliclick_focus' EXPECT='^mouse at 400,300 \(not moved\)$' EXPECT='^sketchybar --trigger space_refresh$'
 # you moved the mouse before the window was gone: not pulled back
 bin_scripts/close_window base YABAI_AFTER='cmd - w' YABAI_GONE=503 YABAI_FOCUS=705 MOUSE_POS=400,300 MOUSE_USER_MOVE=2:100,100 NOT='^cliclick_focus' EXPECT='^mouse at 100,100$'
-# a window yabai doesn't list: can't watch it go — the old 0.37 s wait, then mouse and focus as before
-bin_scripts/close_window base YABAI_AFTER='query --windows --window' EXPECT='^sleep 0\.37$' EXPECT='^cliclick_focus' EXPECT='^yabai -m window --focus mouse$'
+# a window yabai doesn't list: can't watch it go — the old 0.37 s wait; no window has the focus
+# afterwards, so (like quit_script) the mouse stays on this display: its centre, the window under it
+bin_scripts/close_window base YABAI_AFTER='query --windows --window' EXPECT='^sleep 0\.37$' NOT='^cliclick_focus' EXPECT='^mouse at 1280,720$' EXPECT='^yabai -m window --focus mouse$'
+# B5 (desk decision 2026-12-11: like quit_script): the focus went to the other display's window —
+# mouse stays on this display (centre), focus to the window under it; never pulled over to 806
+bin_scripts/close_window base YABAI_AFTER='cmd - w' YABAI_GONE=503 YABAI_FOCUS=806 MOUSE_POS=400,300 NOT='^cliclick_focus' EXPECT='^mouse at 1280,720$' EXPECT='^yabai -m window --focus mouse$'
+# …and the closed window was the last one on this space: the desktop (unhide), not the other display
+bin_scripts/close_window base YABAI_AFTER='cmd - w' YABAI_GONE='503 705 279 980 874 860 749' YABAI_FOCUS=806 MOUSE_POS=400,300 NOT='^cliclick_focus' EXPECT='^mouse at 1280,720$' EXPECT='if \(app\.hidden\) app\.unhide'
 bin_scripts/tmx_hotkey base ARGS=f6
 
 # ── wake-up, audio, media ──
