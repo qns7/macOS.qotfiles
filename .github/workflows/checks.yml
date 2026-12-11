@@ -1,6 +1,9 @@
 # Server-side safety net for this public repo: runs on every push and pull
 # request, also when the local pre-commit hook was skipped or isn't set up.
 #   tests/lint.sh — bash -n, shellcheck, launchd PATH, cliclick, JSON/plist
+#   tests/run.sh --suite — every script against fake yabai / cliclick / …;
+#                  here old = new, so what counts are the pinned EXPECT / NOT
+#                  rules: a fixed bug that comes back fails the push (~70 s)
 #   gitleaks      — secrets and private data in the whole history (.gitleaks.toml)
 name: checks
 
@@ -26,5 +29,9 @@ jobs:
           shellcheck --version | sed -n 2p
       - name: Static checks
         run: tests/lint.sh
+      - name: Pinned behaviour (tests/suite.txt)
+        # the runner's home has no ~/bin or ~/.config: nothing real is reachable
+        # (checked locally with an empty HOME: same 233 checks, 76 expectations)
+        run: /bin/bash tests/run.sh --suite
       - name: Secret scan
         run: gitleaks git --no-banner --redact --config .gitleaks.toml .
