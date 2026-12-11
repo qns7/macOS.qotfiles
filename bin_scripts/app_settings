@@ -121,6 +121,7 @@ class Files:
     onto another unit swaps the old serial for the new one inside the files."""
 
     def __init__(self, name, folder, pattern, why="", process=None):
+        # folder: relative to the home folder, or absolute (/Library/…)
         self.name, self.folder, self.pattern, self.why = name, os.path.join(HOME, folder), pattern, why
         self.process = process or name
         self.file = os.path.join(OUT, name)
@@ -137,7 +138,11 @@ class Files:
         return len(files)
 
     def restore(self):
-        os.makedirs(self.folder, exist_ok=True)
+        # The app creates its folder on its first start (/Library/… is not
+        # ours to create), and the device file below needs that start anyway.
+        if not os.path.isdir(self.folder):
+            print(f"  skipped: no {self.folder} yet — start {self.name} once with the interface connected, then restore again")
+            return
         # The device file (<serial> in its name) goes first: on another unit of
         # the same interface its serial differs, and the old one is also
         # inside the files (<BabyfacePro71967317>, "Babyface Pro (71967317)"),
@@ -169,6 +174,23 @@ class Files:
             else:
                 shutil.copy2(f, target)
 
+TOTALMIX_ALL_USERS = "/Library/Application Support/RME TotalMix FX"
+
+
+def totalmix_folder():
+    """Where TotalMix FX really keeps its files. It reads rme.totalmix.main.xml
+    in /Library first: AllUsersPath=1 there (as on this Mac) means
+    everything lives in /Library/…; otherwise in ~/Library/…. The other
+    folder can hold a stale copy that TotalMix never reads again."""
+    try:
+        with open(os.path.join(TOTALMIX_ALL_USERS, "rme.totalmix.main.xml"), "rb") as f:
+            if re.search(rb'e="AllUsersPath"\s+v="1"', f.read()):
+                return TOTALMIX_ALL_USERS
+    except OSError:
+        pass
+    return "Library/Application Support/RME TotalMix FX"
+
+
 # ── the apps ────────────────────────────────────────────────────────────────
 APPS = [
     Domain("AltTab", "com.lwouis.alt-tab-macos", why="window switcher (incl. its shortcuts)"),
@@ -195,7 +217,7 @@ APPS = [
     JsonFile("Handy", "Library/Application Support/com.pais.handy/settings_store.json",
              ["settings.post_process_api_keys", "settings.whats_new_last_seen_version", "settings.onboarding_completed"],
              why="speech to text — minus API keys (history and recordings stay on the Mac)"),
-    Files("TotalMix", "Library/Application Support/RME TotalMix FX", "*.xml",
+    Files("TotalMix", totalmix_folder(), "*.xml",
           why="Babyface mixer state, presets and preferences", process="TotalmixFX"),
 ]
 
