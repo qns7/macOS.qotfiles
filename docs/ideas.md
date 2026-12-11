@@ -35,11 +35,6 @@ of from scratch. When one is done, delete it here and say so in the commit.
 - **The bar refreshes in `close_window`** (one right away, one 1.73 s later)
   may be redundant: yabai's `window_destroyed` signal already triggers
   `space_refresh`. Check at the desk that the bar is right without them.
-- **Remaining `skhd -k` bounces** whose target is a longer command line
-  (`alt + cmd - #`, `ctrl - down`, …) were kept so the command exists once;
-  a small script per command would allow direct calls there too. (These
-  bounces happen inside skhd, so the `.blacklist` doesn't matter for them:
-  in a blacklisted app the original key doesn't fire either.)
 - **Audio item**: a tiny CoreAudio listener (default-output and volume
   changes → `sketchybar --trigger`) instead of reading the volume with
   osascript on a `space_refresh` after the output device changed.
@@ -108,3 +103,15 @@ revisited instead of rediscovered.
   The option exists because these apps' first window isn't found reliably
   on launch, so "wait for a window" is exactly the condition that's flaky
   here. Revisit if a cold start of either misbehaves — trace it first.
+- **Remaining `skhd -k` bounces → direct calls** (2026-12-11). Four are
+  left: `alt + cmd - #` / `alt + cmd - +` → `fn + alt - #` (MacBook speakers
+  at 50 %), `ctrl + alt - e` → `ctrl - down` (Karabiner window 1800 × 1131,
+  centred), `ctrl + alt - t` → `ctrl + alt - down` (Trash window centred),
+  and `fn - space` → `space` (on purpose: OBS's `space` block applies).
+  Each costs one extra `skhd -k` process (~10–20 ms), and the `.blacklist`
+  doesn't break them (the original key doesn't fire there either). Direct
+  calls would need a script per command or the command line twice — the
+  bounces exist to avoid exactly that. Revisit if a bounce misbehaves, e.g.
+  when its target key gets an app-specific variant. (Seen on the way:
+  `ctrl - down` and `fn - k` run the same command but wait 0.73 s vs.
+  0.37 s before centring.)
