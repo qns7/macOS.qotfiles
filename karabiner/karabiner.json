@@ -707,15 +707,6 @@
                 {
                     "identifiers": {
                         "is_keyboard": true,
-                        "product_id": 2090,
-                        "vendor_id": 1118
-                    },
-                    "ignore": true,
-                    "manipulate_caps_lock_led": false
-                },
-                {
-                    "identifiers": {
-                        "is_keyboard": true,
                         "product_id": 258,
                         "vendor_id": 13364
                     },
