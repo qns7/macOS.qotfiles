@@ -6,6 +6,12 @@ of from scratch. When one is done, delete it here and say so in the commit.
 
 ## Needs me first
 
+- **Remove `ctrl + alt + cmd - e`** (`skhd/window_space_and_display_management`),
+  the old workaround for `alt + cmd - e` on empty spaces, once `alt + cmd - e`
+  has proven itself (fixed 2026-12-10/11). It still has the old emptiness check
+  (counts invisible windows) and a plain `cliclick c:.` while ctrl + alt + cmd
+  are held (= ctrl + click). Then `python3 tools/hotkeys_doc.py`.
+
 - **TotalMix over MIDI/OSC instead of its window.** `custom_wake` runs
   `tmx_hotkey f6`: open TotalMix FX, wait 1.37 s, press F6, quit it.
   TotalMix already listens to MIDI and OSC (`FollowMIDI`, `FollowOSC1` in
@@ -44,14 +50,21 @@ of from scratch. When one is done, delete it here and say so in the commit.
 - **Audio item**: a tiny CoreAudio listener (default-output and volume
   changes → `sketchybar --trigger`) instead of reading the volume with
   osascript on a `space_refresh` after the output device changed.
-- **`change_and_focus_display`**: if the other display's window doesn't cover
-  its centre, the focus stays on the old display and `cliclick_focus` moves
-  the mouse back there (Gemini, F19(5)). A fix (focus the display under the
-  mouse first) changes how the jump feels — try it at the desk.
+- **`thunderbird_start` could use `create_and_focus_new_space`**: it makes
+  its own space because that script's desktop click used to become a
+  ctrl + click (context menu) while ctrl from `ctrl - b` was held. Since
+  1628640 the click carries no modifiers, so the duplicate could go — try
+  `ctrl - b` with ctrl held at the desk first.
+- **`alt + cmd - d` once moved the mouse to the built-in display** (2026-12-11):
+  `quit_script` had just closed the last window of a space on the external
+  display, then `alt + cmd - d` on that empty space. Not reproducible since;
+  if it comes back, record a trace (mouse, focus, spaces) before changing
+  `cycle_fullscreens_or_del_empty_spaces`.
 - **Assertions in the test kit**: `tests/run.sh` proves old == new; a few
   expected-output checks (space_info on `clamshell`, open_or_focus for a
   two-word app, close_soundid with another app in front) would keep fixed bugs
-  fixed even when both versions change.
+  fixed even when both versions change. Also: the fake mouse doesn't follow
+  `cliclick` moves, so `MOUSE_DISPLAY` means where the mouse starts.
 - **DragScroll upstream**: the event-tap re-enable fix (commit 756f4ac) is
   generic — could go to emreyolcu/drag-scroll as a pull request.
 
