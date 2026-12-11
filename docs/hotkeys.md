@@ -14,7 +14,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `alt - delete` |  | delete the word to the right |
 | `cmd - delete` |  | delete to the end of the line |
 | `mute` |  | `SwitchAudioSource -m toggle` |
-| `fn - 0x2A` |  | fn + # : output to SoundID Reference |
+| `fn - 0x2A` |  | fn + # : output to SoundID Reference (the bar learns the new device at once) |
 | `fn + alt - 0x2A` |  | fn + alt + # : MacBook speakers at 50 % |
 | `alt + cmd - 0x2A` |  | alt + cmd + # : the same |
 | `alt + cmd - 0x1E` |  | alt + cmd + + : the same |

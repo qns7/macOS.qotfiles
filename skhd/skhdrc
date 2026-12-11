@@ -41,8 +41,8 @@ cmd - delete : skhd -k "shift + cmd - right"; skhd -k "delete"   # delete to the
 
 # ── audio ───────────────────────────────────────────────────────────────────
 mute : SwitchAudioSource -m toggle
-fn - 0x2A : SwitchAudioSource -s "SoundID Reference"   # fn + # : output to SoundID Reference
-fn + alt - 0x2A : SwitchAudioSource -s "MacBook Pro Speakers"; sleep 0.37; osascript -e "set volume output volume 50"   # fn + alt + # : MacBook speakers at 50 %
+fn - 0x2A : SwitchAudioSource -s "SoundID Reference"; sketchybar --trigger space_refresh   # fn + # : output to SoundID Reference (the bar learns the new device at once)
+fn + alt - 0x2A : SwitchAudioSource -s "MacBook Pro Speakers"; sleep 0.37; osascript -e "set volume output volume 50"; sketchybar --trigger space_refresh   # fn + alt + # : MacBook speakers at 50 %
 alt + cmd - 0x2A : skhd -k "fn + alt - 0x2A"   # alt + cmd + # : the same
 alt + cmd - 0x1E : skhd -k "fn + alt - 0x2A"   # alt + cmd + + : the same
 
