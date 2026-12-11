@@ -26,12 +26,6 @@ of from scratch. When one is done, delete it here and say so in the commit.
 
 ## Small, but needs testing at the desk
 
-- **`open_or_focus` on an app that runs without a window** (TextEdit after
-  its last window was closed): it only activates the app, no window
-  appears, and focus falls straight back to the window under the mouse
-  (desk trace 2026-12-11, 15:45:37 and 15:46:58: focus "none", 0.2 s later
-  Claude again). `open -a` sends a reopen event, which makes most apps show
-  a new or "open" window — maybe use that for this case. Trace first.
 - **The bar refreshes in `close_window`** (one right away, one 1.73 s later)
   may be redundant: yabai's `window_destroyed` signal already triggers
   `space_refresh`. Check at the desk that the bar is right without them.
