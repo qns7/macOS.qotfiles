@@ -31,6 +31,10 @@ safe_cliclick_focus() {
     fi
 }
 
+# app_stopped <process> — for the restarts below: start it again only once the
+# old process is really gone (instead of a fixed wait)
+app_stopped() { ! app_running "$1"; }
+
 # ── quit ────────────────────────────────────────────────────────────────────
 case "$CURRENT_APP_ALT" in
     "Finder")                                # close the window, Finder stays
@@ -73,13 +77,13 @@ case "$CURRENT_APP_ALT" in
     "Mouseless")                             # restart instead of quit
         FRONT_WINDOW_ID=""                   # no window of its own (yabai shows another app's)
         killall mouseless &> /dev/null
-        sleep 2
+        poll 60 0.05 app_stopped mouseless   # at most 3 s (was a fixed 2 s)
         open_or_focus "Mouseless"
         ;;
     "AltTab")                                # restart instead of quit
         FRONT_WINDOW_ID=""                   # no window of its own (yabai shows another app's)
         killall AltTab &> /dev/null
-        sleep 1
+        poll 60 0.05 app_stopped AltTab      # at most 3 s (was a fixed 1 s)
         open_or_focus "AltTab"
         ;;
     *)
