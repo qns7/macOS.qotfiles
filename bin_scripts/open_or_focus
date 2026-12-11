@@ -132,9 +132,20 @@ focus_window() {
 }
 
 # open_watched — `open -a` the app; a one-shot yabai signal focuses the first
-# window it creates and moves the mouse onto it
+# window it creates and moves the mouse onto it.
+# The signal doesn't wait for ever: a menu-bar app (AltTab after ctrl + shift
+# - a, AltTab / Mouseless restarted by quit_script or custom_wake) opens no
+# window, and the signal then waited for its next one — hours later, pulling
+# focus and mouse (desk trace 2026-12-11: still there after 4 minutes). It's
+# removed as soon as lsappinfo calls the app a menu-bar app (≤ 5 s), else
+# after 20 s — unless a newer call has put up its own signal meanwhile.
+ONCE_OWNER=/tmp/open_or_focus.once
+is_menu_bar_app() {
+    [[ "$(lsappinfo info -only ApplicationType -app "${YABAI_NAMES[0]}" 2>/dev/null)" == *'"UIElement"'* ]]
+}
 open_watched() {
     yabai -m signal --remove "open_or_focus_once" 2>/dev/null
+    echo $$ > "$ONCE_OWNER"
     # shellcheck disable=SC2016  # $YABAI_WINDOW_ID is filled in by yabai when the signal fires
     yabai -m signal --add \
         event=window_created \
@@ -145,7 +156,15 @@ open_watched() {
                 yabai -m window --focus $YABAI_WINDOW_ID; \
                 $HOME/bin/cliclick_focus $YABAI_WINDOW_ID'
     # app not found: don't leave the signal waiting for the next window
-    open -a "$APP" || yabai -m signal --remove "open_or_focus_once" 2>/dev/null
+    if ! open -a "$APP"; then
+        yabai -m signal --remove "open_or_focus_once" 2>/dev/null
+        return
+    fi
+    (
+        poll 10 0.5 is_menu_bar_app || sleep 15
+        [[ "$(cat "$ONCE_OWNER" 2>/dev/null)" == "$$" ]] \
+            && yabai -m signal --remove "open_or_focus_once" 2>/dev/null
+    ) &
 }
 
 # is_regular_app — a normal app with a Dock icon, not a menu-bar app (AltTab,
