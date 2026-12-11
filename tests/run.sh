@@ -24,6 +24,8 @@
 #                  (no line may match), both repeatable, grep -E on the new log —
 #                  they hold whatever old vs. new says, so a fixed bug stays fixed
 #                  after its commit. A miss prints FAIL and the new log.
+# Fake mouse:      starts at MOUSE_POS, follows cliclick moves and cliclick_focus;
+#                  each log ends with "mouse at x,y" (stubs/.mouse.sh)
 # Fake state:      FRONT_APP, PGREP_RUNNING, MOUSE_POS, MOUSE_DISPLAY, AUDIO_OUT,
 #                  AUDIO_DEVICES, VOLUME, YABAI_FAIL, KEYLIGHT_JSON, … (see stubs/)
 # Scenarios:       fixtures/ — base (external display focused), builtin, single
@@ -69,7 +71,7 @@ prep() {
 
 check_script() {
     local file=$1 scen=$2; shift 2
-    local args="" old="$file" oldargs="" kv v a rc name re result=0
+    local args="" old="$file" oldargs="" kv v a rc name re result=0 start_pos=1280,720
     local -a expects=() nots=() envs=()
     for kv in "$@"; do
         case $kv in
@@ -78,6 +80,7 @@ check_script() {
             OLDARGS=*) oldargs=${kv#OLDARGS=} ;;
             EXPECT=*)  expects+=("${kv#EXPECT=}"); continue ;;
             NOT=*)     nots+=("${kv#NOT=}"); continue ;;
+            MOUSE_POS=*) start_pos=${kv#MOUSE_POS=} ;;
         esac
         envs+=("$kv")
     done
@@ -101,7 +104,7 @@ check_script() {
     done
 
     for v in old new; do
-        : > "$WORK/$v.log"
+        : > "$WORK/$v.log"; rm -f "$WORK/$v.log.mouse"   # fake mouse back at MOUSE_POS
         rm -rf "$WORK/tmp" && mkdir -p "$WORK/tmp"   # each version starts with an empty /tmp
         if [[ ! -s "$WORK/$v/$name" ]]; then echo "(no $v version)" > "$WORK/$v.log"; continue; fi
         if [[ $v == old && "$old" != "$file" ]]; then a=$oldargs; else a=$args; fi
@@ -115,6 +118,7 @@ check_script() {
         # wait for background jobs the script started (they keep writing to the log)
         for _ in $(seq 1 300); do pgrep -f "$WORK/$v/$name" > /dev/null || break; sleep 0.1; done
         echo "exit $rc" >> "$WORK/$v.log"
+        echo "mouse at $(cat "$WORK/$v.log.mouse" 2>/dev/null || echo "$start_pos (not moved)")" >> "$WORK/$v.log"
     done
 
     actions() { grep -vE '^(yabai -m query|pgrep |sketchybar --query|cliclick p|SwitchAudioSource -c|mouse_display)' "$1"; }
@@ -212,6 +216,6 @@ case "${1:-}" in
         [[ "$COMPARE_NEW" == /* ]] || COMPARE_NEW="$REPO/$COMPARE_NEW"
         shift 3
         check_script "$(basename "$COMPARE_NEW")" "$@" ;;
-    ""|-h|--help) sed -n '3,35p' "$0" | sed 's/^# \{0,1\}//' ;;
+    ""|-h|--help) sed -n '3,37p' "$0" | sed 's/^# \{0,1\}//' ;;
     *)       check_script "$@" ;;
 esac
