@@ -10,7 +10,9 @@ of from scratch. When one is done, delete it here and say so in the commit.
   The old workaround for `alt + cmd - e` on empty spaces is switched off
   (`: return`, 2026-12-11); the note under it records the fix and the old
   command. Once `alt + cmd - e` has proven itself, delete the line and the
-  note, then `python3 tools/hotkeys_doc.py`.
+  note, then `python3 tools/hotkeys_doc.py`. Desk trace 2026-12-11 (review):
+  10 of 11 jumps onto an empty space gave the target display the focus
+  within 0.3–0.5 s (the one miss: see "Small" below) — ready when you are.
 
 - **TotalMix over MIDI/OSC instead of its window.** `custom_wake` runs
   `tmx_hotkey f6`: open TotalMix FX, wait 1.37 s, press F6, quit it.
@@ -20,65 +22,34 @@ of from scratch. When one is done, delete it here and say so in the commit.
   recall, one `sendmidi` line would do it — no window, ~1.5 s faster, no
   mouse moves. **Blocked on:** what F6 does in TotalMix (and which MIDI note
   / OSC address does the same).
-- **`ctrl + cmd - w` when the next window is on the other display**
-  (review 2026-12-11, B5). After a close, macOS makes the app's next
-  window key — for Firefox or Finder possibly one on the other display.
-  `close_window` then moves the mouse (and so the focus) there;
-  `quit_script` deliberately doesn't (`safe_cliclick_focus`: only follow
-  the focus if it stayed on the display you started on). Reproduced in the
-  test kit: `close_window base YABAI_AFTER='cmd - w' YABAI_GONE=503
-  YABAI_FOCUS=806` ends with the mouse on display 2. **Blocked on:** which
-  you want for closing a window — follow the app (now) or stay on this
-  display (like quitting). If "stay": reuse `safe_cliclick_focus` and pin
-  it like quit_script's check in `tests/suite.txt`.
 - **SoundID / TotalMix MIDI values**: what `cc 1 1`, `cc 2 1`, `cc 0 127`
   (SoundID) and notes 55 / 57 (TotalMix) switch — for the comments in
   `custom_wake` and `skhd/q1_specific`.
 
 ## Small, but needs testing at the desk
 
-- **`alt + cmd - d` once moved the mouse to the built-in display** (2026-12-11):
-  `quit_script` had just closed the last window of a space on the external
-  display, then `alt + cmd - d` on that empty space. Not reproducible since;
-  if it comes back, record a trace (mouse, focus, spaces) before changing
-  `cycle_fullscreens_or_del_empty_spaces`.
-  A likely cause (review 2026-12-11, B7): on an empty space yabai's
-  *focused* display can stay the old one (47c0fae's trace, taken before
-  reveal_desktop's modifier-free click — may no longer hold). Then
-  `cliclick_focus` without a window goes to the centre of the wrong
-  display, `alt + cmd - w` (`create_and_focus_new_space`) makes the space
-  there and `alt + cmd - 1 / 2` (`yabai_space_on_display`) cycle its spaces
-  — all three work on yabai's focused display, not the mouse's. Test kit:
-  `create_and_focus_new_space base MOUSE_POS=3460,603` focuses space 3 on
-  display 1. Trace (read-only, every 30 ms): `yabai -m query --displays
-  --display` and `--display mouse` indices, focused window, front app,
-  mouse; press `alt + cmd - e` onto an empty space, wait 2 s, then
-  `alt + cmd - w` / `alt + cmd - d`. Fix only if the trace shows it: pass
-  `mouse` as the display selector.
-- **`ctrl - down` / `fn - k` on the built-in display** (review 2026-12-11,
-  B6). Both first `--move abs:0:0`: yabai's abs coordinates are global, so
-  0,0 is the primary display — at the desk the external one. A window on
-  the built-in screen jumps to the external display before it is sized
-  and centred there. On the laptop alone it's right. Trace while pressing
-  `ctrl - down` on a window on the built-in display at the desk; if
-  unintended, move to the window's own display's origin
-  (`yabai -m query --displays --display` frame).
-- **open_or_focus's one-shot signal never expires** (review 2026-12-11,
-  B8). `open_or_focus_once` (focus the first window of a just-opened app)
-  is removed when it fires, when `open -a` fails, or by the next cold
-  start. Menu-bar apps opened through it (AltTab, Mouseless) open no
-  window, so it stays and would focus that app's next window_created,
-  whenever it comes. Its app filter is also unanchored (`[cC][oO][dD][eE]`
-  matches "Xcode"). Not seen in practice (no such signal was registered
-  when checked). Check (read-only): right after `ctrl + shift - a` and 5 s
-  later, `yabai -m signal --list | jq '.[] | select(.label ==
-  "open_or_focus_once")'`. Fix if it lingers: `^…$` around the app regex,
-  and remove the signal after ~5 s unless a newer call replaced it.
-- **reveal_desktop's AppKit unhide, live** (2c44b90, review 2026-12-11):
-  checked read-only (lists hidden apps of every kind in ~60 ms), not with
-  a really hidden app. Once: `cmd - h` an app (also a menu-bar one such as
-  iTerm2), go to an empty space with `alt + cmd - e` — it should show
-  again, as before.
+- **`alt + cmd - e` onto an empty space: once, nothing got the focus**
+  (desk trace 2026-12-11, review B7: 1 of 11 jumps). The mouse arrived on
+  the empty laptop space, but the desktop was never activated — Claude on
+  the other display kept the focus until the next key, 21 s later. Most
+  likely `visible_space_is_empty` saw a window there for a moment and the
+  script took the "not empty" branch (focus not on the target → nothing).
+  Not seen again in the same session. The user notes it (time, what was on
+  screen) if it shows up; then trace with the extra-windows loop (visible
+  windows missing from their space's list) before changing anything.
+  The older B7 suspicion — yabai's *focused* display staying the old one
+  after the jump, so `alt + cmd - w / 1 / 2 / d` act on the wrong display —
+  didn't hold: focus moved over every other time, and `w`, `1`, `d` all
+  stayed on the laptop. (The original `alt + cmd - d` incident predates
+  reveal_desktop's modifier-free click.)
+- **A read-only desk-trace tool in `tools/`**: the 2026-12-11 sessions
+  wrote the trace ad hoc each time (mouse, yabai's focused / mouse display,
+  spaces, focused window, front app, the commands skhd started, hidden
+  apps, yabai signals, visible windows missing from their space's list —
+  on change only, one loop each). A copy lives in the side-session notes
+  folder (`desk-trace.zsh`). Worth adding if traces stay the way desk bugs
+  get fixed; it's zsh (for `$EPOCHREALTIME`), which lint's shellcheck
+  doesn't cover.
 - **DragScroll upstream**: the event-tap re-enable fix (commit 756f4ac) is
   generic — could go to emreyolcu/drag-scroll as a pull request.
   (LinearMouse 0.13 has `pointer.redirectsToScroll`, maybe a DragScroll-like
@@ -205,3 +176,15 @@ revisited instead of rediscovered.
   `fn + alt - #`) trigger `space_refresh` themselves. Revisit if the bar is
   seen showing a stale device in practice (plugging in headphones, the
   Babyface coming and going).
+- **`ctrl - down` / `fn - k` keeping a built-in window on the built-in
+  display** (review 2026-12-11, B6). Both `--move abs:0:0` first — the
+  primary display's origin, at the desk the external one — so a window on
+  the laptop screen ends up there, laptop-sized and centred. Desk check
+  2026-12-11: that's what it's meant to do.
+- **Anchoring open_or_focus's signal filter** (`^…$`, review 2026-12-11,
+  B8). Unanchored, `[cC][oO][dD][eE]` also matches "Xcode". Since 3c7037a
+  the signal lives 20 s at most, so this only matters if another app with
+  the name inside its own opens a window in those seconds. Anchoring needs
+  every yabai name exact (`OBS` vs `OBS Studio`, WhatsApp's invisible
+  U+200E) and could only be checked by cold-starting each app; a wrong
+  name would silently stop the focus-and-mouse step for that app.
