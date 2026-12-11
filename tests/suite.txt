@@ -32,12 +32,18 @@ bin_scripts/cliclick_focus empty
 bin_scripts/cliclick_focus quicklook EXPECT='^cliclick m:=1280,=720$' NOT='^cliclick m:=0,=0$'
 # frame left behind on display 1 after a move → centre of the window's own display (2)
 bin_scripts/cliclick_focus staleframe EXPECT='^cliclick m:=3460,=603$' NOT='^cliclick m:=1280,=720$'
+# a window by id (callers: open_or_focus, place_on_mouse_display, …): the centre of that window, not of the focused one
+bin_scripts/cliclick_focus base ARGS=806 EXPECT='^cliclick m:=3460,=603$'
 # review 2026-12-11: asked for a window that is gone (closed right after it appeared) — the mouse stays put
 bin_scripts/cliclick_focus base ARGS=99999 MOUSE_POS=400,300 NOT='^cliclick m:' EXPECT='^mouse at 400,300 \(not moved\)$' EXPECT='^exit 1$'
 bin_scripts/quicklook_mouse quicklook YABAI_WINDOW_ID=862
 bin_scripts/quicklook_mouse base YABAI_WINDOW_ID=874
 bin_scripts/quicklook_mouse base ARGS=app_switched
 bin_scripts/place_on_mouse_display base YABAI_WINDOW_ID=503
+# fresh launch (PS_ETIME: started 3 s ago), mouse on display 2, window opened on 1: to display 2, focused, mouse follows
+bin_scripts/place_on_mouse_display base YABAI_WINDOW_ID=503 PS_ETIME=00:03 MOUSE_POS=3460,603 EXPECT='^yabai -m window 503 --display 2$' EXPECT='^yabai -m window --focus 503$' EXPECT='^cliclick_focus 503$'
+# fresh launch on the mouse's display already: the app's own size and place are kept
+bin_scripts/place_on_mouse_display base YABAI_WINDOW_ID=503 PS_ETIME=00:03 NOT='^yabai -m window 503 ' NOT='^cliclick_focus'
 # review 2026-12-11: the window closes right after it appeared — nothing moved, focused or followed
 bin_scripts/place_on_mouse_display base YABAI_WINDOW_ID=503 YABAI_AFTER='sleep 0.1' YABAI_GONE=503 NOT='^yabai -m window 503 ' NOT='^yabai -m window --focus 503$' NOT='^cliclick_focus'
 bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=950
@@ -73,6 +79,8 @@ bin_scripts/open_or_focus otherspace ARGS=ChatGPT EXPECT='^yabai -m space --focu
 bin_scripts/quit_script base FRONT_APP=Firefox
 # desk trace 2026-12-11: the quit window goes, macOS focuses Claude — no fixed 0.37 s waits, mouse follows the focus
 bin_scripts/quit_script base FRONT_APP=Firefox YABAI_AFTER='cmd - q' YABAI_GONE=503 YABAI_FOCUS=705 NOT='^sleep 0\.37$' EXPECT='^cliclick_focus' EXPECT='^mouse at 1280,720$'
+# macOS gives the focus to a window on the other display (806, display 2): the mouse stays on this one (safe_cliclick_focus)
+bin_scripts/quit_script base FRONT_APP=Firefox YABAI_AFTER='cmd - q' YABAI_GONE=503 YABAI_FOCUS=806 NOT='^cliclick_focus' EXPECT='^mouse at 1280,720$' EXPECT='^yabai -m window --focus mouse$'
 # last window on the space: desktop click + unhide (review 2026-12-11: hidden apps from AppKit, not the 1.5 s System Events walk), then the focus under the mouse
 bin_scripts/quit_script base FRONT_APP=Firefox YABAI_AFTER='cmd - q' YABAI_GONE='503 705 279 980 874 860 749' EXPECT='if \(app\.hidden\) app\.unhide' NOT='System Events" to set visible' EXPECT='^yabai -m window --focus mouse$'
 # desk trace 2026-12-11: you moved on during the ~1.5 s (reopened TextEdit) — mouse and focus are left alone
@@ -119,7 +127,9 @@ bin_scripts/open_folder base ARGS=/tmp
 
 # ── sketchybar: every plugin in a few states ──
 sketchybar/plugins/*.sh base
-sketchybar/plugins/*.sh base PGREP_RUNNING=Elgato
+# "running" for the Elgato items: they look for its ControlCenter binary (PGREP_RUNNING=Elgato never matched)
+sketchybar/plugins/*.sh base PGREP_RUNNING=ControlCenter
+sketchybar/plugins/elgato.sh base PGREP_RUNNING=ControlCenter EXPECT='^sketchybar --set elgato icon\.color=0xffff9500$'
 sketchybar/plugins/*.sh base SENDER=volume_change INFO=37
 sketchybar/plugins/*.sh base SENDER=front_app_switched INFO=iTerm2
 

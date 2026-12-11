@@ -37,6 +37,11 @@ ends up can be pinned: `EXPECT='^mouse at 3460,603$'`.
 **App type:** the fake `lsappinfo` says every app is a normal one
 (`Foreground`); `LSAPPINFO_TYPE=UIElement` makes it a menu-bar app.
 
+**Processes:** the fake `pgrep` finds the names in `PGREP_RUNNING` (also as
+part of a longer name or path); the fake `ps` finds no process, unless
+`PS_ETIME` is set — then every pid runs and started that long ago
+(`PS_ETIME=00:03`: a fresh launch for place_on_mouse_display).
+
 | Path | What |
 |---|---|
 | `run.sh` | the runner (options are explained at the top of the file) |
