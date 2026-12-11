@@ -26,11 +26,11 @@ of from scratch. When one is done, delete it here and say so in the commit.
 
 ## Small, but needs testing at the desk
 
-- **Fixed sleeps → wait for a condition** (`wait_for` / `poll` in
-  `lib/common.sh`): `custom_wake`, `quit_script`, `ctrl + cmd - w`,
-  `open_or_focus --cold-start`. The values were chosen by feel, and some
-  states can't be observed (e.g. SoundID's audio engine being ready after its
-  window appears), so each one needs trying — not a blind replacement.
+- **`ctrl + cmd - w`: fixed sleeps → wait for a condition** (`poll` in
+  `lib/common.sh`, as `quit_script` does since 2026-12-11): the window is
+  closed, then 0.37 s + 0.07 s + 1.73 s of fixed waits before mouse, focus
+  and the bar are put in order. The values were chosen by feel; trace first
+  (as for `quit_script`), not a blind replacement.
 - **Remaining `skhd -k` bounces** whose target is a longer command line
   (`alt + cmd - #`, `ctrl - down`, …) were kept so the command exists once;
   a small script per command would allow direct calls there too. (These
@@ -90,3 +90,17 @@ revisited instead of rediscovered.
   Revisit only if the 3 s lag bothers in practice — then trace first how
   long `pgrep` really needs after `apps_changed` (start / quit an app via
   Spotlight).
+- **Fixed sleeps in `custom_wake` → wait for a condition** (2026-12-11).
+  It runs once per wake / display change, by hand, and its waits are
+  mostly pacing between MIDI messages and app steps whose "ready" state
+  can't be observed (SoundID's audio engine after its window appears, the
+  `sleep 4`; what TotalMix does with them). The parts that *can* be
+  observed already use `wait_for` (apps stopped, coreaudiod, the Babyface,
+  SoundID's output). Saving a second or two once per wake isn't worth the
+  risk of a half-set-up audio chain. Revisit only if it fails in practice.
+- **`open_or_focus --cold-start` → wait for the first window** (2026-12-11).
+  Only two hotkeys use it (`ctrl - a` foobar2000 1.37 s, `ctrl + alt - s`
+  System Settings 1 s), and only when the app isn't running yet — rare.
+  The option exists because these apps' first window isn't found reliably
+  on launch, so "wait for a window" is exactly the condition that's flaky
+  here. Revisit if a cold start of either misbehaves — trace it first.
