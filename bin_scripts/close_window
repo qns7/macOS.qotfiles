@@ -28,7 +28,9 @@ front_window_gone() {
 }
 
 if [[ -n "$FRONT_WINDOW_ID" ]]; then
-    poll 25 0.02 front_window_gone; closed=$?   # at most 0.5 s
+    # about 0.5 s at most: each try is a yabai query + jq (~20–50 ms) plus
+    # the 20 ms pause — 25 tries were 1–2 s at the desk (closed Firefox tab)
+    poll 12 0.02 front_window_gone; closed=$?
 else
     sleep 0.37; closed=0   # a window yabai doesn't list: can't watch it go
 fi

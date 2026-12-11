@@ -98,9 +98,11 @@ case "$CURRENT_APP_ALT" in
 esac
 
 # ── put mouse and focus back ────────────────────────────────────────────────
-# Wait for the window that was in front to go (at most 0.5 s; a "save
+# Wait for the window that was in front to go (about 0.5 s at most; a "save
 # changes?" sheet keeps it): desk trace 2026-12-11, it was gone 0.1–0.27 s
 # after cmd - q. (Apps without a window of their own set FRONT_WINDOW_ID="".)
+# Count tries, not seconds: each try is a yabai query + jq (~20–50 ms) plus
+# the 20 ms pause — 25 tries were 1–2 s at the desk, not 0.5 s.
 front_window_gone() {
     [[ $(yabai -m query --windows --window "$FRONT_WINDOW_ID" 2>/dev/null | jq -r '."is-visible"') != true ]]
 }
@@ -111,7 +113,7 @@ focus_moved() {
     id=$(yabai -m query --windows --window 2>/dev/null | jq -r '.id // empty')
     [[ -z "$FRONT_WINDOW_ID" || ( -n "$id" && "$id" != "$FRONT_WINDOW_ID" ) ]]
 }
-[[ -n "$FRONT_WINDOW_ID" ]] && poll 25 0.02 front_window_gone
+[[ -n "$FRONT_WINDOW_ID" ]] && poll 12 0.02 front_window_gone
 center_cursor_on_display "$CURRENT_DISPLAY_INDEX"
 PLACED=$(display_center "$CURRENT_DISPLAY_INDEX")
 if visible_space_is_empty "$(mouse_display)"; then
@@ -121,8 +123,8 @@ if visible_space_is_empty "$(mouse_display)"; then
     sleep 0.37
 else
     # the trace showed the focus already moved when the window went; the
-    # fixed 2 × 0.37 s waits here waited for nothing
-    poll 19 0.02 focus_moved
+    # fixed 2 × 0.37 s waits here waited for nothing (at most ~0.4 s)
+    poll 8 0.02 focus_moved
 fi
 # moved on already (the empty-space path takes ~1.5 s — desk trace: you had
 # reopened TextEdit and the mouse was pulled onto it): leave mouse and focus
