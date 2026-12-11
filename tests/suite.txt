@@ -62,6 +62,10 @@ bin_scripts/open_or_focus base ARGS=Pages IS_RUNNING=false
 bin_scripts/open_or_focus base ARGS=TextEdit EXPECT='^open -a TextEdit$' EXPECT='label=open_or_focus_once' NOT='to activate'
 # a menu-bar app running without a window (AltTab): only activate — a reopen would show its settings
 bin_scripts/open_or_focus base ARGS=AltTab LSAPPINFO_TYPE=UIElement EXPECT='to activate' NOT='^open -a'
+# review 2026-12-11: yabai still lists ChatGPT's invisible tooltip (1000) — restore the minimised window, don't "focus" the tooltip
+bin_scripts/open_or_focus minimized ARGS=ChatGPT EXPECT='^yabai -m window 279 --deminimize$' EXPECT='^yabai -m window --focus 279$' NOT='--focus 1000$'
+# … and with its window on another space: go there
+bin_scripts/open_or_focus otherspace ARGS=ChatGPT EXPECT='^yabai -m space --focus 2$' EXPECT='^yabai -m window --focus 279$' NOT='--focus 1000$'
 bin_scripts/quit_script base FRONT_APP=Firefox
 # desk trace 2026-12-11: the quit window goes, macOS focuses Claude — no fixed 0.37 s waits, mouse follows the focus
 bin_scripts/quit_script base FRONT_APP=Firefox YABAI_AFTER='cmd - q' YABAI_GONE=503 YABAI_FOCUS=705 NOT='^sleep 0\.37$' EXPECT='^cliclick_focus' EXPECT='^mouse at 1280,720$'
