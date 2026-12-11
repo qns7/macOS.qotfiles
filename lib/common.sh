@@ -148,6 +148,18 @@ always_maximise() {
     return 1
 }
 
+# window_fully_on_any_display <window id> — the whole window lies on one of
+# the displays (1 px tolerance).
+window_fully_on_any_display() {
+    local ds w
+    ds=$(yabai -m query --displays 2>/dev/null) || return 1
+    w=$(yabai -m query --windows --window "$1" 2>/dev/null) || return 1
+    jq -e -n --argjson ds "$ds" --argjson w "$w" '
+        $w.frame as $f | any($ds[]; .frame as $s
+            | $f.x >= $s.x - 1 and $f.y >= $s.y - 1
+              and $f.x + $f.w <= $s.x + $s.w + 1 and $f.y + $f.h <= $s.y + $s.h + 1)' >/dev/null
+}
+
 # window_fully_on_display <window id> <display index> — the whole window lies
 # on that display (1 px tolerance).
 window_fully_on_display() {
@@ -224,6 +236,21 @@ wait_for_modifiers_released() {
         i < 100' 2>/dev/null) == true ]]
 }
 
+# click_without_modifiers — left click at the mouse position whose events
+# carry no modifiers: their own event source (its own modifier state, not the
+# keyboard's) and flags cleared, even while keys are still held.
+click_without_modifiers() {
+    osascript -l JavaScript -e 'ObjC.import("CoreGraphics");
+        var src = $.CGEventSourceCreate($.kCGEventSourceStatePrivate);
+        var loc = $.CGEventGetLocation($.CGEventCreate(null));
+        function post(type) {
+            var e = $.CGEventCreateMouseEvent(src, type, loc, $.kCGMouseButtonLeft);
+            $.CGEventSetFlags(e, 0);
+            $.CGEventPost($.kCGHIDEventTap, e);
+        }
+        post($.kCGEventLeftMouseDown); delay(0.02); post($.kCGEventLeftMouseUp)' > /dev/null 2>&1
+}
+
 # reveal_desktop — click the desktop and unhide hidden apps, so an empty
 # space really shows the desktop instead of keeping a hidden app focused.
 # Keys from the hotkey still held after 2 s: click_without_modifiers instead
@@ -241,21 +268,6 @@ reveal_desktop() {
 # restart_karabiner_agent — restart Karabiner's user agent. Its launchd name
 # changes between Karabiner versions (…karabiner_console_user_server, now
 # …Karabiner-Console-User-Server-v3), so it is looked up instead of hardcoded.
-# click_without_modifiers — left click at the mouse position whose events
-# carry no modifiers: their own event source (its own modifier state, not the
-# keyboard's) and flags cleared, even while keys are still held.
-click_without_modifiers() {
-    osascript -l JavaScript -e 'ObjC.import("CoreGraphics");
-        var src = $.CGEventSourceCreate($.kCGEventSourceStatePrivate);
-        var loc = $.CGEventGetLocation($.CGEventCreate(null));
-        function post(type) {
-            var e = $.CGEventCreateMouseEvent(src, type, loc, $.kCGMouseButtonLeft);
-            $.CGEventSetFlags(e, 0);
-            $.CGEventPost($.kCGHIDEventTap, e);
-        }
-        post($.kCGEventLeftMouseDown); delay(0.02); post($.kCGEventLeftMouseUp)' > /dev/null 2>&1
-}
-
 restart_karabiner_agent() {
     local label
     label=$(launchctl list | awk 'tolower($3) ~ /karabiner.console.user.server/ { print $3; exit }')

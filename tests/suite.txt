@@ -39,6 +39,9 @@ bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=953
 bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=954
 bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=955
 bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=956
+bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=957
+bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=958
+bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=959
 bin_scripts/mouse_display base
 bin_scripts/win_grid base ARGS=left
 bin_scripts/win_grid builtin ARGS=bottom-right
