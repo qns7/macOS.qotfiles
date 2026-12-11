@@ -78,7 +78,10 @@ is_ready() {
     [ "$(win_field "$1" '."has-focus" and ."is-visible"')" = "true" ]
 }
 
-wait_until() { poll 80 0.015 "$@"; }   # up to ~1.2 s
+# up to ~1.2 s. poll counts tries, not seconds: a try (yabai query + jq +
+# 15 ms) took 30–34 ms on the laptop alone (review 2026-12-11), more at the
+# desk — the 80 tries this had were ~2.7 s per wait.
+wait_until() { poll 35 0.015 "$@"; }
 
 space_is_current() {
     [ "$(yabai -m query --spaces --space 2>/dev/null | jq -r '.index')" = "$1" ]
