@@ -58,7 +58,7 @@ Two traps:
 
 - `tests/lint.sh` — bash -n, shellcheck, `~/bin` under launchd's PATH,
   absolute cliclick positions, JSON / plist. Also runs on GitHub for every push
-  (`.github/workflows/checks.yml`, plus gitleaks).
+  (`.github/workflows/checks.yml`, plus gitleaks and the suite's pinned rules).
 - `tests/run.sh <script> <fixture> [VAR=value …]`, `--suite`, `--skhd`,
   `--shell` — old vs. new against fake commands (see `tests/README.md`).
   Run it from bash, not zsh (zsh doesn't split `$args`). `/bin/bash` is 3.2.
