@@ -21,6 +21,10 @@
 source "$HOME/.config/lib/common.sh"
 
 WIN=$(yabai -m query --windows --window ${1:+"$1"} 2>/dev/null)
+# A window asked for by id that is gone (closed right after it appeared):
+# leave the mouse where it is. The display-centre fallback below is for
+# "no window has focus", not for a window that no longer exists.
+[[ -n "${1:-}" && -z "$WIN" ]] && exit 1
 POS=$(jq -r 'select(.frame.w > 0 and .frame.h > 0)
     | .frame | "\(.x + (.w/2) | floor),\(.y + (.h/2) | floor)"' <<<"$WIN" 2>/dev/null)
 
