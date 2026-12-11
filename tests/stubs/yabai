@@ -12,7 +12,7 @@ resolve_display() { # selector -> index
     prev) jq -r --argjson f "$(focused_display)" 'sort_by(.index) | map(.index) | (index($f)) as $i | if $i > 0 then .[$i-1] else empty end' <<<"$D" ;;
     first) jq -r 'map(.index) | min' <<<"$D" ;;
     last)  jq -r 'map(.index) | max' <<<"$D" ;;
-    mouse) echo "${MOUSE_DISPLAY:-1}" ;;
+    mouse) source "$(dirname "$0")/.mouse.sh"; mouse_display ;;
     *) jq -r --argjson s "$1" '.[] | select(.index == $s) | .index' <<<"$D" ;;
   esac
 }

@@ -1,3 +1,11 @@
 #!/bin/bash
+# fake cliclick_focus: logs, then moves the fake mouse to the centre of the
+# focused window (or of window $1) — the real script's normal case; its
+# fallbacks (0×0 frames, stale frames) are tested on the script itself.
 echo "cliclick_focus $*" >> "$LOG"
+source "$(dirname "$0")/.mouse.sh"
+pos=$(jq -r --arg id "${1:-}" 'first(.[] | select(if $id == "" then ."has-focus" else (.id | tostring) == $id end))
+    | select(.frame.w > 0 and .frame.h > 0) | .frame | "=\(.x + .w/2 | floor),=\(.y + .h/2 | floor)"' \
+    "$FIX/windows.json" 2>/dev/null)
+[[ -n "$pos" ]] && mouse_move "m:$pos"
 exit 0

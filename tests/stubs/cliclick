@@ -1,4 +1,11 @@
 #!/bin/bash
+# fake cliclick: logs, answers p / p: with the fake mouse, follows moves and clicks
 echo "cliclick $*" >> "$LOG"
-[[ "$1" == p || "$1" == p: ]] && echo "${MOUSE_POS:-1280,720}"
+source "$(dirname "$0")/.mouse.sh"
+for cmd in "$@"; do
+    case $cmd in
+        p|p:) mouse_pos ;;
+        *)    mouse_move "$cmd" ;;
+    esac
+done
 exit 0

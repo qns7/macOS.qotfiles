@@ -22,6 +22,13 @@ on the new log. A miss prints `FAIL`, the rule and the whole log; the summary
 counts them as "expectations met". Each pinned check has a comment above it
 naming the fix it guards. Tip: `NOT='.'` on any check prints its log.
 
+**The fake mouse** (`stubs/.mouse.sh`) starts at `MOUSE_POS` (default
+1280,720) and follows every `cliclick` move or click; the fake `cliclick_focus`
+moves it to the focused window's centre. `cliclick p`, `mouse_display` and
+`yabai … --display mouse` answer from where it is now (`MOUSE_DISPLAY` only
+says where it starts). Every log ends with `mouse at x,y`, so where the mouse
+ends up can be pinned: `EXPECT='^mouse at 3460,603$'`.
+
 | Path | What |
 |---|---|
 | `run.sh` | the runner (options are explained at the top of the file) |
