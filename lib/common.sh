@@ -225,20 +225,14 @@ visible_space_is_empty() {
         | jq --argjson d "$1" '[.[] | select(.display == $d and ."is-visible" == true)] | length') == 0 ]]
 }
 
-# wait_for_modifiers_released — wait (at most 2 s) until shift, ctrl, alt and
-# cmd are up; fails if they are still held then. A synthetic click carries
-# the modifiers still held from the hotkey: alt + cmd + click on the desktop
-# hides all other apps, ctrl + click opens the context menu. (A fake key-up
-# event instead wouldn't hold: the keyboard still reports the keys as down.)
-wait_for_modifiers_released() {
-    [[ $(osascript -l JavaScript -e 'ObjC.import("AppKit"); var i = 0;
-        for (; i < 100 && ($.NSEvent.modifierFlags & 0x1E0000); i++) delay(0.02);
-        i < 100' 2>/dev/null) == true ]]
-}
-
 # click_without_modifiers — left click at the mouse position whose events
 # carry no modifiers: their own event source (its own modifier state, not the
-# keyboard's) and flags cleared, even while keys are still held.
+# keyboard's) and flags cleared, even while keys are still held. A plain
+# synthetic click (cliclick) carries the keys still held from the hotkey:
+# alt + cmd + click on the desktop hides all other apps, ctrl + click opens
+# the context menu. Desk-tested 2026-12-11 with alt + cmd held: nothing
+# hidden. (A fake key-up event wouldn't hold: the keyboard still reports the
+# keys as down.)
 click_without_modifiers() {
     osascript -l JavaScript -e 'ObjC.import("CoreGraphics");
         var src = $.CGEventSourceCreate($.kCGEventSourceStatePrivate);
@@ -253,15 +247,9 @@ click_without_modifiers() {
 
 # reveal_desktop — click the desktop and unhide hidden apps, so an empty
 # space really shows the desktop instead of keeping a hidden app focused.
-# Keys from the hotkey still held after 2 s: click_without_modifiers instead
-# (being tested at the desk since 2026-12-11; if macOS honours it, it can
-# replace the wait altogether).
+# The click carries no modifiers, so the hotkey's keys may still be held.
 reveal_desktop() {
-    if wait_for_modifiers_released; then
-        cliclick c:.
-    else
-        click_without_modifiers
-    fi
+    click_without_modifiers
     osascript -e 'tell application "System Events" to set visible of every process whose visible is false to true'
 }
 
