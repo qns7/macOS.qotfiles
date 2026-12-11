@@ -60,7 +60,9 @@ wait_until_placed() {
     local frame="" new _
     for _ in 1 2 3 4 5 6 7 8 9 10; do
         sleep 0.1
-        new=$(yabai -m query --windows --window "$ID" 2>/dev/null | jq -c '{display, frame}') || return 1
+        # yabai's own exit status: a pipe into jq would hide a closed window
+        new=$(yabai -m query --windows --window "$ID" 2>/dev/null) || return 1
+        new=$(jq -c '{display, frame}' <<<"$new")
         [[ "$new" == "$frame" ]] && break
         frame=$new
     done
@@ -82,7 +84,8 @@ if [[ -n "$RULE" ]]; then
     wait_until_placed > /dev/null || exit 0
     TARGET=$(yabai -m query --displays --display "$RULE" 2>/dev/null | jq -r '.index // empty')
     [[ -n "$TARGET" ]] || exit 0
-    TITLE=$(yabai -m query --windows --window "$ID" 2>/dev/null | jq -r '.title') || exit 0
+    TITLE=$(yabai -m query --windows --window "$ID" 2>/dev/null) || exit 0   # closed meanwhile
+    TITLE=$(jq -r '.title' <<<"$TITLE")
     if window_fully_on_display "$ID" "$TARGET" && ! always_maximise "$APP" "$TITLE"; then
         exit 0
     fi
@@ -124,7 +127,8 @@ if [[ $FRESH != true && -z "$FIXED" ]]; then
     [[ $(jq -r '.subrole == "AXStandardWindow" and (."is-sticky" | not) and (."is-floating" | not)' <<<"$WIN") == true ]] || exit 0
     has_yabai_rule && exit 0
     wait_until_placed > /dev/null || exit 0
-    TITLE=$(yabai -m query --windows --window "$ID" 2>/dev/null | jq -r '.title') || exit 0
+    TITLE=$(yabai -m query --windows --window "$ID" 2>/dev/null) || exit 0   # closed meanwhile
+    TITLE=$(jq -r '.title' <<<"$TITLE")
     TARGET=""
     if always_maximise "$APP" "$TITLE"; then
         TARGET=$MOUSE_DISPLAY       # compose windows: where the mouse was

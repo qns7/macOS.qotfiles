@@ -38,6 +38,8 @@ bin_scripts/quicklook_mouse quicklook YABAI_WINDOW_ID=862
 bin_scripts/quicklook_mouse base YABAI_WINDOW_ID=874
 bin_scripts/quicklook_mouse base ARGS=app_switched
 bin_scripts/place_on_mouse_display base YABAI_WINDOW_ID=503
+# review 2026-12-11: the window closes right after it appeared — nothing moved, focused or followed
+bin_scripts/place_on_mouse_display base YABAI_WINDOW_ID=503 YABAI_AFTER='sleep 0.1' YABAI_GONE=503 NOT='^yabai -m window 503 ' NOT='^yabai -m window --focus 503$' NOT='^cliclick_focus'
 bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=950
 bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=951
 bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=952
