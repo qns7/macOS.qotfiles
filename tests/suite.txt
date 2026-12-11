@@ -68,7 +68,8 @@ bin_scripts/quit_script base FRONT_APP=Firefox YABAI_AFTER='cmd - q' YABAI_GONE=
 bin_scripts/quit_script builtin FRONT_APP=Finder
 bin_scripts/quit_script base FRONT_APP=LogiTune
 bin_scripts/quit_script base FRONT_APP=Thunderbird
-bin_scripts/quit_script single FRONT_APP=TotalMix
+# the bar shows "TotalMix FX": that name selects quit_script's TotalMix branch
+bin_scripts/quit_script single FRONT_APP='TotalMix FX' EXPECT='to quit' NOT='^skhd -k cmd - q$'
 # restarts: start again once the old process is gone, not after a fixed 1 s / 2 s
 bin_scripts/quit_script base FRONT_APP=AltTab EXPECT='^pgrep -xq AltTab$' EXPECT='^open_or_focus AltTab$' NOT='^sleep 1$'
 bin_scripts/quit_script base FRONT_APP=AltTab PGREP_RUNNING=AltTab EXPECT='^open_or_focus AltTab$'
