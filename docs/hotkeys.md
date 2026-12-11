@@ -148,7 +148,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl + alt + cmd - q` |  | *blocked* |
 | `ctrl - w` |  | `open_or_focus "TextEdit"` |
 | `ctrl + cmd - w` | in SoundID Reference | `~/bin/close_soundid; sleep 0.37; ~/bin/cliclick_focus; sleep 0.07; …` |
-| `ctrl + cmd - w` | elsewhere | `skhd -k "cmd - w"; sleep 0.37; ~/bin/cliclick_focus; sleep 0.07; sk…` |
+| `ctrl + cmd - w` | elsewhere | `~/bin/close_window` |
 | `ctrl + alt - w` |  | `open_or_focus "Pages"` |
 | `ctrl - e` |  | `open_folder ~/Shelf` — replaces "end of line". TODO: odd when both displays have Finder windows |
 | `ctrl + cmd - e` |  | `osascript -e 'tell application "System Events" to tell process "Fin…` |

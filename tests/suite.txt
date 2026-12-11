@@ -82,6 +82,14 @@ bin_scripts/thunderbird_start base PGREP_RUNNING=thunderbird
 bin_scripts/close_soundid base NOT='AXCloseButton' NOT='^cliclick c:'
 # 4093a97 / d8e77dc: its own close button through System Events, never a pixel click
 bin_scripts/close_soundid soundid EXPECT='AXCloseButton' NOT='^cliclick c:'
+# ctrl + cmd - w, desk trace 2026-12-11: window gone → mouse and focus follow at once, no fixed 0.37 s wait
+bin_scripts/close_window base YABAI_AFTER='cmd - w' YABAI_GONE=503 YABAI_FOCUS=705 MOUSE_POS=400,300 NOT='^sleep 0\.37$' EXPECT='^cliclick_focus' EXPECT='^yabai -m window --focus mouse$' EXPECT='^mouse at 1280,720$'
+# the window stays (a browser tab was closed, a "save?" sheet): mouse left alone
+bin_scripts/close_window base MOUSE_POS=400,300 NOT='^cliclick_focus' EXPECT='^mouse at 400,300 \(not moved\)$' EXPECT='^sketchybar --trigger space_refresh$'
+# you moved the mouse before the window was gone: not pulled back
+bin_scripts/close_window base YABAI_AFTER='cmd - w' YABAI_GONE=503 YABAI_FOCUS=705 MOUSE_POS=400,300 MOUSE_USER_MOVE=2:100,100 NOT='^cliclick_focus' EXPECT='^mouse at 100,100$'
+# a window yabai doesn't list: can't watch it go — the old 0.37 s wait, then mouse and focus as before
+bin_scripts/close_window base YABAI_AFTER='query --windows --window' EXPECT='^sleep 0\.37$' EXPECT='^cliclick_focus' EXPECT='^yabai -m window --focus mouse$'
 bin_scripts/tmx_hotkey base ARGS=f6
 
 # ── wake-up, audio, media ──

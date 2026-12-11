@@ -34,7 +34,7 @@ ctrl - q : open_or_focus "Notes"
 ctrl - w : open_or_focus "TextEdit"
     ctrl + cmd - w [   # close the window, then put mouse and focus back in order
         "SoundID Reference" : ~/bin/close_soundid; sleep 0.37; ~/bin/cliclick_focus; sleep 0.07; sketchybar --trigger space_refresh; yabai -m window --focus mouse; sleep 1.73; sketchybar --trigger space_refresh
-        * : skhd -k "cmd - w"; sleep 0.37; ~/bin/cliclick_focus; sleep 0.07; sketchybar --trigger space_refresh; yabai -m window --focus mouse; ~/bin/cliclick_focus; sleep 1.73; sketchybar --trigger space_refresh
+        * : ~/bin/close_window
     ]
     ctrl + alt - w : open_or_focus "Pages"
     # ctrl + alt + cmd - w: app to a new space, see window_space_and_display_management
