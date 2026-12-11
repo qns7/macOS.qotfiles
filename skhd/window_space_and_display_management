@@ -65,7 +65,20 @@ alt + cmd - d : cycle_fullscreens_or_del_empty_spaces   # next fullscreen space,
 
 # ── displays ────────────────────────────────────────────────────────────────
 alt + cmd - e : change_and_focus_display   # other display (release the keys quickly: clashes with drag-scrolling)
-# alternative using yabai's display focus instead of moving the mouse
-ctrl + alt + cmd - e : trap 'yabai -m config mouse_follows_focus off' EXIT; yabai -m config mouse_follows_focus on; yabai -m display --focus next || yabai -m display --focus prev; sleep 0.1; ~/bin/cliclick_focus; [[ $(yabai -m query --spaces --display "$(mouse_display)" | jq '.[] | select(."is-visible" == true) | ."windows" | length') == 0 ]] && cliclick c:. && osascript -e 'tell application "System Events" to set visible of every process whose visible is false to true'; sketchybar --trigger space_refresh
+ctrl + alt + cmd - e : return   # off since 2026-12-11: old workaround, see the NOTE under it in skhd/window_space_and_display_management
+# NOTE (delete once alt + cmd - e has proven itself): ctrl + alt + cmd - e was
+# the workaround for alt + cmd - e sending the mouse back to the source display
+# when the target's visible space was empty. Fixed 2026-12-10/11 in
+# change_and_focus_display + lib/common.sh (git log d47de35..1628640):
+# - the emptiness check counted invisible windows (Shottr's sticky window,
+#   Notes tooltips): now only windows with is-visible count (2a7ec63)
+# - the target came from yabai's focused display, which lags: now from the
+#   mouse's display before the move; cliclick_focus only runs when the focused
+#   window is already on the target (47c0fae)
+# - the desktop click carried the still-held alt + cmd (= hide other apps;
+#   this workaround's ctrl made it a context-menu click): reveal_desktop now
+#   sends a click without modifiers (916233c, 1628640; also alt + cmd - w)
+# Old command (the old emptiness check, plain cliclick c:.):
+# trap 'yabai -m config mouse_follows_focus off' EXIT; yabai -m config mouse_follows_focus on; yabai -m display --focus next || yabai -m display --focus prev; sleep 0.1; ~/bin/cliclick_focus; [[ $(yabai -m query --spaces --display "$(mouse_display)" | jq '.[] | select(."is-visible" == true) | ."windows" | length') == 0 ]] && cliclick c:. && osascript -e 'tell application "System Events" to set visible of every process whose visible is false to true'; sketchybar --trigger space_refresh
 
 # TODO: moving a whole space to the other display
