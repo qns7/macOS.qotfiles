@@ -119,13 +119,15 @@ focus_window() {
     is_ready "$id" && cliclick_focus "$id"
 
     (
+        newest() { [[ "$(cat "$LAST_CALL" 2>/dev/null)" == "$$" ]]; }
         sleep 0.3
-        [[ "$(cat "$LAST_CALL" 2>/dev/null)" == "$$" ]] || exit 0
+        newest || exit 0
         if ! is_ready "$id"; then
             yabai -m window --focus "$id" 2>/dev/null
             wait_until is_ready "$id"
         fi
-        is_ready "$id" && cliclick_focus "$id"
+        # again: another open_or_focus may have started during that wait
+        newest && is_ready "$id" && cliclick_focus "$id"
     ) &
 }
 
