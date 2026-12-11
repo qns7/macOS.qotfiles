@@ -28,6 +28,10 @@
 # wholly on that display goes there maximised; compose windows in
 # always_maximise are maximised there every time.
 #
+# Windows of apps that are already running (any app, no list): left where
+# the app puts them, unless not wholly on any display — then maximised on
+# the display holding their centre, else the mouse's display.
+#
 # Apps with a yabai rule for display, sticky or manage=off are left alone.
 #
 # Called by: yabai signal window_created (yabai/yabairc).
@@ -100,7 +104,38 @@ age() {
 }
 FRESH=false
 (( $(age "$PID") <= MAX_AGE )) && FRESH=true
-[[ $FRESH == true || -n "$FIXED" ]] || exit 0   # not a fresh start
+
+# has_yabai_rule — a yabai rule decides for this app (sticky, manage=off, …)
+has_yabai_rule() {
+    yabai -m rule --list 2>/dev/null | jq -e --arg app "$APP" \
+        'any(.[]; .app as $re | (.display > 0 or .sticky == true or .manage == false) and ($app | test($re)))' \
+        >/dev/null
+}
+
+# ── any other new window of a running app: safety net ───────────────────────
+# Left where the app put it, unless it isn't wholly on any display (an app
+# reopening it where it was in another display setup — desk trace 2026-12-11
+# with Thunderbird): then it goes maximised to the display its centre is on,
+# or the mouse's display if the centre is off-screen too.
+if [[ $FRESH != true && -z "$FIXED" ]]; then
+    [[ $(jq -r '.subrole == "AXStandardWindow" and (."is-sticky" | not) and (."is-floating" | not)' <<<"$WIN") == true ]] || exit 0
+    has_yabai_rule && exit 0
+    wait_until_placed > /dev/null || exit 0
+    window_fully_on_any_display "$ID" && exit 0
+    TARGET=""
+    for d in $(yabai -m query --displays 2>/dev/null | jq -r '.[].index'); do
+        window_on_display "$ID" "$d" && { TARGET=$d; break; }
+    done
+    [[ -n "$TARGET" ]] || TARGET=$MOUSE_DISPLAY
+    [[ -n "$TARGET" ]] || exit 0
+    if ! window_on_display "$ID" "$TARGET"; then
+        yabai -m window "$ID" --display "$TARGET" 2>/dev/null
+        sleep 0.1
+    fi
+    place_on_display "$ID" "$TARGET"
+    focus_and_follow
+    exit 0
+fi
 
 TARGET=""
 if [[ $FRESH == true ]]; then
@@ -120,9 +155,7 @@ fi
 [[ $(jq -r '.subrole == "AXStandardWindow" and (."is-sticky" | not)' <<<"$WIN") == true ]] || exit 0
 
 # A yabai rule decides for this app (display=…, sticky, manage=off)?
-yabai -m rule --list 2>/dev/null | jq -e --arg app "$APP" \
-    'any(.[]; .app as $re | (.display > 0 or .sticky == true or .manage == false) and ($app | test($re)))' \
-    >/dev/null && exit 0
+has_yabai_rule && exit 0
 
 FRAME=$(wait_until_placed) || exit 0
 
