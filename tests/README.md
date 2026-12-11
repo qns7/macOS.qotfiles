@@ -15,6 +15,13 @@ tests/run.sh bin_scripts/quit_script base FRONT_APP=Firefox   # one script
 Each check prints `SAME` or `DIFF` plus the steps that changed. A `DIFF` is
 fine when it's the change you meant — the point is that you see it.
 
+Old vs. new forgets a fix once it is committed (then old = new). So a check in
+`suite.txt` can also pin what must happen: `EXPECT='regex'` (some line of the
+new run matches) and `NOT='regex'` (no line does), each repeatable, `grep -E`
+on the new log. A miss prints `FAIL`, the rule and the whole log; the summary
+counts them as "expectations met". Each pinned check has a comment above it
+naming the fix it guards. Tip: `NOT='.'` on any check prints its log.
+
 | Path | What |
 |---|---|
 | `run.sh` | the runner (options are explained at the top of the file) |

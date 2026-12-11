@@ -54,11 +54,11 @@ of from scratch. When one is done, delete it here and say so in the commit.
   display, then `alt + cmd - d` on that empty space. Not reproducible since;
   if it comes back, record a trace (mouse, focus, spaces) before changing
   `cycle_fullscreens_or_del_empty_spaces`.
-- **Assertions in the test kit**: `tests/run.sh` proves old == new; a few
-  expected-output checks (space_info on `clamshell`, open_or_focus for a
-  two-word app, close_soundid with another app in front) would keep fixed bugs
-  fixed even when both versions change. Also: the fake mouse doesn't follow
-  `cliclick` moves, so `MOUSE_DISPLAY` means where the mouse starts.
+- **The fake mouse in the test kit doesn't follow `cliclick` moves**:
+  `cliclick p` always answers `MOUSE_POS`, and `MOUSE_DISPLAY` means where the
+  mouse starts — so "where does the mouse end up" can't be pinned with
+  `EXPECT` yet (e.g. `change_and_focus_display emptytarget` only catches its
+  old bug through `NOT='^cliclick_focus'`).
 - **DragScroll upstream**: the event-tap re-enable fix (commit 756f4ac) is
   generic — could go to emreyolcu/drag-scroll as a pull request.
   (LinearMouse 0.13 has `pointer.redirectsToScroll`, maybe a DragScroll-like

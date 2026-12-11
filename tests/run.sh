@@ -20,6 +20,10 @@
 #
 # Script options:  ARGS="…" (arguments, split like the shell: ARGS='"two words"'), OLD=<path> / OLDARGS="…" (compare
 #                  against a different old file, e.g. after a rename or merge)
+# Expectations:    EXPECT='regex' (a line of the new run must match) and NOT='regex'
+#                  (no line may match), both repeatable, grep -E on the new log —
+#                  they hold whatever old vs. new says, so a fixed bug stays fixed
+#                  after its commit. A miss prints FAIL and the new log.
 # Fake state:      FRONT_APP, PGREP_RUNNING, MOUSE_POS, MOUSE_DISPLAY, AUDIO_OUT,
 #                  AUDIO_DEVICES, VOLUME, YABAI_FAIL, KEYLIGHT_JSON, … (see stubs/)
 # Scenarios:       fixtures/ — base (external display focused), builtin, single
@@ -65,13 +69,17 @@ prep() {
 
 check_script() {
     local file=$1 scen=$2; shift 2
-    local args="" old="$file" oldargs="" kv v a rc name
+    local args="" old="$file" oldargs="" kv v a rc name re result=0
+    local -a expects=() nots=() envs=()
     for kv in "$@"; do
         case $kv in
             ARGS=*)    args=${kv#ARGS=} ;;
             OLD=*)     old=${kv#OLD=} ;;
             OLDARGS=*) oldargs=${kv#OLDARGS=} ;;
+            EXPECT=*)  expects+=("${kv#EXPECT=}"); continue ;;
+            NOT=*)     nots+=("${kv#NOT=}"); continue ;;
         esac
+        envs+=("$kv")
     done
     name=$(echo "$file" | tr / _)
     mkdir -p "$WORK/old" "$WORK/new"
@@ -101,7 +109,7 @@ check_script() {
         argv=()
         [[ -n "$a" ]] && eval "argv=($a)"
         env -i HOME="$HOME" PATH="$TESTS/stubs:/usr/bin:/bin:/usr/sbin:/sbin" \
-            LOG="$WORK/$v.log" FIX="$TESTS/fixtures/$scen" "$@" \
+            LOG="$WORK/$v.log" FIX="$TESTS/fixtures/$scen" ${envs[@]+"${envs[@]}"} \
             perl -e 'alarm 20; exec @ARGV' bash "$WORK/$v/$name" ${argv[@]+"${argv[@]}"} >> "$WORK/$v.log" 2>&1
         rc=$?
         # wait for background jobs the script started (they keep writing to the log)
@@ -117,25 +125,44 @@ check_script() {
     else
         echo "DIFF  $file [$scen]"
         diff "$WORK/old.log" "$WORK/new.log" | sed 's/^/      /'
-        return 1
+        result=1
     fi
+
+    # expectations: checked on the new run alone
+    local missed=()
+    for re in ${expects[@]+"${expects[@]}"}; do
+        ((EXP_TOTAL++)); grep -qE -- "$re" "$WORK/new.log" || missed+=("expected, not found: /$re/")
+    done
+    for re in ${nots[@]+"${nots[@]}"}; do
+        ((EXP_TOTAL++)); grep -qE -- "$re" "$WORK/new.log" && missed+=("found, must not be there: /$re/")
+    done
+    if (( ${#missed[@]} )); then
+        ((EXP_FAILED += ${#missed[@]}))
+        echo "FAIL  $file [$scen]"
+        printf '      %s\n' "${missed[@]}"
+        echo "      new log:"; sed 's/^/        /' "$WORK/new.log"
+        result=$((result | 4))
+    fi
+    return $result
 }
+EXP_TOTAL=0 EXP_FAILED=0
 
 # ── whole areas ─────────────────────────────────────────────────────────────
 
 run_suite() {
-    local line file failed=0 total=0
+    local line file failed=0 total=0 rc
     while IFS= read -r line; do
         [[ -z "$line" || "$line" == \#* ]] && continue
         # split like the shell (quotes keep ARGS='"two words"' together), no globbing yet
         parts=(); set -f; eval "parts=($line)"; set +f
         for file in "$REPO"/${parts[0]}; do          # the script field may be a glob
             ((total++))
-            check_script "${file#"$REPO"/}" "${parts[@]:1}" || ((failed++))
+            check_script "${file#"$REPO"/}" "${parts[@]:1}"; rc=$?
+            (( rc & 1 || rc == 2 )) && ((failed++))
         done
     done < "$TESTS/suite.txt"
-    echo "── $((total - failed)) of $total checks unchanged, $failed changed"
-    (( failed == 0 ))
+    echo "── $((total - failed)) of $total checks unchanged, $failed changed · $((EXP_TOTAL - EXP_FAILED)) of $EXP_TOTAL expectations met"
+    (( failed == 0 && EXP_FAILED == 0 ))
 }
 
 check_skhd() {
@@ -185,6 +212,6 @@ case "${1:-}" in
         [[ "$COMPARE_NEW" == /* ]] || COMPARE_NEW="$REPO/$COMPARE_NEW"
         shift 3
         check_script "$(basename "$COMPARE_NEW")" "$@" ;;
-    ""|-h|--help) sed -n '3,27p' "$0" | sed 's/^# \{0,1\}//' ;;
+    ""|-h|--help) sed -n '3,35p' "$0" | sed 's/^# \{0,1\}//' ;;
     *)       check_script "$@" ;;
 esac
