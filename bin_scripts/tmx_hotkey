@@ -15,6 +15,10 @@ PREV_MOUSE=$(cliclick p)
 open -a "Totalmix"
 sleep 1.37
 open_or_focus "Totalmix"
+# Cancel open_or_focus's re-check 0.3 s from now (it would focus TotalMix
+# again and move the mouse onto it after we put the mouse back), the same
+# way thunderbird_start does: the newest caller wins.
+echo $$ > /tmp/open_or_focus.last
 if [[ "$(sketchybar --query front_app | jq -r '.icon.value')" == "TotalMix FX" ]]; then
     skhd -k "$KEY"
     skhd -k "cmd - q"
