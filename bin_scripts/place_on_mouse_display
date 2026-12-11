@@ -22,6 +22,12 @@
 # (yabai's application_launched comes only after the first window, so it
 # can't be used to note the display — desk trace 2026-12-10.)
 #
+# Apps in lib/common.sh display_rule (Thunderbird, TextEdit → first display,
+# SoundID Reference → last) go to that display whenever a window opens,
+# looked up at that moment: once the app has placed it, a window that isn't
+# wholly on that display goes there maximised; compose windows in
+# always_maximise are maximised there every time.
+#
 # Apps with a yabai rule for display, sticky or manage=off are left alone.
 #
 # Called by: yabai signal window_created (yabai/yabairc).
@@ -38,7 +44,51 @@ ID="${YABAI_WINDOW_ID:-}"
 MOUSE_DISPLAY=$(yabai -m query --displays --display mouse 2>/dev/null | jq -r '.index // empty')
 WIN=$(yabai -m query --windows --window "$ID" 2>/dev/null) || exit 0
 PID=$(jq -r '.pid' <<<"$WIN")
-FIXED=$(fixed_size "$(jq -r '.app' <<<"$WIN")" "$(jq -r '.title' <<<"$WIN")")   # "w h" or empty
+APP=$(jq -r '.app' <<<"$WIN")
+FIXED=$(fixed_size "$APP" "$(jq -r '.title' <<<"$WIN")")   # "w h" or empty
+
+# wait_until_placed — wait until the app has finished placing the window
+# (same display and frame twice, at most 1 s); prints that.
+wait_until_placed() {
+    local frame="" new _
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        sleep 0.1
+        new=$(yabai -m query --windows --window "$ID" 2>/dev/null | jq -c '{display, frame}') || return 1
+        [[ "$new" == "$frame" ]] && break
+        frame=$new
+    done
+    echo "$frame"
+}
+
+# focus_and_follow — after moving the window: focus it, mouse onto it.
+focus_and_follow() {
+    yabai -m window --focus "$ID" 2>/dev/null
+    cliclick_focus "$ID"
+}
+
+# ── apps with a display of their own (display_rule) ─────────────────────────
+RULE=$(display_rule "$APP")
+if [[ -n "$RULE" ]]; then
+    # Normal windows only: dialogs (Thunderbird's "Save Message" is floating)
+    # stay where the app puts them.
+    [[ $(jq -r '.subrole == "AXStandardWindow" and (."is-sticky" | not) and (."is-floating" | not)' <<<"$WIN") == true ]] || exit 0
+    wait_until_placed > /dev/null || exit 0
+    TARGET=$(yabai -m query --displays --display "$RULE" 2>/dev/null | jq -r '.index // empty')
+    [[ -n "$TARGET" ]] || exit 0
+    TITLE=$(yabai -m query --windows --window "$ID" 2>/dev/null | jq -r '.title') || exit 0
+    if window_fully_on_display "$ID" "$TARGET" && ! always_maximise "$APP" "$TITLE"; then
+        exit 0
+    fi
+    # By position, not yabai's .display: right after opening it can still
+    # name the display the window came from (desk trace 2026-12-11).
+    if ! window_on_display "$ID" "$TARGET"; then
+        yabai -m window "$ID" --display "$TARGET" 2>/dev/null
+        sleep 0.1
+    fi
+    place_on_display "$ID" "$TARGET"
+    focus_and_follow
+    exit 0
+fi
 
 # age <pid> — seconds since the process started (ps etime: [[dd-]hh:]mm:ss)
 age() {
@@ -70,19 +120,11 @@ fi
 [[ $(jq -r '.subrole == "AXStandardWindow" and (."is-sticky" | not)' <<<"$WIN") == true ]] || exit 0
 
 # A yabai rule decides for this app (display=…, sticky, manage=off)?
-APP=$(jq -r '.app' <<<"$WIN")
 yabai -m rule --list 2>/dev/null | jq -e --arg app "$APP" \
     'any(.[]; .app as $re | (.display > 0 or .sticky == true or .manage == false) and ($app | test($re)))' \
     >/dev/null && exit 0
 
-# Wait until the app has finished placing the window (same frame twice).
-FRAME=""
-for _ in 1 2 3 4 5 6 7 8 9 10; do
-    sleep 0.1
-    NEW=$(yabai -m query --windows --window "$ID" 2>/dev/null | jq -c '{display, frame}') || exit 0
-    [[ "$NEW" == "$FRAME" ]] && break
-    FRAME=$NEW
-done
+FRAME=$(wait_until_placed) || exit 0
 
 FROM=$(jq -r '.display' <<<"$FRAME")
 [[ -n "$TARGET" ]] || TARGET=$FROM   # fixed-size window of a running app
@@ -98,6 +140,5 @@ fi
 # (fixed-size ones: centre them) until yabai reports it on the new display,
 # then focus it and put the mouse on it.
 place_on_display "$ID" "$TARGET"
-yabai -m window --focus "$ID" 2>/dev/null
-cliclick_focus "$ID"
+focus_and_follow
 exit 0

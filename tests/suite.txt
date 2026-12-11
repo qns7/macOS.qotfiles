@@ -1,6 +1,6 @@
 # tests/suite.txt — the checks `tests/run.sh --suite` runs.
 # One check per line: <script (glob allowed)> <scenario> [VAR=value …]
-# Scenarios: base builtin single empty fullscreen fsfocused clamshell leftexternal (see fixtures/) — and totalmix / soundid (TotalMix FX / SoundID Reference focused on display 2)
+# Scenarios: base builtin single empty fullscreen fsfocused clamshell leftexternal (see fixtures/) — and totalmix / soundid (TotalMix FX / SoundID Reference focused on display 2), displayrule (Thunderbird / TextEdit / SoundID windows in the wrong or right place, see lib/common.sh display_rule)
 
 # ── spaces, displays, desktop ──
 bin_scripts/del_empty_spaces empty
@@ -31,6 +31,13 @@ bin_scripts/quicklook_mouse quicklook YABAI_WINDOW_ID=862
 bin_scripts/quicklook_mouse base YABAI_WINDOW_ID=874
 bin_scripts/quicklook_mouse base ARGS=app_switched
 bin_scripts/place_on_mouse_display base YABAI_WINDOW_ID=503
+bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=950
+bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=951
+bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=952
+bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=953
+bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=954
+bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=955
+bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=956
 bin_scripts/mouse_display base
 bin_scripts/win_grid base ARGS=left
 bin_scripts/win_grid builtin ARGS=bottom-right
