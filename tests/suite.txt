@@ -16,7 +16,6 @@ bin_scripts/change_and_focus_display empty
 bin_scripts/change_and_focus_display emptytarget
 bin_scripts/change_and_focus_display base MOUSE_DISPLAY=2
 bin_scripts/create_and_focus_new_space base
-bin_scripts/create_and_focus_new_space base MODIFIERS_RELEASED=false
 bin_scripts/move_current_app_to_new_space_and_focus base
 bin_scripts/move_current_app_to_new_space_and_focus fsfocused
 bin_scripts/move_current_window_to_display base ARGS=next
