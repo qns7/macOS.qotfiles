@@ -13,7 +13,11 @@
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
-OUTPUT="$(SwitchAudioSource -c | tr -cd '[:alpha:]')"   # device name, letters only
+# 2 s timeout: if coreaudiod is restarting or wedged, exit cleanly instead of
+# piling up hung SwitchAudioSource processes on every space_refresh
+RAW_OUTPUT="$(t 2 SwitchAudioSource -c 2>/dev/null)" || exit 0
+OUTPUT="$(tr -cd '[:alpha:]' <<< "$RAW_OUTPUT")"   # device name, letters only
+[[ -n "$OUTPUT" ]] || exit 0
 
 # space_refresh comes with every window / space change: only act when the
 # output device changed since the last run (osascript costs ~0.1 s)

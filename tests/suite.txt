@@ -142,6 +142,8 @@ sketchybar/plugins/*.sh base
 # "running" for the Elgato items: they look for its ControlCenter binary (PGREP_RUNNING=Elgato never matched)
 sketchybar/plugins/*.sh base PGREP_RUNNING=ControlCenter
 sketchybar/plugins/elgato.sh base PGREP_RUNNING=ControlCenter EXPECT='^sketchybar --set elgato icon\.color=0xffff9500$'
+# hung/restarting coreaudiod: exit cleanly without blanking the audio item
+sketchybar/plugins/audio.sh base AUDIO_FAIL=1 NOT='^sketchybar --set'
 sketchybar/plugins/*.sh base SENDER=volume_change INFO=37
 sketchybar/plugins/*.sh base SENDER=front_app_switched INFO=iTerm2
 
