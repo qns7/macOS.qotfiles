@@ -6,7 +6,9 @@
 #   0. show a floating non-activating "please wait" HUD pill on every display
 #   1. quit foobar2000 and SoundID Reference, restart AltTab
 #   2. detect desk vs. laptop-only (CoreGraphics via display_watcher),
-#      restart SonarworksASPProxy + coreaudiod, then
+#      restart coreaudiod only if Core Audio isn't answering or the Babyface
+#      doesn't show up (killing a healthy coreaudiod on macOS 26 can trigger
+#      a SoundID Reference.driver 5.13.9 spin loop), then
 #      at the desk (external display connected):
 #        wait for the RME Babyface, move cursor to the built-in screen and
 #        start SoundID Reference there, close its window, send SoundID MIDI,
@@ -153,15 +155,18 @@ else
     t 5 yabai -m query --displays 2>/dev/null | jq -e --arg u "$BUILTIN_DISPLAY_UUID" 'length == 1 and .[0].uuid == $u' >/dev/null 2>&1 && desk=0
 fi
 
-# Restart coreaudiod on every run (SoundID is quit at this point). It fixes
-# (at least) two problems:
-#   • a glitch between the Babyface and SoundID Reference that needs a reset
-#     when the interface is connected AND when it is disconnected
-#   • SoundID Reference sometimes losing its connection to Core Audio
-restart_coreaudio
+# Only restart coreaudiod when needed (not answering, or Babyface missing at
+# the desk after waiting): killing a healthy coreaudiod on macOS 26 with the
+# Babyface connected can trigger a SoundID Reference.driver 5.13.9 spin loop
+# (verified via `sample` on 2026-12-12: 100–160 % CPU in getChannelCount).
+if ! audio_ready; then
+    restart_coreaudio
+fi
 
-# At the desk, wait for the Babyface; if it doesn't show up, use the laptop settings.
-if (( desk )); then
+# At the desk, wait briefly for the Babyface; if it doesn't show up, try one
+# coreaudiod restart before falling back to laptop speakers.
+if (( desk )) && ! wait_for 5 has_output "$RME_PATTERN"; then
+    restart_coreaudio
     wait_for 15 has_output "$RME_PATTERN" || desk=0
 fi
 
