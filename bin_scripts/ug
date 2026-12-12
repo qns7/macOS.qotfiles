@@ -40,7 +40,10 @@ for agent in launchagents/*.plist; do
 done
 
 # Everything installed via Homebrew / the App Store.
-brew bundle dump --file=Brewfile --force --quiet 2>/dev/null
+# HOMEBREW_NO_AUTO_UPDATE: skip the API index refresh (a ~17 MB download).
+# The dump only records what is installed, so the cached index is good enough.
+# Applies to this command only; brew install/upgrade still refresh as usual.
+HOMEBREW_NO_AUTO_UPDATE=1 brew bundle dump --file=Brewfile --force --quiet 2>/dev/null
 
 # App settings, filtered (no licences, IDs or window positions), and the
 # keyboard shortcuts from System Settings.
