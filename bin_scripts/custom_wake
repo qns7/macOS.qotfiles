@@ -67,9 +67,18 @@ quit_app() {
 }
 
 restart_coreaudio() {
+    # Reset SoundID's IPC proxy alongside coreaudiod: restarting coreaudiod alone
+    # can deadlock SoundID Reference.driver against a stale SonarworksASPProxy
+    # (seen 2026-12-12: coreaudiod + driver pinned at ~125 % CPU until reset).
+    sudo -n launchctl kickstart -k system/com.sonarworks.soundid.reference.systemwide.ipc_proxy &>/dev/null
     sudo -n killall coreaudiod &>/dev/null || return 1
     sleep 2
-    wait_for 15 audio_ready
+    wait_for 10 audio_ready && return 0
+    # Still hung: force-kill coreaudiod together with a fresh proxy reset.
+    sudo -n launchctl kickstart -k system/com.sonarworks.soundid.reference.systemwide.ipc_proxy &>/dev/null
+    sudo -n killall -9 coreaudiod &>/dev/null
+    sleep 2
+    wait_for 10 audio_ready
 }
 
 # ── 1. apps ─────────────────────────────────────────────────────────────────

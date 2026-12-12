@@ -123,9 +123,11 @@ bin_scripts/close_window base YABAI_AFTER='cmd - w' YABAI_GONE='503 705 279 980 
 bin_scripts/tmx_hotkey base ARGS=f6
 
 # ── wake-up, audio, media ──
-bin_scripts/custom_wake base
+bin_scripts/custom_wake base EXPECT='^sudo -n launchctl kickstart -k system/com\.sonarworks\.soundid\.reference\.systemwide\.ipc_proxy$'
 bin_scripts/custom_wake base AUDIO_DEVICES=Babyface PGREP_RUNNING=SoundID
 bin_scripts/custom_wake single
+# coreaudiod hung after killall: falls back to proxy kickstart + killall -9 coreaudiod
+bin_scripts/custom_wake single AUDIO_FAIL=1 EXPECT='^sudo -n killall -9 coreaudiod$'
 bin_scripts/custom_start base EXPECT='^yabai -m query --displays$' EXPECT='^custom_wake[[:space:]]*$' NOT='^sketchybar --reload$'
 bin_scripts/toggle_brightness base BRVAL=0.470000
 bin_scripts/toggle_brightness base BRVAL=0.000000

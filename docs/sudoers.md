@@ -22,6 +22,4 @@ sudo altogether.)
 
 ## coreaudiod restart (used by `custom_wake`)
 
-`bin_scripts/custom_wake` runs `sudo -n killall coreaudiod` on every run (after waking), to
-reset the Babyface ↔ SoundID Reference connection. `-n` means "never ask for a password": without a matching NOPASSWD
-rule the restart silently fails and the rest of the script carries on.
+`bin_scripts/custom_wake` resets SoundID's IPC proxy (`sudo -n launchctl kickstart -k system/com.sonarworks.soundid.reference.systemwide.ipc_proxy`) and restarts Core Audio (`sudo -n killall coreaudiod`, with a `sudo -n killall -9 coreaudiod` fallback if Core Audio hangs) on every run, to reset the Babyface ↔ SoundID Reference connection without deadlocking `SoundID Reference.driver`. `-n` means "never ask for a password": without a matching NOPASSWD rule the restart silently fails and the rest of the script carries on.
