@@ -13,17 +13,24 @@
 			<val e="DynMeterGain" v="1"/>
 			<val e="DynMeterAlev" v="1"/>
 			<val e="DoNotLoadMainVolume" v="0"/>
-			<val e="AlwaysOnTop" v="1"/>
-			<val e="PreventSleep" v="1"/>
+			<val e="AlwaysOnTop" v="0"/>
+			<val e="PreventSleep" v="0"/>
 			<val e="AlwaysUseTotalmixSettings" v="1"/>
 			<val e="SeparateMadiPorts" v="0"/>
-			<val e="DisableInputViews" v="1"/>
+			<val e="DisableInputViews" v="0"/>
 			<val e="BrightnessCorrection" v="3"/>
 			<val e="OperationMode" v="0"/>
-			<val e="WasRunning" v="1"/>
+			<val e="WasRunning" v="0"/>
 			<val e="NetRemoteEnable" v="0"/>
-			<val e="NetRemotePort" v="7009"/>
+			<val e="NetRemotePort" v="0"/>
 			<val e="NetRemoteUserManagement" v="0"/>
+			<val e="DisableMMOverTravel" v="0"/>
+			<val e="SaveOnChanges" v="0"/>
+			<val e="LoadRoomEQwSnap" v="1"/>
+			<val e="ReadAuxSettings" v="0"/>
+			<val e="LoadGroupswSnap" v="0"/>
+			<val e="LoadRecPlaywSnap" v="0"/>
+			<val e="ReduceUpwind" v="0"/>
 		</Preferences>
 		<NetRemote>
 			<val e="UserName00" v=""/>
@@ -218,7 +225,7 @@
 			<val e="PresetName27" v=""/>
 			<val e="PresetName28" v=""/>
 			<val e="PresetName29" v=""/>
-			<val e="LastPresetSel" v="0"/>
+			<val e="LastPresetSel" v="1"/>
 		</SystemSet>
 		<OfflineDevs>
 			<val e="OfflineType0" v="0"/>
