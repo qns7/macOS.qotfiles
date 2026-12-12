@@ -155,6 +155,7 @@ display_rule() {
     case "$1" in
         TextEdit)             echo first ;;
         "SoundID Reference")  echo builtin ;;
+        "TotalMix FX")        echo builtin ;;
     esac
 }
 

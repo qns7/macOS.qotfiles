@@ -91,7 +91,7 @@ if [[ -n "$RULE" ]]; then
     [[ -n "$TARGET" ]] || exit 0
     TITLE=$(yabai -m query --windows --window "$ID" 2>/dev/null) || exit 0   # closed meanwhile
     TITLE=$(jq -r '.title' <<<"$TITLE")
-    if window_fully_on_display "$ID" "$TARGET" && ! always_maximise "$APP" "$TITLE"; then
+    if [[ -z "$FIXED" ]] && window_fully_on_display "$ID" "$TARGET" && ! always_maximise "$APP" "$TITLE"; then
         exit 0
     fi
     # By position, not yabai's .display: right after opening it can still

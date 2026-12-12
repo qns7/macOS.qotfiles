@@ -42,11 +42,11 @@ if ! mkdir "$LOCK" 2>/dev/null; then
 fi
 echo $$ > "$LOCK/pid"
 
-# Floating non-activating status pill on every display while custom_wake runs.
-# SIGTERM (on normal finish) flashes "Ready ✓" for 1 s; SIGINT exits at once.
+# Full-screen 73 % dimmed backdrop + status pill on every display while running.
+# SIGTERM (on normal finish) flashes "Ready ✓" for 0.9 s; SIGINT exits at once.
 HUD_PID=""
 if command -v display_watcher >/dev/null 2>&1; then
-    display_watcher --hud "Setting up macOS — please wait…" &
+    display_watcher --hud "Auto-Switching macOS-config: please wait!" &
     HUD_PID=$!
 fi
 
@@ -166,10 +166,14 @@ if (( desk )); then
 fi
 
 if (( desk )); then
-    # Put the cursor on the built-in display before launching SoundID so
-    # window_origin_display=cursor spawns it straight there (no external flash).
+    # Focus the built-in display and move the cursor there before launching
+    # SoundID so both macOS (NSScreen.main — SoundID only saves w/h, not x/y)
+    # and yabai (window_origin_display=cursor) spawn it straight on the built-in.
     BUILTIN_IDX=$(builtin_display_index)
-    [[ -n "$BUILTIN_IDX" ]] && center_cursor_on_display "$BUILTIN_IDX"
+    if [[ -n "$BUILTIN_IDX" ]]; then
+        t 5 yabai -m display --focus "$BUILTIN_IDX" &>/dev/null
+        center_cursor_on_display "$BUILTIN_IDX"
+    fi
 
     t 10 open -a "$SOUNDID" &>/dev/null
     wait_for 15 running "$SOUNDID"
@@ -195,6 +199,8 @@ sleep 1.73
 # display (behind any other windows there), recall its MIDI preset (note 55),
 # and set the desk display brightness.
 if [[ "$(t 5 SwitchAudioSource -c)" == "$SOUNDID" ]]; then
+    BUILTIN_IDX=$(builtin_display_index)
+    [[ -n "$BUILTIN_IDX" ]] && t 5 yabai -m display --focus "$BUILTIN_IDX" &>/dev/null
     t 5 open -g -a "Totalmix" &>/dev/null
     wait_for 10 has_totalmix_window
     sleep 1
