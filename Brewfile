@@ -143,6 +143,8 @@ cask "affinity"
 cask "alt-tab"
 # Command-line tools for building and debugging Android apps
 cask "android-commandlinetools"
+# Agent orchestration platform
+cask "antigravity"
 # Terminal interface for Antigravity agents
 cask "antigravity-cli"
 # Application uninstaller

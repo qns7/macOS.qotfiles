@@ -134,6 +134,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl - 2` |  | `open_or_focus "Claude"` — TODO: Claude's window sometimes starts hidden |
 | `ctrl + cmd - 2` |  | `nowplaying-cli togglePlayPause` |
 | `ctrl - 3` |  | `open_or_focus "Helium"` |
+| `ctrl + alt - 3` |  | `open_or_focus "Antigravity"` |
 | `ctrl + cmd - 3` |  | `nowplaying-cli next` |
 | `ctrl - 4` |  | `open_or_focus "texmaker"` |
 | `ctrl + cmd - 4` |  | `open_or_focus "DiffChecker"` |

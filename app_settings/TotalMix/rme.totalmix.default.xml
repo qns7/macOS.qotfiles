@@ -1,41 +1,41 @@
 	<Default0>
 		<Window>
-			<val e="WinPos.left" v="786"/>
-			<val e="WinPos.top" v="286"/>
-			<val e="WinPos.right" v="1807"/>
-			<val e="WinPos.bottom" v="1052"/>
+			<val e="WinPos.left" v="0"/>
+			<val e="WinPos.top" v="180"/>
+			<val e="WinPos.right" v="1800"/>
+			<val e="WinPos.bottom" v="950"/>
 			<val e="ScaleType" v="3"/>
 		</Window>
 		<Cache0>
-			<val e="ScrollPosIn" v="1"/>
+			<val e="ScrollPosIn" v="0"/>
 			<val e="ScrollPosPb" v="0"/>
 			<val e="ScrollPosOut" v="0"/>
 			<val e="ScrollPosMon" v="0"/>
-			<val e="SplitPosition" v="325"/>
+			<val e="SplitPosition" v="1093"/>
 			<val e="ScrollLocator01" v="4"/>
 			<val e="ScrollLocator02" v="8"/>
 			<val e="ScrollLocator11" v="4"/>
 			<val e="ScrollLocator12" v="8"/>
 			<val e="ScrollLocator21" v="4"/>
 			<val e="ScrollLocator22" v="8"/>
-			<val e="InputState0" v="8612"/>
-			<val e="InputState0Snapshots" v="8612,8612,8612,8612,8612,8612,8612,8612"/>
-			<val e="InputState1" v="8612"/>
-			<val e="InputState1Snapshots" v="8612,8612,8612,8612,8612,8612,8612,8612"/>
-			<val e="InputState2" v="16804"/>
-			<val e="InputState2Snapshots" v="16804,16804,16804,16804,16804,16804,16804,16804"/>
-			<val e="InputState4" v="8612"/>
-			<val e="InputState4Snapshots" v="8612,8612,8612,8612,8612,8612,8612,8612"/>
+			<val e="InputState0" v="8613"/>
+			<val e="InputState0Snapshots" v="8613,8613,8613,8613,8613,8613,8613,8613"/>
+			<val e="InputState1" v="8613"/>
+			<val e="InputState1Snapshots" v="8613,8613,8613,8613,8613,8613,8613,8613"/>
+			<val e="InputState2" v="16805"/>
+			<val e="InputState2Snapshots" v="16805,16805,16805,16805,16805,16805,16805,16805"/>
+			<val e="InputState4" v="8613"/>
+			<val e="InputState4Snapshots" v="8613,8613,8613,8613,8613,8613,8613,8613"/>
 			<val e="InputState6" v="0"/>
 			<val e="InputState6Snapshots" v="0,0,0,0,0,0,0,0"/>
 			<val e="InputState8" v="0"/>
 			<val e="InputState8Snapshots" v="0,0,0,0,0,0,0,0"/>
 			<val e="InputState10" v="0"/>
 			<val e="InputState10Snapshots" v="0,0,0,0,0,0,0,0"/>
-			<val e="PlaybackState0" v="16804"/>
-			<val e="PlaybackState0Snapshots" v="16804,16804,16804,16804,16804,16804,16804,16804"/>
-			<val e="PlaybackState2" v="8612"/>
-			<val e="PlaybackState2Snapshots" v="8612,8612,8612,8612,8612,8612,8612,8612"/>
+			<val e="PlaybackState0" v="16805"/>
+			<val e="PlaybackState0Snapshots" v="16805,16805,16805,16805,16805,16805,16805,16805"/>
+			<val e="PlaybackState2" v="8613"/>
+			<val e="PlaybackState2Snapshots" v="8613,8613,8613,8613,8613,8613,8613,8613"/>
 			<val e="PlaybackState4" v="0"/>
 			<val e="PlaybackState4Snapshots" v="0,0,0,0,0,0,0,0"/>
 			<val e="PlaybackState6" v="0"/>
@@ -44,19 +44,19 @@
 			<val e="PlaybackState8Snapshots" v="0,0,0,0,0,0,0,0"/>
 			<val e="PlaybackState10" v="0"/>
 			<val e="PlaybackState10Snapshots" v="0,0,0,0,0,0,0,0"/>
-			<val e="OutputState0" v="8612"/>
-			<val e="OutputState0Snapshots" v="8612,8612,8612,8612,8612,8612,8612,8612"/>
-			<val e="OutputState2" v="8612"/>
-			<val e="OutputState2Snapshots" v="8612,8612,8612,8612,8612,8612,8612,8612"/>
-			<val e="OutputState4" v="8612"/>
-			<val e="OutputState4Snapshots" v="8612,8612,8612,8612,8612,8612,8612,8612"/>
+			<val e="OutputState0" v="8613"/>
+			<val e="OutputState0Snapshots" v="8613,8613,8613,8613,8613,8613,8613,8613"/>
+			<val e="OutputState2" v="8613"/>
+			<val e="OutputState2Snapshots" v="8613,8613,8613,8613,8613,8613,8613,8613"/>
+			<val e="OutputState4" v="8613"/>
+			<val e="OutputState4Snapshots" v="8613,8613,8613,8613,8613,8613,8613,8613"/>
 			<val e="OutputState6" v="0"/>
 			<val e="OutputState6Snapshots" v="0,0,0,0,0,0,0,0"/>
 			<val e="OutputState8" v="0"/>
 			<val e="OutputState8Snapshots" v="0,0,0,0,0,0,0,0"/>
 			<val e="OutputState10" v="0"/>
 			<val e="OutputState10Snapshots" v="0,0,0,0,0,0,0,0"/>
-			<val e="RoutingDest" v="2"/>
+			<val e="RoutingDest" v="6"/>
 			<val e="RoutingView" v="0"/>
 			<val e="TrimMode" v="0"/>
 			<val e="LevelFX" v="0"/>
