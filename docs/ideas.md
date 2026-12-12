@@ -111,7 +111,7 @@ revisited instead of rediscovered.
   long `pgrep` really needs after `apps_changed` (start / quit an app via
   Spotlight).
 - **Fixed sleeps in `custom_wake` → wait for a condition** (2026-12-11).
-  It runs once per wake / display change, by hand, and its waits are
+  It runs at login, on external display changes, or by hand, and its waits are
   mostly pacing between MIDI messages and app steps whose "ready" state
   can't be observed (SoundID's audio engine after its window appears, the
   `sleep 4`; what TotalMix does with them). The parts that *can* be
@@ -161,10 +161,10 @@ revisited instead of rediscovered.
   that turns default-output and volume changes into `sketchybar --trigger`.
   The bar would learn about every device switch at once — today the device
   name is reread on `space_refresh` / `volume_change`, so a switch without
-  either shows the old device until the next window or space change. It
-  would be the repo's first compiled code: Swift source, a build step and a
-  launch agent running all the time, for a label that's late by seconds at
-  most and never noticed as a problem. Instead the output hotkeys (`fn - #`,
+  either shows the old device until the next window or space change. Even with
+  `tools/display_watcher` now in place as a Swift launch agent, adding a
+  separate CoreAudio listener isn't worth it for a label that's late by seconds
+  at most and never noticed as a problem. Instead the output hotkeys (`fn - #`,
   `fn + alt - #`) trigger `space_refresh` themselves. Revisit if the bar is
   seen showing a stale device in practice (plugging in headphones, the
   Babyface coming and going).

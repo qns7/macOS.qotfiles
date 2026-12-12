@@ -5,7 +5,8 @@
 # Opens TotalMix, presses the key (skhd syntax, e.g. "f6") if TotalMix really
 # is in front, quits it, and puts the mouse back.
 #
-# Called by: custom_wake ("f6")
+# Legacy helper (no longer called by custom_wake; TotalMix FX now stays open
+# on the built-in display and receives MIDI note 55 directly).
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 

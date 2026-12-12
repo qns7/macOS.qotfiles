@@ -437,7 +437,7 @@ helpers.
 
 | Key | `ctrl` | `ctrl + cmd` | `ctrl + alt` | `ctrl + alt + cmd` | `ctrl + shift` |
 |---|---|---|---|---|---|
-| 1 2 3 | [ChatGPT](https://chatgpt.com/) · [Claude](https://claude.com/download) · [Helium](https://helium.computer/) | previous · play/pause · next track | | | |
+| 1 2 3 | [ChatGPT](https://chatgpt.com/) · [Claude](https://claude.com/download) · [Helium](https://helium.computer/) | previous · play/pause · next track | · · Antigravity | | |
 | 4 5 | [texmaker](https://www.xm1math.net/texmaker/) · [PDFGear](https://apps.apple.com/app/id6469021132) | [DiffChecker](https://www.diffchecker.com/) | | | |
 | Q | **Notes** | **quit the app in front** (`quit_script`) | | | **Quick Note** |
 | W | **TextEdit** | close the window | **Pages** | move app to a new space | wake-up routine (`custom_wake`) |
@@ -799,7 +799,7 @@ it does and who calls it.
 | `quit_script` | quit the frontmost app the way that app needs, then put focus in order |
 | `close_window` | close the front window, then put mouse and focus back together on the display you were on (like `quit_script`) — unless the window stayed (a tab) or you already moved the mouse |
 | `custom_start` | tidy up after login and run `custom_wake` (launch agent) |
-| `custom_wake` | bring the whole setup back to a known state at login (`custom_start`), on external display changes (`display_watcher`), or by hand — incl. restarting Core Audio, which fixes a Babyface ↔ SoundID glitch on (dis)connecting |
+| `custom_wake` | bring the whole setup back to a known state at login (`custom_start`), on external display changes (`display_watcher`), or by hand — dimmed status HUD, SoundID + TotalMix FX kept open on the built-in display, and Core Audio recovery if needed |
 | `restart_helpers` | restart yabai, Mouseless and Karabiner's user agent |
 | `change_and_focus_display` | jump to the other display |
 | `move_current_window_to_display next\|prev` | send the focused window to the next / previous display, maximised |
@@ -812,7 +812,7 @@ it does and who calls it.
 | `mouse_dock` | show the Dock by moving the mouse to it, then bring the mouse back |
 | `mouse_display` | print the index of the display the mouse is on |
 | `quicklook_mouse` | mouse to the centre while Finder's Quick Look is open, back when it closes (yabai signal) |
-| `place_on_mouse_display` | a freshly started app opens on the display with the mouse — maximised if it came up on the other one; TotalMix FX always opens at 1178×770, centred (yabai signal) |
+| `place_on_mouse_display` | a freshly started app opens on the display with the mouse — maximised if it came up on the other one; SoundID Reference and TotalMix FX always stay on the built-in display (TotalMix FX at 1178×770, centred) (yabai signal) |
 | `show_desktop` | macOS' "Show Desktop", then put focus back in order |
 | `open_folder <path>` | open a folder in a new Finder window on the left half, mouse on it |
 | `open_in_new_window.applescript` | open every folder selected in Finder in its own new window |
@@ -822,7 +822,7 @@ it does and who calls it.
 | `toggle_brightness` | built-in display brightness 47 % ↔ off |
 | `tmix-volume up\|down` | move a TotalMix FX fader by one step over MIDI |
 | `tmix-feedback-listener` | keep the TotalMix fader position up to date |
-| `tmx_hotkey <key>` | send one key to TotalMix FX, then quit it again |
+| `tmx_hotkey <key>` | send one key to TotalMix FX, then quit it again (legacy; `custom_wake` now keeps TotalMix open and uses MIDI) |
 | `close_soundid` | close the SoundID Reference window (presses its own close button through Accessibility) |
 | `radio` | start / stop my favourite radio station (mpv in the background) |
 | `macos_background_noise` | start / stop a rain recording as background noise |
