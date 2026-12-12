@@ -32,7 +32,7 @@ spin() {
         frames=(· ✢ ✳ ✶ ✻ ✽ ✻ ✶ ✳ ✢)
         i=0
         while kill -0 $$ 2>/dev/null; do
-            printf '\r\033[38;5;173m%s %s…\033[0m\033[K' "${frames[i++ % ${#frames[@]}]}" "$1"
+            printf '\r\033[38;2;255;126;0m%s %s…\033[0m\033[K' "${frames[i++ % ${#frames[@]}]}" "$1"
             sleep 0.12
         done
     ) &
