@@ -13,6 +13,7 @@ export PATH="$HOME/bin:$PATH"
 
 export HOMEBREW_INSTALL_BADGE="🐧"
 export HOMEBREW_CASK_OPTS="--no-quarantine"   # casks open without the "downloaded from the internet" check
+export HOMEBREW_NO_ASK=1                      # skip Homebrew's default [y/n] confirmation prompts (use --ask when wanted)
 
 # /usr/local/bin (brightness, …) and Homebrew ahead of the system tools
 export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"

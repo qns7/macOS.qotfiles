@@ -49,7 +49,7 @@ step "$YELLOW" "brew upgrade.."
 # brew upgrade --greedy < /dev/null   # --greedy: also casks that update themselves
 pkgs=$(brew outdated --greedy -q | grep -v -E '^font-')
 # shellcheck disable=SC2086  # $pkgs is one name per line: split on purpose
-[[ -n "$pkgs" ]] && brew upgrade --greedy $pkgs # for fonts: brew upgrade --cask $(brew list --cask | grep '^font-')
+[[ -n "$pkgs" ]] && brew upgrade --greedy --yes $pkgs # for fonts: brew upgrade --cask $(brew list --cask | grep '^font-')
 
 step "$YELLOW" "brew cleanup.."
 brew cleanup

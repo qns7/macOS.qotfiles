@@ -43,7 +43,7 @@ alias gc="ghostty +show-config --default --docs > ~/Shelf/ghostty_man_cfg.txt"
 up_fonts() {
   local fonts
   fonts=("${(@f)$(brew list --cask | grep '^font-')}")
-  [[ -n "${fonts[*]}" ]] && brew upgrade --cask "${fonts[@]}"
+  [[ -n "${fonts[*]}" ]] && brew upgrade --cask --yes "${fonts[@]}"
 }
 
 # ── system and this setup ────────────────────────────────────────────────────
