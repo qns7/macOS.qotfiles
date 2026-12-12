@@ -684,9 +684,10 @@ final class HudController {
                 panels.append(dimPanel)
             }
 
-            // 2. Undimmed floating pill centred on the display above the veil
-            let x = round(sf.midX - width / 2)
-            let y = round(sf.midY - height / 2)
+            // 2. Undimmed floating pill near the top-centre of the display above the veil
+            let vf = screen.visibleFrame
+            let x = round(vf.midX - width / 2)
+            let y = round(vf.maxY - height - 48)
             let frame = NSRect(x: x, y: y, width: width, height: height)
 
             let panel = NSPanel(
