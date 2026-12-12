@@ -173,10 +173,10 @@ here by `install.sh`, so editing either path edits the repo.
 | `macos/` | my macOS settings: `defaults.sh` (170 commented settings) and `symbolichotkeys.plist` (keyboard shortcuts) |
 | `app_settings/` | the settings of my vital apps, filtered: no licences, IDs or window positions (`app_settings list` shows what's in and what's left out) |
 | `zsh_configs/` | `.zshrc`, `.zprofile`, `.pydoro.ini` |
-| `launchagents/` | login items: `custom_start` and the TotalMix feedback listener |
+| `launchagents/` | login items: `custom_start`, `display_watcher` (runs `custom_wake` on external display changes) and the TotalMix feedback listener |
 | `linearmouse/`, `btop/`, `ghostty/`, `mouseless_gh-backup/` | app configs that are plain files |
 | `qmk/` | my Keychron Q1 firmware: `keymap.c` + the compiled `.hex` ([qmk/README.md](qmk/README.md)) |
-| `tools/` | sources: [DragScroll](tools/DragScroll), `capslock_off`, `hotkeys_doc.py` (generates `docs/hotkeys.md`) |
+| `tools/` | sources: [DragScroll](tools/DragScroll), `capslock_off`, `display_watcher`, `hotkeys_doc.py` (generates `docs/hotkeys.md`) |
 | `tests/` | old-vs-new test kit for scripts and hotkeys, plus static checks that also run on GitHub ([tests/README.md](tests/README.md)) |
 | `CLAUDE.md` (= `GEMINI.md`) | rules for the AI agents working on this repo |
 | `docs/` | [hotkeys.md](docs/hotkeys.md), [sudoers.md](docs/sudoers.md), [ideas.md](docs/ideas.md) (later work) |
@@ -799,7 +799,7 @@ it does and who calls it.
 | `quit_script` | quit the frontmost app the way that app needs, then put focus in order |
 | `close_window` | close the front window, then put mouse and focus back together on the display you were on (like `quit_script`) — unless the window stayed (a tab) or you already moved the mouse |
 | `custom_start` | tidy up after login and run `custom_wake` (launch agent) |
-| `custom_wake` | bring the whole setup back to a known state after waking up — incl. restarting Core Audio, which fixes a Babyface ↔ SoundID glitch on (dis)connecting |
+| `custom_wake` | bring the whole setup back to a known state at login (`custom_start`), on external display changes (`display_watcher`), or by hand — incl. restarting Core Audio, which fixes a Babyface ↔ SoundID glitch on (dis)connecting |
 | `restart_helpers` | restart yabai, Mouseless and Karabiner's user agent |
 | `change_and_focus_display` | jump to the other display |
 | `move_current_window_to_display next\|prev` | send the focused window to the next / previous display, maximised |

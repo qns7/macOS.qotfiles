@@ -57,17 +57,23 @@ done
 HAS_CLT=0
 xcode-select -p > /dev/null 2>&1 && HAS_CLT=1
 
-echo "swift tools (sources; built here if the binary is missing)"
-link tools/capslock_off/capslock_off.swift      "$HOME/Developer/APPS/capslock_off/capslock_off.swift"
-# click_kb (sketchybar) runs the binary
-CAPSLOCK_OFF="$HOME/Developer/APPS/capslock_off/capslock_off"
-if [[ ! -x "$CAPSLOCK_OFF" ]]; then
-    if (( HAS_CLT )) && swiftc "$CAPSLOCK_OFF.swift" -o "$CAPSLOCK_OFF"; then
-        echo "  built      $CAPSLOCK_OFF"
-    else
-        echo "  NOT BUILT  $CAPSLOCK_OFF — needs swiftc (xcode-select --install)"
+echo "swift tools (sources; built here if missing or source changed)"
+build_swift() {
+    local rel="$1" bin="$2" tmp
+    link "$rel" "$bin.swift"
+    if [[ ! -x "$bin" || "$bin.swift" -nt "$bin" ]]; then
+        tmp="$bin.tmp.$$"
+        if (( HAS_CLT )) && swiftc -O "$bin.swift" -o "$tmp" && mv -f "$tmp" "$bin"; then
+            echo "  built      $bin"
+        else
+            rm -f "$tmp"
+            echo "  NOT BUILT  $bin — needs swiftc (xcode-select --install)"
+        fi
     fi
-fi
+}
+# click_kb (sketchybar) runs capslock_off; com.q.display_watcher runs display_watcher
+build_swift tools/capslock_off/capslock_off.swift       "$HOME/Developer/APPS/capslock_off/capslock_off"
+build_swift tools/display_watcher/display_watcher.swift "$HOME/Developer/APPS/display_watcher/display_watcher"
 
 echo "DragScroll (built with the Command Line Tools if it isn't in /Applications)"
 if [[ ! -x /Applications/DragScroll.app/Contents/MacOS/DragScroll ]]; then

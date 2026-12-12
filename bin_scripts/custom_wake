@@ -13,10 +13,10 @@
 #        MacBook speakers at 50 % volume
 #   4. restart yabai, Mouseless and Karabiner's user agent, reload sketchybar
 #
-# Run by hand on purpose: yabai's display signals were too unreliable to
-# trigger it automatically.
-#
-# Bound to: ctrl + shift - w  (skhd/ctrl_hotkeys)
+# Triggered by:
+#   • login:                 custom_start (launchagents/com.q.custom_start.plist)
+#   • external display ±:    tools/display_watcher (launchagents/com.q.display_watcher.plist)
+#   • manual hotkeys:        ctrl + shift - w (skhd/ctrl_hotkeys), fn - w (skhd/fn_hotkeys)
 # Needs:    passwordless `sudo killall coreaudiod`  (docs/sudoers.md)
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"

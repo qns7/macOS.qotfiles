@@ -1,0 +1,786 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// display_watcher — run a command (custom_wake) reliably whenever an external
+//                   display is added or removed.
+//
+// Why a standalone CoreGraphics/AppKit helper instead of yabai / sketchybar:
+//   • independent of yabai and sketchybar (custom_wake restarts/reloads both)
+//   • watches external displays only (CGDisplayIsBuiltin == 0), so clamshell
+//     lid close/open at the desk never interrupts audio
+//   • compares the settled set of external display UUIDs instead of reacting
+//     to every raw reconfiguration callback (ignores BetterDisplay HiDPI mode
+//     switches, scaling tweaks, and brief DisplayPort/USB-C flickers)
+//   • freezes the remembered display set during sleep, screen-sleep, DarkWake,
+//     and the Lock Screen — so waking at the desk with the same monitor never
+//     false-triggers, while (un)plugging while asleep fires right after unlock
+//   • if displays change again while the command is already running, schedules
+//     one clean follow-up run instead of letting custom_wake's lock drop it
+//
+// Built by:   install.sh (swiftc -O)
+// Started by: launchagents/com.q.display_watcher.plist (KeepAlive)
+// ─────────────────────────────────────────────────────────────────────────────
+import AppKit
+import CoreGraphics
+import Foundation
+
+// ── display inspection ──────────────────────────────────────────────────────
+
+struct DisplayInfo {
+    let id: CGDirectDisplayID
+    let uuid: String
+    let isBuiltin: Bool
+    let isAsleep: Bool
+    let isInMirrorSet: Bool
+    let width: Int
+    let height: Int
+    let vendor: UInt32
+    let model: UInt32
+    let serial: UInt32
+}
+
+func currentDisplays() -> [DisplayInfo] {
+    var count: UInt32 = 0
+    guard CGGetOnlineDisplayList(0, nil, &count) == .success, count > 0 else {
+        return []
+    }
+    var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
+    guard CGGetOnlineDisplayList(count, &ids, &count) == .success else {
+        return []
+    }
+    return ids.prefix(Int(count)).map { id in
+        let vendor = CGDisplayVendorNumber(id)
+        let model = CGDisplayModelNumber(id)
+        let serial = CGDisplaySerialNumber(id)
+        let uuid: String
+        if let cfUUID = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue(),
+           let cfStr = CFUUIDCreateString(nil, cfUUID) {
+            uuid = cfStr as String
+        } else {
+            uuid = String(format: "v%04x-m%04x-s%08x", vendor, model, serial)
+        }
+        return DisplayInfo(
+            id: id,
+            uuid: uuid,
+            isBuiltin: CGDisplayIsBuiltin(id) != 0,
+            isAsleep: CGDisplayIsAsleep(id) != 0,
+            isInMirrorSet: CGDisplayIsInMirrorSet(id) != 0,
+            width: CGDisplayPixelsWide(id),
+            height: CGDisplayPixelsHigh(id),
+            vendor: vendor,
+            model: model,
+            serial: serial
+        )
+    }
+}
+
+func currentExternalUUIDs() -> Set<String> {
+    Set(currentDisplays().filter { !$0.isBuiltin }.map { $0.uuid })
+}
+
+func allDisplaysAsleep() -> Bool {
+    let displays = currentDisplays()
+    return displays.isEmpty || displays.allSatisfy { $0.isAsleep }
+}
+
+func querySessionLockedOrOffConsole() -> Bool {
+    guard let dict = CGSessionCopyCurrentDictionary() as? [String: Any] else {
+        return false
+    }
+    if let onConsole = dict["kCGSSessionOnConsoleKey"] as? Bool, !onConsole {
+        return true
+    }
+    if let onConsoleNum = dict["kCGSSessionOnConsoleKey"] as? Int, onConsoleNum == 0 {
+        return true
+    }
+    if let locked = dict["CGSSessionScreenIsLocked"] as? Bool, locked {
+        return true
+    }
+    if let lockedNum = dict["CGSSessionScreenIsLocked"] as? Int, lockedNum != 0 {
+        return true
+    }
+    return false
+}
+
+func formatUUIDSet(_ set: Set<String>) -> String {
+    set.isEmpty ? "none" : set.sorted().joined(separator: ",")
+}
+
+func describeFlags(_ flags: CGDisplayChangeSummaryFlags) -> String {
+    let map: [(CGDisplayChangeSummaryFlags, String)] = [
+        (.beginConfigurationFlag, "begin"),
+        (.movedFlag, "moved"),
+        (.setMainFlag, "setMain"),
+        (.setModeFlag, "setMode"),
+        (.addFlag, "add"),
+        (.removeFlag, "remove"),
+        (.enabledFlag, "enabled"),
+        (.disabledFlag, "disabled"),
+        (.mirrorFlag, "mirror"),
+        (.unMirrorFlag, "unMirror"),
+        (.desktopShapeChangedFlag, "desktopShape"),
+    ]
+    let names = map.compactMap { flags.contains($0.0) ? $0.1 : nil }
+    return names.isEmpty ? "raw(\(flags.rawValue))" : names.joined(separator: "|")
+}
+
+// ── logging ─────────────────────────────────────────────────────────────────
+
+let logDateFormatter: DateFormatter = {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.dateFormat = "yyyy-MM-dd HH:mm:ss.SSS"
+    return f
+}()
+
+func logLine(_ msg: String) {
+    print("[\(logDateFormatter.string(from: Date()))] \(msg)")
+}
+
+// ── state machine (OS-independent so --self-test can verify every edge case) ─
+
+final class DisplayWatcherEngine {
+    let settleDelay: TimeInterval
+    let wakeSettleDelay: TimeInterval
+    let dryRun: Bool
+    let commandDescription: String
+
+    private let queryExternal: () -> Set<String>
+    private let querySessionBlocked: () -> Bool
+    private let scheduleTimer: (TimeInterval, @escaping () -> Void) -> () -> Void
+    private let runCommand: (@escaping (Int32) -> Void) -> Void
+    private let log: (String) -> Void
+
+    private(set) var lastSettledExternal: Set<String>
+    private(set) var isSleeping = false
+    private(set) var isScreenAsleep = false
+    private(set) var isLocked: Bool
+    private(set) var isRunning = false
+    private var lastRunExternal: Set<String>?
+    private var pendingRecheck = false
+    private var inWakeWindow = false
+    private var cancelTimer: (() -> Void)?
+
+    init(
+        settleDelay: TimeInterval,
+        wakeSettleDelay: TimeInterval,
+        dryRun: Bool,
+        commandDescription: String,
+        initialLocked: Bool,
+        queryExternal: @escaping () -> Set<String>,
+        querySessionBlocked: @escaping () -> Bool,
+        scheduleTimer: @escaping (TimeInterval, @escaping () -> Void) -> () -> Void,
+        runCommand: @escaping (@escaping (Int32) -> Void) -> Void,
+        log: @escaping (String) -> Void
+    ) {
+        self.settleDelay = settleDelay
+        self.wakeSettleDelay = wakeSettleDelay
+        self.dryRun = dryRun
+        self.commandDescription = commandDescription
+        self.isLocked = initialLocked
+        self.queryExternal = queryExternal
+        self.querySessionBlocked = querySessionBlocked
+        self.scheduleTimer = scheduleTimer
+        self.runCommand = runCommand
+        self.log = log
+        self.lastSettledExternal = queryExternal()
+    }
+
+    private func isBlocked() -> Bool {
+        isSleeping || isScreenAsleep || isLocked || querySessionBlocked()
+    }
+
+    private func clearTimer() {
+        cancelTimer?()
+        cancelTimer = nil
+    }
+
+    private func armTimer(delay: TimeInterval, reason: String) {
+        clearTimer()
+        log("armed settle timer (\(String(format: "%.1f", delay))s) — \(reason)")
+        cancelTimer = scheduleTimer(delay) { [weak self] in
+            guard let self = self else { return }
+            self.cancelTimer = nil
+            self.evaluateSettled()
+        }
+    }
+
+    func onDisplayReconfig(detail: String) {
+        let now = queryExternal()
+        if isSleeping || isScreenAsleep || isLocked {
+            pendingRecheck = true
+            clearTimer()
+            log("display reconfig (\(detail)) while inactive [sleep=\(isSleeping) screenSleep=\(isScreenAsleep) locked=\(isLocked)] — frozen at [\(formatUUIDSet(lastSettledExternal))], now [\(formatUUIDSet(now))]")
+            return
+        }
+        log("display reconfig (\(detail)) — external now [\(formatUUIDSet(now))]")
+        let delay = inWakeWindow ? wakeSettleDelay : settleDelay
+        armTimer(delay: delay, reason: "display reconfig")
+    }
+
+    func onWillSleep() {
+        isSleeping = true
+        inWakeWindow = false
+        clearTimer()
+        log("system will sleep — freezing external displays at [\(formatUUIDSet(lastSettledExternal))]")
+    }
+
+    func onDidWake() {
+        isSleeping = false
+        pendingRecheck = true
+        if isBlocked() {
+            log("system did wake — still blocked (screenSleep=\(isScreenAsleep) locked=\(isLocked) sessionBlocked=\(querySessionBlocked())), waiting")
+            return
+        }
+        inWakeWindow = true
+        armTimer(delay: wakeSettleDelay, reason: "system did wake")
+    }
+
+    func onScreensDidSleep() {
+        isScreenAsleep = true
+        inWakeWindow = false
+        clearTimer()
+        log("screens did sleep — freezing external displays at [\(formatUUIDSet(lastSettledExternal))]")
+    }
+
+    func onScreensDidWake() {
+        isScreenAsleep = false
+        pendingRecheck = true
+        if isBlocked() {
+            log("screens did wake — still blocked (sleep=\(isSleeping) locked=\(isLocked) sessionBlocked=\(querySessionBlocked())), waiting")
+            return
+        }
+        inWakeWindow = true
+        armTimer(delay: wakeSettleDelay, reason: "screens did wake")
+    }
+
+    func onScreenLocked() {
+        isLocked = true
+        inWakeWindow = false
+        clearTimer()
+        log("screen locked — freezing external displays at [\(formatUUIDSet(lastSettledExternal))]")
+    }
+
+    func onScreenUnlocked() {
+        isLocked = false
+        let now = queryExternal()
+        let needsCheck = pendingRecheck || now != lastSettledExternal
+        if !needsCheck {
+            log("screen unlocked — no display changes pending")
+            return
+        }
+        if isBlocked() {
+            log("screen unlocked — still blocked (sleep=\(isSleeping) screenSleep=\(isScreenAsleep) sessionBlocked=\(querySessionBlocked())), waiting")
+            return
+        }
+        inWakeWindow = true
+        armTimer(delay: wakeSettleDelay, reason: "screen unlocked")
+    }
+
+    func evaluateSettled() {
+        if isBlocked() {
+            pendingRecheck = true
+            log("settle fired while blocked — deferring recheck")
+            return
+        }
+        pendingRecheck = false
+        inWakeWindow = false
+
+        if isRunning {
+            log("settle fired while command is already running — will recheck on exit")
+            return
+        }
+
+        let current = queryExternal()
+        if current == lastSettledExternal {
+            log("settled: external displays unchanged [\(formatUUIDSet(current))] — no action")
+            return
+        }
+
+        let previous = lastSettledExternal
+        lastSettledExternal = current
+        log("settled: external displays changed [\(formatUUIDSet(previous))] -> [\(formatUUIDSet(current))]")
+
+        if dryRun {
+            log("DRY-RUN: would run \(commandDescription)")
+            return
+        }
+
+        isRunning = true
+        lastRunExternal = current
+        log("running \(commandDescription)")
+        runCommand { [weak self] exitCode in
+            guard let self = self else { return }
+            self.onCommandFinished(exitCode: exitCode)
+        }
+    }
+
+    private func onCommandFinished(exitCode: Int32) {
+        isRunning = false
+        let runTarget = lastRunExternal
+        lastRunExternal = nil
+        let after = queryExternal()
+        log("finished (exit \(exitCode)) — external now [\(formatUUIDSet(after))]")
+
+        if let runTarget = runTarget, after != runTarget {
+            if isBlocked() {
+                pendingRecheck = true
+                log("external displays changed during run [\(formatUUIDSet(runTarget))] -> [\(formatUUIDSet(after))], deferred while blocked")
+            } else {
+                armTimer(delay: settleDelay, reason: "external displays changed during run")
+            }
+        }
+    }
+}
+
+// ── self-test suite (--self-test) ───────────────────────────────────────────
+
+func runSelfTests() -> Int32 {
+    var failures = 0
+    func assertEq<T: Equatable>(_ actual: T, _ expected: T, _ label: String) {
+        if actual != expected {
+            fputs("FAIL  \(label): expected \(expected), got \(actual)\n", stderr)
+            failures += 1
+        }
+    }
+
+    final class Harness {
+        final class State {
+            var external: Set<String>
+            var sessionBlocked = false
+            var runs: [Set<String>] = []
+            var activeCompletion: ((Int32) -> Void)?
+            var pendingTimer: (id: UUID, delay: TimeInterval, fire: () -> Void)?
+
+            init(external: Set<String>) {
+                self.external = external
+            }
+        }
+
+        let state: State
+        let engine: DisplayWatcherEngine
+
+        var external: Set<String> {
+            get { state.external }
+            set { state.external = newValue }
+        }
+        var sessionBlocked: Bool {
+            get { state.sessionBlocked }
+            set { state.sessionBlocked = newValue }
+        }
+        var runs: [Set<String>] { state.runs }
+        var pendingTimer: (delay: TimeInterval, fire: () -> Void)? {
+            state.pendingTimer.map { ($0.delay, $0.fire) }
+        }
+
+        init(initialExternal: Set<String>, dryRun: Bool = false) {
+            let s = State(external: initialExternal)
+            self.state = s
+            self.engine = DisplayWatcherEngine(
+                settleDelay: 3.5,
+                wakeSettleDelay: 5.0,
+                dryRun: dryRun,
+                commandDescription: "custom_wake",
+                initialLocked: false,
+                queryExternal: { s.external },
+                querySessionBlocked: { s.sessionBlocked },
+                scheduleTimer: { delay, cb in
+                    let id = UUID()
+                    s.pendingTimer = (id, delay, cb)
+                    return {
+                        if s.pendingTimer?.id == id {
+                            s.pendingTimer = nil
+                        }
+                    }
+                },
+                runCommand: { done in
+                    s.runs.append(s.external)
+                    s.activeCompletion = done
+                },
+                log: { _ in }
+            )
+        }
+
+        func fireTimer() {
+            guard let t = state.pendingTimer else { return }
+            state.pendingTimer = nil
+            t.fire()
+        }
+
+        func finishRun(_ code: Int32 = 0) {
+            guard let done = state.activeCompletion else { return }
+            state.activeCompletion = nil
+            done(code)
+        }
+    }
+
+    // 1. Startup snapshot does not trigger
+    do {
+        let h = Harness(initialExternal: ["EXT-1"])
+        assertEq(h.runs.count, 0, "1. startup no-op")
+        assertEq(h.pendingTimer == nil, true, "1. no timer at startup")
+    }
+
+    // 2. Plug external display while awake -> settles 3.5s -> triggers once
+    do {
+        let h = Harness(initialExternal: [])
+        h.external = ["EXT-1"]
+        h.engine.onDisplayReconfig(detail: "add")
+        assertEq(h.pendingTimer?.delay, 3.5, "2. awake settle delay")
+        assertEq(h.runs.count, 0, "2. waits for settle")
+        h.fireTimer()
+        assertEq(h.runs, [["EXT-1"]], "2. runs after settle")
+        h.finishRun()
+    }
+
+    // 3. Unplug external display while awake -> triggers once
+    do {
+        let h = Harness(initialExternal: ["EXT-1"])
+        h.external = []
+        h.engine.onDisplayReconfig(detail: "remove")
+        h.fireTimer()
+        assertEq(h.runs, [[]], "3. unplug triggers")
+        h.finishRun()
+    }
+
+    // 4. Clamshell lid close/open (built-in disappears/reappears, external unchanged) -> no trigger
+    do {
+        let h = Harness(initialExternal: ["EXT-1"])
+        h.engine.onDisplayReconfig(detail: "remove|disabled")
+        h.fireTimer()
+        assertEq(h.runs.count, 0, "4. clamshell lid close ignored")
+        h.engine.onDisplayReconfig(detail: "add|enabled")
+        h.fireTimer()
+        assertEq(h.runs.count, 0, "4. clamshell lid open ignored")
+    }
+
+    // 5. BetterDisplay HiDPI mode tweak or 1s DP flicker -> no trigger
+    do {
+        let h = Harness(initialExternal: ["EXT-1"])
+        h.external = []
+        h.engine.onDisplayReconfig(detail: "remove")
+        h.external = ["EXT-1"]
+        h.engine.onDisplayReconfig(detail: "add|setMode")
+        h.fireTimer()
+        assertEq(h.runs.count, 0, "5. brief flicker / HiDPI tweak ignored")
+    }
+
+    // 6. Normal sleep at desk -> monitor drops during sleep -> wake & unlock at desk -> no trigger
+    do {
+        let h = Harness(initialExternal: ["EXT-1"])
+        h.engine.onScreensDidSleep()
+        h.engine.onWillSleep()
+        h.external = []
+        h.engine.onDisplayReconfig(detail: "remove")
+        h.engine.onScreenLocked()
+        h.engine.onDidWake()
+        assertEq(h.pendingTimer == nil, true, "6. waits while locked/screen asleep")
+        h.engine.onScreensDidWake()
+        assertEq(h.pendingTimer == nil, true, "6. still waits while locked")
+        h.engine.onScreenUnlocked()
+        assertEq(h.pendingTimer?.delay, 5.0, "6. uses wake settle delay")
+        // Monitor finishes waking from DP standby during settle window
+        h.external = ["EXT-1"]
+        h.engine.onDisplayReconfig(detail: "add")
+        h.fireTimer()
+        assertEq(h.runs.count, 0, "6. wake at desk with same monitor does not trigger")
+    }
+
+    // 7. Screen-only sleep at desk -> monitor goes standby -> screen wakes -> no trigger
+    do {
+        let h = Harness(initialExternal: ["EXT-1"])
+        h.engine.onScreensDidSleep()
+        h.external = []
+        h.engine.onDisplayReconfig(detail: "remove")
+        h.engine.onScreensDidWake()
+        h.external = ["EXT-1"]
+        h.fireTimer()
+        assertEq(h.runs.count, 0, "7. screen-sleep standby ignored")
+    }
+
+    // 8. Slept at desk -> unplugged while asleep -> woke & unlocked on couch -> triggers after unlock
+    do {
+        let h = Harness(initialExternal: ["EXT-1"])
+        h.engine.onScreensDidSleep()
+        h.engine.onWillSleep()
+        h.external = []
+        h.engine.onDisplayReconfig(detail: "remove")
+        h.engine.onScreenLocked()
+        h.engine.onDidWake()
+        h.engine.onScreensDidWake()
+        assertEq(h.runs.count, 0, "8. does not run while locked")
+        h.engine.onScreenUnlocked()
+        assertEq(h.pendingTimer?.delay, 5.0, "8. arms wake settle after unlock")
+        h.fireTimer()
+        assertEq(h.runs, [[]], "8. triggers once unlocked on couch")
+        h.finishRun()
+    }
+
+    // 9. DarkWake (didWake with all displays still asleep) -> does not trigger or corrupt state
+    do {
+        let h = Harness(initialExternal: ["EXT-1"])
+        h.engine.onWillSleep()
+        h.external = []
+        h.sessionBlocked = true
+        h.engine.onDidWake()
+        assertEq(h.pendingTimer == nil, true, "9. DarkWake blocked")
+        h.engine.onWillSleep()
+        // Real wake back at desk
+        h.sessionBlocked = false
+        h.external = ["EXT-1"]
+        h.engine.onDidWake()
+        h.fireTimer()
+        assertEq(h.runs.count, 0, "9. DarkWake did not corrupt pre-sleep state")
+    }
+
+    // 10. Display changes mid-run -> schedules one clean follow-up after exit
+    do {
+        let h = Harness(initialExternal: ["EXT-1"])
+        h.external = []
+        h.engine.onDisplayReconfig(detail: "remove")
+        h.fireTimer()
+        assertEq(h.runs, [[]], "10. initial unplug run started")
+        // External monitor comes online while custom_wake is still running
+        h.external = ["EXT-1"]
+        h.engine.onDisplayReconfig(detail: "add")
+        h.fireTimer()
+        assertEq(h.runs.count, 1, "10. does not overlap running command")
+        h.finishRun()
+        assertEq(h.pendingTimer?.delay, 3.5, "10. schedules follow-up on exit")
+        h.fireTimer()
+        assertEq(h.runs, [[], ["EXT-1"]], "10. follow-up runs for new display state")
+        h.finishRun()
+    }
+
+    // 11. Display plugged in while screen locked (no sleep) -> waits until unlocked
+    do {
+        let h = Harness(initialExternal: [])
+        h.engine.onScreenLocked()
+        h.external = ["EXT-1"]
+        h.engine.onDisplayReconfig(detail: "add")
+        assertEq(h.pendingTimer == nil, true, "11. deferred while locked")
+        h.engine.onScreenUnlocked()
+        h.fireTimer()
+        assertEq(h.runs, [["EXT-1"]], "11. runs after unlock")
+        h.finishRun()
+    }
+
+    // 12. Dry-run logs and updates state without executing command
+    do {
+        let h = Harness(initialExternal: [], dryRun: true)
+        h.external = ["EXT-1"]
+        h.engine.onDisplayReconfig(detail: "add")
+        h.fireTimer()
+        assertEq(h.runs.count, 0, "12. dry-run does not execute command")
+        assertEq(h.engine.lastSettledExternal, ["EXT-1"], "12. dry-run updates settled state")
+    }
+
+    // 13. Early built-in reconfig right after wake/unlock does not shorten wakeSettleDelay
+    do {
+        let h = Harness(initialExternal: ["EXT-1"])
+        h.engine.onWillSleep()
+        h.external = []
+        h.engine.onScreenLocked()
+        h.engine.onDidWake()
+        h.engine.onScreenUnlocked()
+        assertEq(h.pendingTimer?.delay, 5.0, "13. wake settle starts at 5.0s")
+        h.engine.onDisplayReconfig(detail: "setMode")
+        assertEq(h.pendingTimer?.delay, 5.0, "13. early reconfig keeps 5.0s wake delay")
+        h.external = ["EXT-1"]
+        h.fireTimer()
+        assertEq(h.runs.count, 0, "13. no false trigger after wake window")
+        // Next normal awake reconfig uses 3.5s again
+        h.external = []
+        h.engine.onDisplayReconfig(detail: "remove")
+        assertEq(h.pendingTimer?.delay, 3.5, "13. returns to 3.5s after wake window")
+    }
+
+    if failures == 0 {
+        print("ok    display_watcher --self-test: all 13 scenarios passed")
+        return 0
+    }
+    return 1
+}
+
+// ── CLI parsing ─────────────────────────────────────────────────────────────
+
+func printUsage() {
+    print("""
+    Usage: display_watcher [options] <command> [args...]
+      --dry-run                  log decisions without running <command>
+      --settle-delay <sec>       debounce after awake display changes (default: 3.5)
+      --wake-settle-delay <sec>  debounce after wake / screen-wake / unlock (default: 5.0)
+      --print-displays           print current online displays and exit
+      --self-test                run built-in state-machine tests and exit
+      --help                     show this help
+    """)
+}
+
+setbuf(stdout, nil)
+setbuf(stderr, nil)
+
+var dryRun = false
+var settleDelay: TimeInterval = 3.5
+var wakeSettleDelay: TimeInterval = 5.0
+var commandArgs: [String] = []
+
+var i = 1
+let argv = CommandLine.arguments
+while i < argv.count {
+    let arg = argv[i]
+    switch arg {
+    case "--dry-run":
+        dryRun = true
+    case "--settle-delay":
+        i += 1
+        guard i < argv.count, let v = Double(argv[i]), v >= 0 else {
+            fputs("display_watcher: invalid --settle-delay\n", stderr)
+            exit(2)
+        }
+        settleDelay = v
+    case "--wake-settle-delay":
+        i += 1
+        guard i < argv.count, let v = Double(argv[i]), v >= 0 else {
+            fputs("display_watcher: invalid --wake-settle-delay\n", stderr)
+            exit(2)
+        }
+        wakeSettleDelay = v
+    case "--print-displays":
+        let ds = currentDisplays()
+        if ds.isEmpty {
+            print("(no online displays reported)")
+        } else {
+            for d in ds {
+                print(String(
+                    format: "id=%u uuid=%@ builtin=%@ asleep=%@ mirror=%@ size=%dx%d vendor=0x%04x model=0x%04x",
+                    d.id, d.uuid, d.isBuiltin ? "yes" : "no", d.isAsleep ? "yes" : "no",
+                    d.isInMirrorSet ? "yes" : "no", d.width, d.height, d.vendor, d.model
+                ))
+            }
+        }
+        exit(0)
+    case "--self-test":
+        exit(runSelfTests())
+    case "--help", "-h":
+        printUsage()
+        exit(0)
+    case "--":
+        commandArgs.append(contentsOf: argv[(i + 1)...])
+        i = argv.count
+    default:
+        if arg.hasPrefix("-") && commandArgs.isEmpty {
+            fputs("display_watcher: unknown option \(arg)\n", stderr)
+            printUsage()
+            exit(2)
+        }
+        commandArgs.append(contentsOf: argv[i...])
+        i = argv.count
+    }
+    i += 1
+}
+
+guard let commandPath = commandArgs.first else {
+    printUsage()
+    exit(2)
+}
+let extraArgs = Array(commandArgs.dropFirst())
+let commandDesc = commandArgs.joined(separator: " ")
+
+// ── live wiring ─────────────────────────────────────────────────────────────
+
+// Connect to WindowServer without a Dock icon or menu bar so NSWorkspace and
+// CoreGraphics display reconfiguration callbacks are delivered reliably.
+let app = NSApplication.shared
+app.setActivationPolicy(.prohibited)
+
+let engine = DisplayWatcherEngine(
+    settleDelay: settleDelay,
+    wakeSettleDelay: wakeSettleDelay,
+    dryRun: dryRun,
+    commandDescription: commandDesc,
+    initialLocked: querySessionLockedOrOffConsole(),
+    queryExternal: currentExternalUUIDs,
+    querySessionBlocked: { querySessionLockedOrOffConsole() || allDisplaysAsleep() },
+    scheduleTimer: { delay, cb in
+        let item = DispatchWorkItem(block: cb)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
+        return { item.cancel() }
+    },
+    runCommand: { completion in
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: commandPath)
+        proc.arguments = extraArgs
+        proc.terminationHandler = { p in
+            DispatchQueue.main.async {
+                completion(p.terminationStatus)
+            }
+        }
+        do {
+            try proc.run()
+        } catch {
+            logLine("ERROR: failed to launch \(commandDesc): \(error.localizedDescription)")
+            DispatchQueue.main.async {
+                completion(-1)
+            }
+        }
+    },
+    log: logLine
+)
+
+logLine(
+    "started (dryRun=\(dryRun), settle=\(String(format: "%.1f", settleDelay))s, " +
+    "wakeSettle=\(String(format: "%.1f", wakeSettleDelay))s, cmd=\(commandDesc)) " +
+    "— initial external displays: [\(formatUUIDSet(engine.lastSettledExternal))]"
+)
+
+let reconfigCallback: CGDisplayReconfigurationCallBack = { display, flags, userInfo in
+    guard !flags.contains(.beginConfigurationFlag), let userInfo = userInfo else { return }
+    let eng = Unmanaged<DisplayWatcherEngine>.fromOpaque(userInfo).takeUnretainedValue()
+    let detail = "id=\(display) \(describeFlags(flags))"
+    DispatchQueue.main.async {
+        eng.onDisplayReconfig(detail: detail)
+    }
+}
+
+let enginePtr = Unmanaged.passUnretained(engine).toOpaque()
+let regStatus = CGDisplayRegisterReconfigurationCallback(reconfigCallback, enginePtr)
+if regStatus != .success {
+    logLine("WARNING: CGDisplayRegisterReconfigurationCallback returned \(regStatus.rawValue)")
+}
+
+let wsCenter = NSWorkspace.shared.notificationCenter
+wsCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { _ in
+    engine.onWillSleep()
+}
+wsCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+    engine.onDidWake()
+}
+wsCenter.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { _ in
+    engine.onScreensDidSleep()
+}
+wsCenter.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { _ in
+    engine.onScreensDidWake()
+}
+
+let distCenter = DistributedNotificationCenter.default()
+distCenter.addObserver(forName: NSNotification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { _ in
+    engine.onScreenLocked()
+}
+distCenter.addObserver(forName: NSNotification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { _ in
+    engine.onScreenUnlocked()
+}
+
+// Graceful shutdown on SIGTERM / SIGINT (e.g. launchctl bootout)
+signal(SIGTERM, SIG_IGN)
+signal(SIGINT, SIG_IGN)
+let termSources = [SIGTERM, SIGINT].map { sig -> DispatchSourceSignal in
+    let src = DispatchSource.makeSignalSource(signal: sig, queue: .main)
+    src.setEventHandler {
+        logLine("stopping (signal \(sig))")
+        CGDisplayRemoveReconfigurationCallback(reconfigCallback, enginePtr)
+        exit(0)
+    }
+    src.resume()
+    return src
+}
+_ = termSources
+
+app.run()

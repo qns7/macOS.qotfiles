@@ -48,8 +48,10 @@ rm -rf /tmp/place_on_mouse_display
 yabai -m signal --add label=place_created event=window_created \
     action="$HOME/.config/bin_scripts/place_on_mouse_display"
 
-# Running custom_wake on display_added / display_removed was tried and wasn't
-# reliable — it's started by hand (ctrl + shift - w).
+# Running custom_wake on yabai's display_added / display_removed wasn't reliable
+# (circular dependency on yabai + wake/lock races). tools/display_watcher
+# (launchagents/com.q.display_watcher.plist) handles external display changes
+# directly via CoreGraphics instead; manual hotkeys stay ctrl + shift - w / fn - w.
 
 # ── rules ───────────────────────────────────────────────────────────────────
 # Which display TextEdit and SoundID Reference open on is not a yabai rule:

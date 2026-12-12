@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.q.display_watcher</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/q/Developer/APPS/display_watcher/display_watcher</string>
+        <string>--dry-run</string>
+        <string>/Users/q/bin/custom_wake</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>StandardOutPath</key>
+    <string>/tmp/display_watcher.log</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/display_watcher_error.log</string>
+</dict>
+</plist>
