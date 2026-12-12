@@ -123,9 +123,11 @@ bin_scripts/close_window base YABAI_AFTER='cmd - w' YABAI_GONE='503 705 279 980 
 bin_scripts/tmx_hotkey base ARGS=f6
 
 # ── wake-up, audio, media ──
-bin_scripts/custom_wake base EXPECT='^sudo -n launchctl kickstart -k system/com\.sonarworks\.soundid\.reference\.systemwide\.ipc_proxy$'
-bin_scripts/custom_wake base AUDIO_DEVICES=Babyface PGREP_RUNNING=SoundID
-bin_scripts/custom_wake single
+bin_scripts/custom_wake base EXPECT='^sudo -n launchctl kickstart -k system/com\.sonarworks\.soundid\.reference\.systemwide\.ipc_proxy$' EXPECT='^display_watcher --hud ' EXPECT='^open -g -a AltTab$' NOT='mouse_follows_focus'
+bin_scripts/custom_wake base AUDIO_DEVICES=Babyface PGREP_RUNNING=SoundID NOT='^open_or_focus SoundID'
+# desk with SoundID active + TotalMix FX open: MIDI note 55, centred on built-in, other windows raised above it
+bin_scripts/custom_wake totalmix AUDIO_DEVICES=Babyface PGREP_RUNNING=SoundID AUDIO_OUT='SoundID Reference' EXPECT='^open -g -a Totalmix$' EXPECT='^sendmidi dev IAC Driver TMX ch 1 on 55 0$' EXPECT='^yabai -m window 900 --resize abs:1178:770$' EXPECT='^yabai -m window --focus 806$' NOT='^tmx_hotkey'
+bin_scripts/custom_wake single NOT='mouse_follows_focus'
 # coreaudiod hung after killall: falls back to proxy kickstart + killall -9 coreaudiod
 bin_scripts/custom_wake single AUDIO_FAIL=1 EXPECT='^sudo -n killall -9 coreaudiod$'
 bin_scripts/custom_start base EXPECT='^yabai -m query --displays$' EXPECT='^custom_wake[[:space:]]*$' NOT='^sketchybar --reload$'

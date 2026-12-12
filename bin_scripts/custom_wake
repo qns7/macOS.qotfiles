@@ -1,23 +1,26 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────────────────────────
-# custom_wake — bring the whole setup back to a known state after waking up
-#               or after (un)plugging the external display.
+# custom_wake — bring the whole setup back to a known state at login,
+#               after (un)plugging the external display, or by hand.
 #
+#   0. show a floating non-activating "please wait" HUD pill on every display
 #   1. quit foobar2000 and SoundID Reference, restart AltTab
-#   2. bounce display focus twice so yabai re-detects the displays
-#   3. restart coreaudiod, then
+#   2. detect desk vs. laptop-only (CoreGraphics via display_watcher),
+#      restart SonarworksASPProxy + coreaudiod, then
 #      at the desk (external display connected):
-#        wait for the RME Babyface, start SoundID Reference, route audio
-#        through it, set TotalMix
+#        wait for the RME Babyface, move cursor to the built-in screen and
+#        start SoundID Reference there, close its window, send SoundID MIDI,
+#        keep TotalMix FX open on the built-in screen behind other windows
+#        and send MIDI note 55, set desk brightness
 #      laptop only:
 #        MacBook speakers at 50 % volume
-#   4. restart yabai, Mouseless and Karabiner's user agent, reload sketchybar
+#   3. restart yabai, Mouseless and Karabiner's user agent, reload sketchybar
 #
 # Triggered by:
 #   • login:                 custom_start (launchagents/com.q.custom_start.plist)
 #   • external display ±:    tools/display_watcher (launchagents/com.q.display_watcher.plist)
 #   • manual hotkeys:        ctrl + shift - w (skhd/ctrl_hotkeys), fn - w (skhd/fn_hotkeys)
-# Needs:    passwordless `sudo killall coreaudiod`  (docs/sudoers.md)
+# Needs:    passwordless sudo for coreaudiod + SonarworksASPProxy (docs/sudoers.md)
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
@@ -39,12 +42,24 @@ if ! mkdir "$LOCK" 2>/dev/null; then
 fi
 echo $$ > "$LOCK/pid"
 
-# However the run ends: mouse_follows_focus off, lock removed, and sketchybar
-# reloaded if the run didn't get to its own reload at the end.
+# Floating non-activating status pill on every display while custom_wake runs.
+# SIGTERM (on normal finish) flashes "Ready ✓" for 1 s; SIGINT exits at once.
+HUD_PID=""
+if command -v display_watcher >/dev/null 2>&1; then
+    display_watcher --hud "Setting up macOS — please wait…" &
+    HUD_PID=$!
+fi
+
+# However the run ends: dismiss the HUD, remove the lock, and reload sketchybar
+# if the run didn't get to its own reload at the end.
 DONE=0
 cleanup() {
-    t 5 yabai -m config mouse_follows_focus off &>/dev/null
     (( DONE )) || t 10 sketchybar --reload &>/dev/null
+    if [[ -n "$HUD_PID" ]]; then
+        if (( DONE )); then kill -TERM "$HUD_PID" 2>/dev/null
+        else                kill -INT  "$HUD_PID" 2>/dev/null
+        fi
+    fi
     rm -rf "$LOCK"
 }
 trap cleanup EXIT
@@ -55,6 +70,12 @@ running()     { pgrep -qf "/$1\.app/Contents/MacOS/"; }   # app bundle is runnin
 stopped()     { ! running "$1"; }
 audio_ready() { t 3 SwitchAudioSource -c &>/dev/null; }  # coreaudiod answers again
 has_output()  { t 3 SwitchAudioSource -a -t output 2>/dev/null | grep -qi "$1"; }
+
+totalmix_window_id() {
+    yabai -m query --windows 2>/dev/null \
+        | jq -r '[.[] | select(.app == "TotalMix FX" and .subrole == "AXStandardWindow") | .id][0] // empty'
+}
+has_totalmix_window() { [[ -n "$(totalmix_window_id)" ]]; }
 
 # quit_app <name> — ask the app to quit, then killall, then kill -9.
 quit_app() {
@@ -81,7 +102,36 @@ restart_coreaudio() {
     wait_for 10 audio_ready
 }
 
+# place_totalmix_behind_on_builtin <prev_win> — keep TotalMix FX open (never
+# hidden or minimised), centred at 1178×770 on the built-in display, behind any
+# other visible windows on that display (or right in front if none).
+place_totalmix_behind_on_builtin() {
+    local prev_win="$1" tmx_id builtin_idx others wid
+    tmx_id=$(totalmix_window_id)
+    [[ -n "$tmx_id" ]] || return 0
+    builtin_idx=$(builtin_display_index)
+    [[ -n "$builtin_idx" ]] || return 0
+
+    others=$(yabai -m query --windows 2>/dev/null \
+        | jq -r --argjson d "$builtin_idx" \
+            '.[] | select(.display == $d and ."is-visible" == true and .subrole == "AXStandardWindow" and .app != "TotalMix FX") | .id')
+
+    if ! window_on_display "$tmx_id" "$builtin_idx"; then
+        t 5 yabai -m window "$tmx_id" --display "$builtin_idx" &>/dev/null
+        sleep 0.1
+    fi
+    center_on_display "$tmx_id" "$builtin_idx" 1178 770
+
+    for wid in $others; do
+        t 5 yabai -m window --focus "$wid" &>/dev/null
+    done
+    if [[ -n "$prev_win" && "$prev_win" != "$tmx_id" ]]; then
+        t 5 yabai -m window --focus "$prev_win" &>/dev/null
+    fi
+}
+
 # ── 1. apps ─────────────────────────────────────────────────────────────────
+PREV_WIN=$(t 5 yabai -m query --windows --window 2>/dev/null | jq -r '.id // empty')
 t 5 sketchybar --set audio drawing=off &>/dev/null
 
 quit_app foobar2000
@@ -89,19 +139,19 @@ quit_app "$SOUNDID"
 
 killall AltTab &>/dev/null
 wait_for 5 stopped AltTab
-t 5 open_or_focus "AltTab"
+t 5 open -g -a "AltTab" &>/dev/null
 
-# ── 2. let yabai re-detect the displays ─────────────────────────────────────
-t 5 yabai -m config mouse_follows_focus on
-for _ in 1 2; do
-    t 5 yabai -m display --focus next || t 5 yabai -m display --focus prev
-    sleep 0.1
-done
-
-# ── 3. audio ────────────────────────────────────────────────────────────────
-# At the desk unless the built-in screen is the only display.
-desk=1
-t 5 yabai -m query --displays 2>/dev/null | jq -e --arg u "$BUILTIN_DISPLAY_UUID" 'length == 1 and .[0].uuid == $u' >/dev/null 2>&1 && desk=0
+# ── 2. audio ────────────────────────────────────────────────────────────────
+# At the desk whenever an external display is connected (CoreGraphics via
+# display_watcher is never stale, unlike yabai before a restart; fall back to
+# yabai if display_watcher isn't installed yet).
+desk=0
+if command -v display_watcher >/dev/null 2>&1; then
+    t 5 display_watcher --print-displays 2>/dev/null | grep -q 'builtin=no' && desk=1
+else
+    desk=1
+    t 5 yabai -m query --displays 2>/dev/null | jq -e --arg u "$BUILTIN_DISPLAY_UUID" 'length == 1 and .[0].uuid == $u' >/dev/null 2>&1 && desk=0
+fi
 
 # Restart coreaudiod on every run (SoundID is quit at this point). It fixes
 # (at least) two problems:
@@ -116,12 +166,15 @@ if (( desk )); then
 fi
 
 if (( desk )); then
+    # Put the cursor on the built-in display before launching SoundID so
+    # window_origin_display=cursor spawns it straight there (no external flash).
+    BUILTIN_IDX=$(builtin_display_index)
+    [[ -n "$BUILTIN_IDX" ]] && center_cursor_on_display "$BUILTIN_IDX"
+
     t 10 open -a "$SOUNDID" &>/dev/null
     wait_for 15 running "$SOUNDID"
     wait_for 15 has_output "$SOUNDID"
     sleep 4
-    t 5 open_or_focus "$SOUNDID"
-    sleep 0.37
     t 5 close_soundid
     sleep 0.37
     # MIDI to SoundID via the IAC bus (same messages as the Q1's 0x53 key)
@@ -138,15 +191,19 @@ fi
 
 sleep 1.73
 
-# Audio really goes through SoundID: press F6 in TotalMix FX and set the
-# display brightness for the desk.
+# Audio really goes through SoundID: keep TotalMix FX open on the built-in
+# display (behind any other windows there), recall its MIDI preset (note 55),
+# and set the desk display brightness.
 if [[ "$(t 5 SwitchAudioSource -c)" == "$SOUNDID" ]]; then
-    t 5 tmx_hotkey "f6"
+    t 5 open -g -a "Totalmix" &>/dev/null
+    wait_for 10 has_totalmix_window
+    sleep 1
+    t 5 sendmidi dev "IAC Driver TMX" ch 1 on 55 0
+    place_totalmix_behind_on_builtin "$PREV_WIN"
     t 5 /usr/local/bin/brightness 0.470000
 fi
 
-# ── 4. restart the helpers ──────────────────────────────────────────────────
-t 5 yabai -m config mouse_follows_focus off
+# ── 3. restart the helpers ──────────────────────────────────────────────────
 t 20 restart_helpers          # yabai, Mouseless, Karabiner's user agent
 
 sleep 1

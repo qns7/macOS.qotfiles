@@ -14,14 +14,6 @@ of from scratch. When one is done, delete it here and say so in the commit.
   10 of 11 jumps onto an empty space gave the target display the focus
   within 0.3–0.5 s (the one miss: see "Small" below) — ready when you are.
 
-- **TotalMix over MIDI/OSC instead of its window.** `custom_wake` runs
-  `tmx_hotkey f6`: open TotalMix FX, wait 1.37 s, press F6, quit it.
-  TotalMix already listens to MIDI and OSC (`FollowMIDI`, `FollowOSC1` in
-  `app_settings/TotalMix/rme.totalmix.default.xml`), and `skhd/q1_specific`
-  already sends it MIDI notes (55 / 57) with `sendmidi`. If F6 is a snapshot
-  recall, one `sendmidi` line would do it — no window, ~1.5 s faster, no
-  mouse moves. **Blocked on:** what F6 does in TotalMix (and which MIDI note
-  / OSC address does the same).
 - **SoundID / TotalMix MIDI values**: what `cc 1 1`, `cc 2 1`, `cc 0 127`
   (SoundID) and notes 55 / 57 (TotalMix) switch — for the comments in
   `custom_wake` and `skhd/q1_specific`.
