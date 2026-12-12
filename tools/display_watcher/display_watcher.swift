@@ -600,24 +600,26 @@ func runSelfTests() -> Int32 {
     return 1
 }
 
-// ── floating non-activating HUD pill (--hud) ────────────────────────────────
-// Shown on every connected display while custom_wake runs. Non-activating and
-// click-through, so it never steals keyboard focus, never gets managed by yabai,
-// and cannot be muted by Do Not Disturb.
-//   SIGTERM → switches to doneMessage (green dot) for 1.0 s, then exits
+// ── floating non-activating HUD pill + dimmed backdrop (--hud) ──────────────
+// Covers every connected display with a 73 % dark dimming veil (level
+// .screenSaver) and centres a crisp undimmed status pill right above it
+// (.screenSaver + 1). Both panels are non-activating and click-through, so
+// they never steal keyboard focus, never get managed by yabai, and cannot be
+// muted by Do Not Disturb.
+//   SIGTERM → switches to doneMessage (green dot) for 0.9 s, then exits
 //   SIGINT  → exits immediately
 
 final class HudController {
     private var message: String
     private let doneMessage: String
+    private let dimAlpha: CGFloat
     private var isDone = false
     private var panels: [NSPanel] = []
-    private var dotViews: [NSView] = []
-    private var labels: [NSTextField] = []
 
-    init(message: String, doneMessage: String) {
+    init(message: String, doneMessage: String, dimAlpha: CGFloat) {
         self.message = message
         self.doneMessage = doneMessage
+        self.dimAlpha = dimAlpha
     }
 
     func show() {
@@ -635,12 +637,8 @@ final class HudController {
         guard !isDone else { return }
         isDone = true
         message = doneMessage
-        let green = NSColor.systemGreen.cgColor
-        for dot in dotViews {
-            dot.layer?.backgroundColor = green
-        }
         rebuild()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
             exit(0)
         }
     }
@@ -648,25 +646,47 @@ final class HudController {
     private func rebuild() {
         for p in panels { p.orderOut(nil) }
         panels.removeAll()
-        dotViews.removeAll()
-        labels.removeAll()
 
-        let font = NSFont.systemFont(ofSize: 16, weight: .medium)
+        let font = NSFont.systemFont(ofSize: 18, weight: .medium)
         let textSize = (message as NSString).size(withAttributes: [.font: font])
-        let padX: CGFloat = 22
-        let dotSize: CGFloat = 10
-        let gap: CGFloat = 10
-        let width = ceil(padX * 2 + dotSize + gap + textSize.width + 6)
-        let height: CGFloat = 46
+        let padX: CGFloat = 26
+        let dotSize: CGFloat = 11
+        let gap: CGFloat = 12
+        let width = ceil(padX * 2 + dotSize + gap + textSize.width + 8)
+        let height: CGFloat = 54
 
         let dotColor = isDone
             ? NSColor.systemGreen.cgColor
             : NSColor(red: 1.0, green: 0.584, blue: 0.0, alpha: 1.0).cgColor   // COLOR_ACTIVE
 
+        let dimLevel = NSWindow.Level.screenSaver
+        let pillLevel = NSWindow.Level(rawValue: dimLevel.rawValue + 1)
+
         for screen in NSScreen.screens {
-            let vf = screen.visibleFrame
-            let x = round(vf.midX - width / 2)
-            let y = round(vf.maxY - height - 48)
+            let sf = screen.frame
+
+            // 1. Full-screen 73 % dimmed backdrop (covers menu bar / notch too)
+            if dimAlpha > 0 {
+                let dimPanel = NSPanel(
+                    contentRect: sf,
+                    styleMask: [.borderless, .nonactivatingPanel],
+                    backing: .buffered,
+                    defer: false
+                )
+                dimPanel.level = dimLevel
+                dimPanel.isOpaque = false
+                dimPanel.backgroundColor = NSColor(white: 0.0, alpha: dimAlpha)
+                dimPanel.hasShadow = false
+                dimPanel.ignoresMouseEvents = true
+                dimPanel.hidesOnDeactivate = false
+                dimPanel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+                dimPanel.orderFrontRegardless()
+                panels.append(dimPanel)
+            }
+
+            // 2. Undimmed floating pill centred on the display above the veil
+            let x = round(sf.midX - width / 2)
+            let y = round(sf.midY - height / 2)
             let frame = NSRect(x: x, y: y, width: width, height: height)
 
             let panel = NSPanel(
@@ -675,7 +695,7 @@ final class HudController {
                 backing: .buffered,
                 defer: false
             )
-            panel.level = .floating
+            panel.level = pillLevel
             panel.isOpaque = false
             panel.backgroundColor = .clear
             panel.hasShadow = true
@@ -692,7 +712,7 @@ final class HudController {
             bg.layer?.cornerRadius = height / 2
             bg.layer?.masksToBounds = true
             bg.layer?.borderWidth = 1
-            bg.layer?.borderColor = NSColor(white: 1.0, alpha: 0.16).cgColor
+            bg.layer?.borderColor = NSColor(white: 1.0, alpha: 0.24).cgColor
 
             let dot = NSView(frame: NSRect(x: padX, y: (height - dotSize) / 2, width: dotSize, height: dotSize))
             dot.wantsLayer = true
@@ -705,24 +725,22 @@ final class HudController {
             label.textColor = .white
             label.alignment = .left
             let labelY = round((height - textSize.height) / 2)
-            label.frame = NSRect(x: padX + dotSize + gap, y: labelY, width: ceil(textSize.width + 6), height: ceil(textSize.height))
+            label.frame = NSRect(x: padX + dotSize + gap, y: labelY, width: ceil(textSize.width + 8), height: ceil(textSize.height))
             bg.addSubview(label)
 
             panel.contentView = bg
             panel.orderFrontRegardless()
 
             panels.append(panel)
-            dotViews.append(dot)
-            labels.append(label)
         }
     }
 }
 
-func runHud(message: String, doneMessage: String, timeout: TimeInterval) -> Never {
+func runHud(message: String, doneMessage: String, dimAlpha: CGFloat, timeout: TimeInterval) -> Never {
     let app = NSApplication.shared
     app.setActivationPolicy(.prohibited)
 
-    let hud = HudController(message: message, doneMessage: doneMessage)
+    let hud = HudController(message: message, doneMessage: doneMessage, dimAlpha: dimAlpha)
     hud.show()
 
     signal(SIGTERM, SIG_IGN)
@@ -752,8 +770,9 @@ func printUsage() {
       --dry-run                  log decisions without running <command>
       --settle-delay <sec>       debounce after awake display changes (default: 3.5)
       --wake-settle-delay <sec>  debounce after wake / screen-wake / unlock (default: 5.0)
-      --hud [message]            show floating non-activating status pill until SIGTERM
+      --hud [message]            show dimmed backdrop + status pill until SIGTERM
       --hud-done <message>       brief confirmation text shown on SIGTERM (default: Ready ✓)
+      --hud-dim <0.0-1.0>        background dim opacity for --hud (default: 0.73)
       --hud-timeout <sec>        safety auto-exit for --hud (default: 120)
       --print-displays           print current online displays and exit
       --self-test                run built-in state-machine tests and exit
@@ -768,8 +787,9 @@ var dryRun = false
 var settleDelay: TimeInterval = 3.5
 var wakeSettleDelay: TimeInterval = 5.0
 var hudMode = false
-var hudMessage = "Setting up macOS — please wait…"
+var hudMessage = "Auto-Switching macOS-config: please wait!"
 var hudDoneMessage = "Ready ✓"
+var hudDimAlpha: CGFloat = 0.73
 var hudTimeout: TimeInterval = 120
 var commandArgs: [String] = []
 
@@ -807,6 +827,13 @@ while i < argv.count {
             exit(2)
         }
         hudDoneMessage = argv[i]
+    case "--hud-dim":
+        i += 1
+        guard i < argv.count, let v = Double(argv[i]), v >= 0, v <= 1 else {
+            fputs("display_watcher: invalid --hud-dim (expected 0.0..1.0)\n", stderr)
+            exit(2)
+        }
+        hudDimAlpha = CGFloat(v)
     case "--hud-timeout":
         i += 1
         guard i < argv.count, let v = Double(argv[i]), v > 0 else {
@@ -849,7 +876,7 @@ while i < argv.count {
 }
 
 if hudMode {
-    runHud(message: hudMessage, doneMessage: hudDoneMessage, timeout: hudTimeout)
+    runHud(message: hudMessage, doneMessage: hudDoneMessage, dimAlpha: hudDimAlpha, timeout: hudTimeout)
 }
 
 guard let commandPath = commandArgs.first else {
