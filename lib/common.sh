@@ -61,8 +61,20 @@ poll() {
     return 1
 }
 
-# wait_for <seconds> <command…> — check every 0.2 s until the command succeeds.
-wait_for() { poll $(( $1 * 5 )) 0.2 "${@:2}"; }
+# wait_for <seconds> <command…> — check every 0.2 s until the command succeeds,
+# <seconds> wall-clock seconds have elapsed, or seconds×5 tries are used up.
+# Checking $SECONDS stops a slow/timed-out command (e.g. a 3 s SwitchAudioSource
+# call against a hung coreaudiod) from turning wait_for 15 into 4 minutes.
+wait_for() {
+    local max=$(( $1 * 5 )) deadline=$(( SECONDS + $1 )) i
+    shift
+    for ((i = 0; i < max; i++)); do
+        "$@" && return 0
+        (( SECONDS >= deadline )) && return 1
+        sleep 0.2
+    done
+    return 1
+}
 
 # app_running <process name> — exact process-name match.
 app_running() { pgrep -xq "$1"; }
