@@ -600,6 +600,150 @@ func runSelfTests() -> Int32 {
     return 1
 }
 
+// ── floating non-activating HUD pill (--hud) ────────────────────────────────
+// Shown on every connected display while custom_wake runs. Non-activating and
+// click-through, so it never steals keyboard focus, never gets managed by yabai,
+// and cannot be muted by Do Not Disturb.
+//   SIGTERM → switches to doneMessage (green dot) for 1.0 s, then exits
+//   SIGINT  → exits immediately
+
+final class HudController {
+    private var message: String
+    private let doneMessage: String
+    private var isDone = false
+    private var panels: [NSPanel] = []
+    private var dotViews: [NSView] = []
+    private var labels: [NSTextField] = []
+
+    init(message: String, doneMessage: String) {
+        self.message = message
+        self.doneMessage = doneMessage
+    }
+
+    func show() {
+        rebuild()
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.rebuild()
+        }
+    }
+
+    func markDoneAndExit() {
+        guard !isDone else { return }
+        isDone = true
+        message = doneMessage
+        let green = NSColor.systemGreen.cgColor
+        for dot in dotViews {
+            dot.layer?.backgroundColor = green
+        }
+        rebuild()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            exit(0)
+        }
+    }
+
+    private func rebuild() {
+        for p in panels { p.orderOut(nil) }
+        panels.removeAll()
+        dotViews.removeAll()
+        labels.removeAll()
+
+        let font = NSFont.systemFont(ofSize: 16, weight: .medium)
+        let textSize = (message as NSString).size(withAttributes: [.font: font])
+        let padX: CGFloat = 22
+        let dotSize: CGFloat = 10
+        let gap: CGFloat = 10
+        let width = ceil(padX * 2 + dotSize + gap + textSize.width + 6)
+        let height: CGFloat = 46
+
+        let dotColor = isDone
+            ? NSColor.systemGreen.cgColor
+            : NSColor(red: 1.0, green: 0.584, blue: 0.0, alpha: 1.0).cgColor   // COLOR_ACTIVE
+
+        for screen in NSScreen.screens {
+            let vf = screen.visibleFrame
+            let x = round(vf.midX - width / 2)
+            let y = round(vf.maxY - height - 48)
+            let frame = NSRect(x: x, y: y, width: width, height: height)
+
+            let panel = NSPanel(
+                contentRect: frame,
+                styleMask: [.borderless, .nonactivatingPanel],
+                backing: .buffered,
+                defer: false
+            )
+            panel.level = .floating
+            panel.isOpaque = false
+            panel.backgroundColor = .clear
+            panel.hasShadow = true
+            panel.ignoresMouseEvents = true
+            panel.hidesOnDeactivate = false
+            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+
+            let bg = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: width, height: height))
+            bg.material = .hudWindow
+            bg.blendingMode = .behindWindow
+            bg.state = .active
+            bg.appearance = NSAppearance(named: .darkAqua)
+            bg.wantsLayer = true
+            bg.layer?.cornerRadius = height / 2
+            bg.layer?.masksToBounds = true
+            bg.layer?.borderWidth = 1
+            bg.layer?.borderColor = NSColor(white: 1.0, alpha: 0.16).cgColor
+
+            let dot = NSView(frame: NSRect(x: padX, y: (height - dotSize) / 2, width: dotSize, height: dotSize))
+            dot.wantsLayer = true
+            dot.layer?.cornerRadius = dotSize / 2
+            dot.layer?.backgroundColor = dotColor
+            bg.addSubview(dot)
+
+            let label = NSTextField(labelWithString: message)
+            label.font = font
+            label.textColor = .white
+            label.alignment = .left
+            let labelY = round((height - textSize.height) / 2)
+            label.frame = NSRect(x: padX + dotSize + gap, y: labelY, width: ceil(textSize.width + 6), height: ceil(textSize.height))
+            bg.addSubview(label)
+
+            panel.contentView = bg
+            panel.orderFrontRegardless()
+
+            panels.append(panel)
+            dotViews.append(dot)
+            labels.append(label)
+        }
+    }
+}
+
+func runHud(message: String, doneMessage: String, timeout: TimeInterval) -> Never {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.prohibited)
+
+    let hud = HudController(message: message, doneMessage: doneMessage)
+    hud.show()
+
+    signal(SIGTERM, SIG_IGN)
+    signal(SIGINT, SIG_IGN)
+    let termSrc = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+    termSrc.setEventHandler { hud.markDoneAndExit() }
+    termSrc.resume()
+    let intSrc = DispatchSource.makeSignalSource(signal: SIGINT, queue: .main)
+    intSrc.setEventHandler { exit(0) }
+    intSrc.resume()
+
+    // Safety cap: never stay on screen if the parent script was kill -9'd.
+    DispatchQueue.main.asyncAfter(deadline: .now() + timeout) {
+        exit(0)
+    }
+
+    _ = (termSrc, intSrc)
+    app.run()
+    exit(0)
+}
+
 // ── CLI parsing ─────────────────────────────────────────────────────────────
 
 func printUsage() {
@@ -608,6 +752,9 @@ func printUsage() {
       --dry-run                  log decisions without running <command>
       --settle-delay <sec>       debounce after awake display changes (default: 3.5)
       --wake-settle-delay <sec>  debounce after wake / screen-wake / unlock (default: 5.0)
+      --hud [message]            show floating non-activating status pill until SIGTERM
+      --hud-done <message>       brief confirmation text shown on SIGTERM (default: Ready ✓)
+      --hud-timeout <sec>        safety auto-exit for --hud (default: 120)
       --print-displays           print current online displays and exit
       --self-test                run built-in state-machine tests and exit
       --help                     show this help
@@ -620,6 +767,10 @@ setbuf(stderr, nil)
 var dryRun = false
 var settleDelay: TimeInterval = 3.5
 var wakeSettleDelay: TimeInterval = 5.0
+var hudMode = false
+var hudMessage = "Setting up macOS — please wait…"
+var hudDoneMessage = "Ready ✓"
+var hudTimeout: TimeInterval = 120
 var commandArgs: [String] = []
 
 var i = 1
@@ -643,6 +794,26 @@ while i < argv.count {
             exit(2)
         }
         wakeSettleDelay = v
+    case "--hud":
+        hudMode = true
+        if i + 1 < argv.count && !argv[i + 1].hasPrefix("-") {
+            i += 1
+            hudMessage = argv[i]
+        }
+    case "--hud-done":
+        i += 1
+        guard i < argv.count else {
+            fputs("display_watcher: missing --hud-done text\n", stderr)
+            exit(2)
+        }
+        hudDoneMessage = argv[i]
+    case "--hud-timeout":
+        i += 1
+        guard i < argv.count, let v = Double(argv[i]), v > 0 else {
+            fputs("display_watcher: invalid --hud-timeout\n", stderr)
+            exit(2)
+        }
+        hudTimeout = v
     case "--print-displays":
         let ds = currentDisplays()
         if ds.isEmpty {
@@ -675,6 +846,10 @@ while i < argv.count {
         i = argv.count
     }
     i += 1
+}
+
+if hudMode {
+    runHud(message: hudMessage, doneMessage: hudDoneMessage, timeout: hudTimeout)
 }
 
 guard let commandPath = commandArgs.first else {
