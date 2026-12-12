@@ -1,11 +1,12 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────────────────────────
-# custom_start — tidy up after login.
+# custom_start — tidy up after login and run custom_wake.
 #
 # Logi Tune and Cloudflare WARP have to start at login (Logi Tune's background
 # agent loads the camera settings and keeps running; turning the autostart off
 # caused problems, and WARP is similar) — but their app windows aren't needed,
-# so they get quit here. Also restarts Finder, reloads sketchybar and leaves the mouse and focus
+# so they get quit here. Also restarts Finder, waits for yabai, runs
+# custom_wake (audio, helpers, sketchybar) and leaves the mouse and focus
 # in a clean state.
 #
 # Started by: launchagents/com.q.custom_start.plist (RunAtLoad)
@@ -17,8 +18,13 @@ killall "LogiTune" &> /dev/null
 killall Finder &> /dev/null
 killall "Cloudflare WARP" &> /dev/null
 killall "CloudflareWARP" &> /dev/null
-sleep 3.7
-sketchybar --reload
+
+# Wait for yabai to come up at login before custom_wake queries the displays.
+yabai_ready() { t 3 yabai -m query --displays &>/dev/null; }
+wait_for 15 yabai_ready
+
+custom_wake
+
 sleep 0.73                   # Karabiner's update agent may still be busy: not waited for
 cliclick_focus
 cliclick c:.                 # click the desktop so iTerm doesn't keep focus

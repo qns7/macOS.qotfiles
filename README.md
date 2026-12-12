@@ -798,7 +798,7 @@ it does and who calls it.
 | `win_grid <layout>` | put the focused window on the grid, mouse onto it |
 | `quit_script` | quit the frontmost app the way that app needs, then put focus in order |
 | `close_window` | close the front window, then put mouse and focus back together on the display you were on (like `quit_script`) — unless the window stayed (a tab) or you already moved the mouse |
-| `custom_start` | tidy up after login (launch agent) |
+| `custom_start` | tidy up after login and run `custom_wake` (launch agent) |
 | `custom_wake` | bring the whole setup back to a known state after waking up — incl. restarting Core Audio, which fixes a Babyface ↔ SoundID glitch on (dis)connecting |
 | `restart_helpers` | restart yabai, Mouseless and Karabiner's user agent |
 | `change_and_focus_display` | jump to the other display |
