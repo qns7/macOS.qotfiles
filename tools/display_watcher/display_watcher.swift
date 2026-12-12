@@ -812,7 +812,7 @@ func printUsage() {
       --settle-delay <sec>       debounce after awake display changes (default: 3.5)
       --wake-settle-delay <sec>  debounce after wake / screen-wake / unlock (default: 5.0)
       --hud [message]            show dimmed backdrop + status pill until SIGTERM
-      --hud-done <message>       brief confirmation text shown on SIGTERM (default: Ready ✓)
+      --hud-done <message>       brief confirmation text shown on SIGTERM (default: done)
       --hud-dim <0.0-1.0>        background dim opacity for --hud (default: 0.73)
       --hud-timeout <sec>        safety auto-exit for --hud (default: 120)
       --print-displays           print current online displays and exit
@@ -829,7 +829,7 @@ var settleDelay: TimeInterval = 3.5
 var wakeSettleDelay: TimeInterval = 5.0
 var hudMode = false
 var hudMessage = "switching maqOS audio : please wait"
-var hudDoneMessage = "Ready ✓"
+var hudDoneMessage = "done"
 var hudDimAlpha: CGFloat = 0.73
 var hudTimeout: TimeInterval = 120
 var commandArgs: [String] = []
