@@ -20,7 +20,7 @@
 			<val e="DisableInputViews" v="0"/>
 			<val e="BrightnessCorrection" v="3"/>
 			<val e="OperationMode" v="0"/>
-			<val e="WasRunning" v="0"/>
+			<val e="WasRunning" v="1"/>
 			<val e="NetRemoteEnable" v="0"/>
 			<val e="NetRemotePort" v="0"/>
 			<val e="NetRemoteUserManagement" v="0"/>
