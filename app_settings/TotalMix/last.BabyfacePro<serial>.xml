@@ -1768,10 +1768,10 @@
 	</BabyfacePro71967317>
 	<Frame0>
 		<Window>
-			<val e="WinPos.left" v="2871"/>
-			<val e="WinPos.top" v="452"/>
-			<val e="WinPos.right" v="4049"/>
-			<val e="WinPos.bottom" v="1222"/>
+			<val e="WinPos.left" v="311"/>
+			<val e="WinPos.top" v="181"/>
+			<val e="WinPos.right" v="1489"/>
+			<val e="WinPos.bottom" v="951"/>
 			<val e="ScaleType" v="3"/>
 			<val e="FuncType" v="1"/>
 		</Window>

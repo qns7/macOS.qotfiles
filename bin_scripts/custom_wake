@@ -194,6 +194,7 @@ if (( desk )); then
     t 5 osascript -e 'set volume output volume 100'
 else
     t 5 SwitchAudioSource -s "MacBook Pro Speakers" &>/dev/null
+    killall "TotalmixFX" &>/dev/null
     sleep 0.37
     t 5 osascript -e 'set volume output volume 50'
 fi
