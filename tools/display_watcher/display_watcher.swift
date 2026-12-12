@@ -21,6 +21,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import QuartzCore
 
 // ── display inspection ──────────────────────────────────────────────────────
 
@@ -638,7 +639,7 @@ final class HudController {
         isDone = true
         message = doneMessage
         rebuild()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
             exit(0)
         }
     }
@@ -650,14 +651,15 @@ final class HudController {
         let font = NSFont.systemFont(ofSize: 18, weight: .medium)
         let textSize = (message as NSString).size(withAttributes: [.font: font])
         let padX: CGFloat = 26
-        let dotSize: CGFloat = 11
-        let gap: CGFloat = 12
+        let dotSize: CGFloat = 12   // macOS traffic-light diameter
+        let gap: CGFloat = 14
         let width = ceil(padX * 2 + dotSize + gap + textSize.width + 8)
         let height: CGFloat = 54
 
-        let dotColor = isDone
-            ? NSColor.systemGreen.cgColor
-            : NSColor(red: 1.0, green: 0.584, blue: 0.0, alpha: 1.0).cgColor   // COLOR_ACTIVE
+        // Apple macOS traffic-light yellow (#FEBC2E) & green (#28C840)
+        let trafficYellow = NSColor(srgbRed: 0xFE / 255.0, green: 0xBC / 255.0, blue: 0x2E / 255.0, alpha: 1.0).cgColor
+        let trafficGreen  = NSColor(srgbRed: 0x28 / 255.0, green: 0xC8 / 255.0, blue: 0x40 / 255.0, alpha: 1.0).cgColor
+        let dotColor = isDone ? trafficGreen : trafficYellow
 
         let dimLevel = NSWindow.Level.screenSaver
         let pillLevel = NSWindow.Level(rawValue: dimLevel.rawValue + 1)
@@ -715,11 +717,49 @@ final class HudController {
             bg.layer?.borderWidth = 1
             bg.layer?.borderColor = NSColor(white: 1.0, alpha: 0.24).cgColor
 
-            let dot = NSView(frame: NSRect(x: padX, y: (height - dotSize) / 2, width: dotSize, height: dotSize))
-            dot.wantsLayer = true
-            dot.layer?.cornerRadius = dotSize / 2
-            dot.layer?.backgroundColor = dotColor
-            bg.addSubview(dot)
+            // Animated traffic-light dot layer centred at (padX + dotSize/2, height/2)
+            let dotLayer = CALayer()
+            dotLayer.bounds = CGRect(x: 0, y: 0, width: dotSize, height: dotSize)
+            dotLayer.position = CGPoint(x: padX + dotSize / 2, y: height / 2)
+            dotLayer.anchorPoint = CGPoint(x: 0.5, y: 0.5)
+            dotLayer.cornerRadius = dotSize / 2
+            dotLayer.backgroundColor = dotColor
+            dotLayer.shadowColor = dotColor
+            dotLayer.shadowOffset = .zero
+            dotLayer.shadowRadius = isDone ? 8 : 6
+            dotLayer.shadowOpacity = isDone ? 0.85 : 0.7
+
+            if isDone {
+                // Pop smoothly into a larger traffic-light green dot when ready
+                let finalScale: CGFloat = 1.45
+                dotLayer.transform = CATransform3DMakeScale(finalScale, finalScale, 1.0)
+                let pop = CASpringAnimation(keyPath: "transform.scale")
+                pop.fromValue = 0.85
+                pop.toValue = finalScale
+                pop.mass = 0.8
+                pop.stiffness = 240
+                pop.damping = 11
+                pop.duration = pop.settlingDuration
+                dotLayer.add(pop, forKey: "readyPop")
+            } else {
+                // Gentle pulsating traffic-light yellow while working
+                let scalePulse = CABasicAnimation(keyPath: "transform.scale")
+                scalePulse.fromValue = 0.82
+                scalePulse.toValue = 1.15
+
+                let opacityPulse = CABasicAnimation(keyPath: "opacity")
+                opacityPulse.fromValue = 0.55
+                opacityPulse.toValue = 1.0
+
+                let group = CAAnimationGroup()
+                group.animations = [scalePulse, opacityPulse]
+                group.duration = 0.85
+                group.autoreverses = true
+                group.repeatCount = .infinity
+                group.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                dotLayer.add(group, forKey: "waitPulse")
+            }
+            bg.layer?.addSublayer(dotLayer)
 
             let label = NSTextField(labelWithString: message)
             label.font = font
@@ -788,7 +828,7 @@ var dryRun = false
 var settleDelay: TimeInterval = 3.5
 var wakeSettleDelay: TimeInterval = 5.0
 var hudMode = false
-var hudMessage = "Auto-Switching macOS-config: please wait!"
+var hudMessage = "Auto-Switching maqOS-config: please wait!"
 var hudDoneMessage = "Ready ✓"
 var hudDimAlpha: CGFloat = 0.73
 var hudTimeout: TimeInterval = 120

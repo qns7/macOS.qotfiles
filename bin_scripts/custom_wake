@@ -45,10 +45,10 @@ fi
 echo $$ > "$LOCK/pid"
 
 # Full-screen 73 % dimmed backdrop + status pill on every display while running.
-# SIGTERM (on normal finish) flashes "Ready ✓" for 0.9 s; SIGINT exits at once.
+# SIGTERM (on normal finish) flashes "Ready ✓" for 1 s; SIGINT exits at once.
 HUD_PID=""
 if command -v display_watcher >/dev/null 2>&1; then
-    display_watcher --hud "Auto-Switching macOS-config: please wait!" &
+    display_watcher --hud "Auto-Switching maqOS-config: please wait!" &
     HUD_PID=$!
 fi
 
