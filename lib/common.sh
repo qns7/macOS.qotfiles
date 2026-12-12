@@ -81,6 +81,14 @@ app_running() { pgrep -xq "$1"; }
 
 # ── displays, spaces, cursor ─────────────────────────────────────────────────
 
+# builtin_display_index — print yabai's index for the built-in display
+# (empty in clamshell mode).
+builtin_display_index() {
+    yabai -m query --displays 2>/dev/null \
+        | jq -r --arg u "$BUILTIN_DISPLAY_UUID" '.[] | select(.uuid == $u) | .index' \
+        | head -n 1
+}
+
 # display_center [selector] — print "x,y", the usable centre of a display
 # (on the built-in screen shifted down by BUILTIN_DISPLAY_Y_OFFSET).
 # Selector is anything yabai accepts (index, next, prev, mouse, …);
@@ -135,17 +143,18 @@ fixed_size() {
 }
 
 # display_rule <app> — the display an app's windows belong on: "first" (at
-# the desk the external display, on the go the built-in one) or "last";
-# nothing for all other apps. place_on_mouse_display looks it up each time a
-# window opens. It replaces yabai's `rule --add … display=first|last`: yabai
-# turns "first" into one fixed display when the rule is added (= when yabai
-# starts), so after switching between laptop and desk the rule pointed at the
-# wrong display, and its move put windows mostly off-screen (desk trace
+# the desk the external display, on the go the built-in one), "last", or
+# "builtin" (resolved via $BUILTIN_DISPLAY_UUID, falling back to last in
+# clamshell); nothing for all other apps. place_on_mouse_display looks it up
+# each time a window opens. It replaces yabai's `rule --add … display=first|last`:
+# yabai turns "first" into one fixed display when the rule is added (= when
+# yabai starts), so after switching between laptop and desk the rule pointed at
+# the wrong display, and its move put windows mostly off-screen (desk trace
 # 2026-12-11: a Thunderbird reply window at -1760,580).
 display_rule() {
     case "$1" in
         TextEdit)             echo first ;;
-        "SoundID Reference")  echo last ;;
+        "SoundID Reference")  echo builtin ;;
     esac
 }
 

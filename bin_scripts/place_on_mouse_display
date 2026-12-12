@@ -82,7 +82,12 @@ if [[ -n "$RULE" ]]; then
     # stay where the app puts them.
     [[ $(jq -r '.subrole == "AXStandardWindow" and (."is-sticky" | not) and (."is-floating" | not)' <<<"$WIN") == true ]] || exit 0
     wait_until_placed > /dev/null || exit 0
-    TARGET=$(yabai -m query --displays --display "$RULE" 2>/dev/null | jq -r '.index // empty')
+    if [[ "$RULE" == builtin ]]; then
+        TARGET=$(builtin_display_index)
+        [[ -n "$TARGET" ]] || TARGET=$(yabai -m query --displays --display last 2>/dev/null | jq -r '.index // empty')
+    else
+        TARGET=$(yabai -m query --displays --display "$RULE" 2>/dev/null | jq -r '.index // empty')
+    fi
     [[ -n "$TARGET" ]] || exit 0
     TITLE=$(yabai -m query --windows --window "$ID" 2>/dev/null) || exit 0   # closed meanwhile
     TITLE=$(jq -r '.title' <<<"$TITLE")
