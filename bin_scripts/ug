@@ -19,10 +19,52 @@ REPO="$HOME/.config"
 DRY_RUN=0
 [[ "${1:-}" == "-n" || "${1:-}" == "--dry-run" ]] && DRY_RUN=1
 
+# ── spinner ─────────────────────────────────────────────────────────────────
+# spin "label" starts the animation (or changes its label); spin_stop clears
+# the line. Call spin_stop before printing anything. Silent if not a terminal.
+SPIN_PID=""
+INDEX_TMP=""
+
+spin() {
+    spin_stop
+    [[ -t 1 ]] || return 0
+    (
+        frames=(· ✢ ✳ ✶ ✻ ✽ ✻ ✶ ✳ ✢)
+        i=0
+        while kill -0 $$ 2>/dev/null; do
+            printf '\r\033[38;5;173m%s %s…\033[0m\033[K' "${frames[i++ % ${#frames[@]}]}" "$1"
+            sleep 0.12
+        done
+    ) &
+    SPIN_PID=$!
+}
+
+spin_stop() {
+    [[ -n "$SPIN_PID" ]] || return 0
+    kill "$SPIN_PID" 2>/dev/null || true
+    wait "$SPIN_PID" 2>/dev/null || true
+    SPIN_PID=""
+    printf '\r\033[K'
+}
+
+# Runs on every exit, including errors and Ctrl-C.
+cleanup() {
+    local status=$?
+    spin_stop
+    if [[ -n "$INDEX_TMP" ]]; then rm -f "$INDEX_TMP"; fi
+    exit "$status"
+}
+trap cleanup EXIT
+
 cd "$REPO"
-(( DRY_RUN )) || git pull --ff-only --quiet origin main
+if (( ! DRY_RUN )); then
+    spin "Pulling"
+    git pull --ff-only --quiet origin main
+fi
 
 # ── snapshots: files that live outside the repo ─────────────────────────────
+spin "Snapshotting"
+
 # Mouseless is sandboxed and only reads its config from its own container.
 MOUSELESS_CONFIG="$HOME/Library/Containers/net.sonuscape.mouseless/Data/.mouseless/configs/config.yaml"
 [[ -f "$MOUSELESS_CONFIG" ]] && cp -p "$MOUSELESS_CONFIG" mouseless_gh-backup/config.yaml
@@ -43,40 +85,46 @@ done
 # HOMEBREW_NO_AUTO_UPDATE: skip the API index refresh (a ~17 MB download).
 # The dump only records what is installed, so the cached index is good enough.
 # Applies to this command only; brew install/upgrade still refresh as usual.
+spin "Brewing"
 HOMEBREW_NO_AUTO_UPDATE=1 brew bundle dump --file=Brewfile --force --quiet 2>/dev/null
 
 # App settings, filtered (no licences, IDs or window positions), and the
 # keyboard shortcuts from System Settings.
+spin "Collecting settings"
 bin_scripts/app_settings snapshot > /dev/null
 defaults export com.apple.symbolichotkeys - | plutil -convert xml1 -o macos/symbolichotkeys.plist -
 
 # A setting changed in System Settings? Then macos/defaults.sh needs that line
 # updated — ug only points it out.
 if ! macos/defaults.sh --check > /dev/null; then
+    spin_stop
     echo "ug: note — macOS settings differ from macos/defaults.sh (see: macos/defaults.sh --check)"
 fi
 
 # docs/hotkeys.md is generated from skhd/ and karabiner/.
+spin "Documenting hotkeys"
 python3 tools/hotkeys_doc.py
 
 # ── commit ──────────────────────────────────────────────────────────────────
 # A dry run stages into a throwaway copy of git's index, so it changes nothing.
 if (( DRY_RUN )); then
-    export GIT_INDEX_FILE
-    GIT_INDEX_FILE="$(mktemp)"
-    cp "$(git rev-parse --git-dir)/index" "$GIT_INDEX_FILE"
-    trap 'rm -f "$GIT_INDEX_FILE"' EXIT
+    INDEX_TMP="$(mktemp)"
+    cp "$(git rev-parse --git-dir)/index" "$INDEX_TMP"
+    export GIT_INDEX_FILE="$INDEX_TMP"
 fi
 
 git add --all
 
 if git diff --cached --quiet; then
+    spin_stop
     echo "ug: nothing changed."
     exit 0
 fi
 
 # The same lint GitHub runs on every push: fail here instead of in a mail.
+spin "Linting"
 if ! lint_out=$(tests/lint.sh 2>&1); then
+    spin_stop
     echo "$lint_out"
     if (( DRY_RUN )); then
         echo "ug (dry run): lint failed — a real run would stop here"
@@ -85,6 +133,7 @@ if ! lint_out=$(tests/lint.sh 2>&1); then
         exit 1
     fi
 fi
+spin_stop
 
 # Which app settings changed, by key: a key you didn't touch is an app changing
 # things by itself — add it to that app's filter in bin_scripts/app_settings.
@@ -100,6 +149,9 @@ if (( DRY_RUN )); then
     exit 0
 fi
 
+# No spinner during the commit, so the pre-commit hook's output stays readable.
 git commit --quiet -m "$MESSAGE"
+spin "Pushing"
 git push --quiet origin main
+spin_stop
 echo "ug: pushed — $MESSAGE"
