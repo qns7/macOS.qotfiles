@@ -1,10 +1,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// keylight_ui — tiny native macOS floating control panel for an Elgato Key Light.
+// DeskLight — tiny native macOS control panel for an Elgato Key Light.
 //
 // Why a standalone AppKit helper instead of Elgato Control Center:
 //   • opens centred on the built-in display (even when launched from an external
 //     monitor at the desk), using the same 19 px notch/bar offset as lib/common.sh
-//   • normal window level (not always-on-top; SketchyBar ELG orange signals it)
+//   • standard .regular AppKit window so yabai observes it natively
+//     (focus_follows_mouse autoraise works in both directions; SketchyBar
+//     front_app shows "DeskLight"; place_on_mouse_display skips it)
 //   • needs zero Accessibility or Automation permissions
 //   • talks directly to the Key Light REST API ($KEYLIGHT_URL) with automatic
 //     Bonjour (_elg._tcp.) fallback if IPv4 refuses or DHCP changes the IP
@@ -938,7 +940,7 @@ func runSelfTests() -> Int32 {
                             windowSize: CGSize(width: 344, height: 106), isBuiltin: false, yOffset: 19)
     check(p3 == CGPoint(x: 1108, y: 667), "external/clamshell centre: \(p3)")
 
-    print("keylight_ui --self-test: \(passed)/\(passed) passed")
+    print("DeskLight --self-test: \(passed)/\(passed) passed")
     return 0
 }
 
@@ -950,7 +952,7 @@ if cfg.selfTest {
 }
 
 let app = NSApplication.shared
-app.setActivationPolicy(.accessory)
+app.setActivationPolicy(.regular)
 let delegate = AppDelegate(config: cfg)
 app.delegate = delegate
 app.run()

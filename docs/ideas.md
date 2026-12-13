@@ -46,6 +46,13 @@ of from scratch. When one is done, delete it here and say so in the commit.
   generic — could go to emreyolcu/drag-scroll as a pull request.
   (LinearMouse 0.13 has `pointer.redirectsToScroll`, maybe a DragScroll-like
   feature; off in both schemes. Worth a look before any more DragScroll work.)
+- **`bin_scripts/keylight` CLI subcommands** (2026-12-13): today `keylight`
+  only has `toggle` (`F13`), `boost` (`shift - F13`), and `set [0-100]`
+  (`fn - b`). Easy future additions if wanted from the terminal: explicit
+  `on` / `off`, colour temperature `temp <2900-7000>` (converting Kelvin to
+  mireds `143–344`, like `tools/DeskLight`), `status` (print current on/off,
+  `%`, `K`), and optional mDNS (`elgato-key-light-*.local`) fallback if
+  IPv4 `$KEYLIGHT_URL` is briefly unreachable.
 
 ## Bigger — probably not worth it now
 

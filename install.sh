@@ -79,12 +79,12 @@ build_swift() {
         fi
     fi
 }
-# click_kb (sketchybar) runs capslock_off; com.q.display_watcher + custom_wake run display_watcher; click_elgato runs keylight_ui
+# click_kb (sketchybar) runs capslock_off; com.q.display_watcher + custom_wake run display_watcher; click_elgato runs DeskLight
 build_swift tools/capslock_off/capslock_off.swift       "$HOME/Developer/APPS/capslock_off/capslock_off"
 build_swift tools/display_watcher/display_watcher.swift "$HOME/Developer/APPS/display_watcher/display_watcher"
-build_swift tools/keylight_ui/keylight_ui.swift         "$HOME/Developer/APPS/keylight_ui/keylight_ui"
+build_swift tools/DeskLight/DeskLight.swift             "$HOME/Developer/APPS/DeskLight/DeskLight"
 mkdir -p "$HOME/bin"
-for _tool in display_watcher keylight_ui; do
+for _tool in display_watcher DeskLight; do
     if [[ -x "$HOME/Developer/APPS/$_tool/$_tool" ]]; then
         ln -sfn "$HOME/Developer/APPS/$_tool/$_tool" "$HOME/bin/$_tool"
     fi

@@ -1,5 +1,5 @@
 #!/bin/bash
-# elgato — KeyLight floating control panel (tools/keylight_ui)
+# elgato — DeskLight control panel (tools/DeskLight)
 
 sketchybar --add item elgato right \
            --set elgato script="$PLUGIN_DIR/elgato.sh" \

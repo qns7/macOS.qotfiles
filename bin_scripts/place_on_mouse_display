@@ -53,6 +53,8 @@ MOUSE_DISPLAY=$(yabai -m query --displays --display mouse 2>/dev/null | jq -r '.
 WIN=$(yabai -m query --windows --window "$ID" 2>/dev/null) || exit 0
 PID=$(jq -r '.pid' <<<"$WIN")
 APP=$(jq -r '.app' <<<"$WIN")
+# DeskLight places itself at the centre of the built-in display: never move or maximise it.
+[[ "$APP" == "DeskLight" ]] && exit 0
 FIXED=$(fixed_size "$APP" "$(jq -r '.title' <<<"$WIN")")   # "w h" or empty
 
 # wait_until_placed — wait until the app has finished placing the window
