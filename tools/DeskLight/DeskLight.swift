@@ -27,6 +27,7 @@ struct Config {
     var yOffset: CGFloat = 19
     var sketchybarItem: String? = nil
     var selfTest: Bool = false
+    var exportIconsetPath: String? = nil
 }
 
 func parseArgs(_ args: [String]) -> Config {
@@ -47,6 +48,11 @@ func parseArgs(_ args: [String]) -> Config {
         case "--sketchybar-item":
             if i + 1 < args.count {
                 cfg.sketchybarItem = args[i + 1]
+                i += 1
+            }
+        case "--export-iconset":
+            if i + 1 < args.count {
+                cfg.exportIconsetPath = args[i + 1]
                 i += 1
             }
         case "--self-test":
@@ -285,6 +291,122 @@ final class KeyLightClient: NSObject, NetServiceBrowserDelegate, NetServiceDeleg
             }
         }
     }
+}
+
+// ── Desk lamp app icon renderer (runtime + build-time .iconset) ─────────────
+
+func renderLampIcon(pixelSize: Int) -> NSImage {
+    let s = CGFloat(pixelSize)
+    let rep = NSBitmapImageRep(
+        bitmapDataPlanes: nil,
+        pixelsWide: pixelSize,
+        pixelsHigh: pixelSize,
+        bitsPerSample: 8,
+        samplesPerPixel: 4,
+        hasAlpha: true,
+        isPlanar: false,
+        colorSpaceName: .deviceRGB,
+        bytesPerRow: 0,
+        bitsPerPixel: 0
+    )!
+    rep.size = NSSize(width: s, height: s)
+
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+
+    // macOS squircle-like rounded card with subtle warm glow
+    let inset = s * 0.09
+    let cardRect = NSRect(x: inset, y: inset, width: s - 2 * inset, height: s - 2 * inset)
+    let radius = cardRect.width * 0.225
+    let cardPath = NSBezierPath(roundedRect: cardRect, xRadius: radius, yRadius: radius)
+
+    let bgGrad = NSGradient(
+        starting: NSColor(calibratedRed: 0.19, green: 0.19, blue: 0.21, alpha: 1.0),
+        ending: NSColor(calibratedRed: 0.11, green: 0.11, blue: 0.13, alpha: 1.0)
+    )
+    bgGrad?.draw(in: cardPath, angle: -90)
+
+    // Subtle warm amber glow inside the card
+    NSGraphicsContext.saveGraphicsState()
+    cardPath.addClip()
+    let glow = NSGradient(
+        starting: NSColor(calibratedRed: 1.0, green: 0.62, blue: 0.12, alpha: 0.26),
+        ending: NSColor(calibratedRed: 1.0, green: 0.58, blue: 0.0, alpha: 0.0)
+    )
+    glow?.draw(
+        fromCenter: NSPoint(x: s * 0.50, y: s * 0.58),
+        radius: 0,
+        toCenter: NSPoint(x: s * 0.50, y: s * 0.52),
+        radius: cardRect.width * 0.55,
+        options: []
+    )
+    NSGraphicsContext.restoreGraphicsState()
+
+    NSColor(calibratedWhite: 1.0, alpha: 0.14).setStroke()
+    cardPath.lineWidth = max(1.0, s * 0.014)
+    cardPath.stroke()
+
+    // Crisp desk lamp SF Symbol in warm system orange
+    let symCfg = NSImage.SymbolConfiguration(pointSize: s * 0.44, weight: .medium)
+    if let raw = (NSImage(systemSymbolName: "lamp.desk.fill", accessibilityDescription: "DeskLight")
+                  ?? NSImage(systemSymbolName: "lightbulb.fill", accessibilityDescription: "DeskLight"))?
+        .withSymbolConfiguration(symCfg) {
+        let tinted = NSImage(size: raw.size)
+        tinted.lockFocus()
+        raw.draw(in: NSRect(origin: .zero, size: raw.size))
+        NSColor(calibratedRed: 1.0, green: 0.58, blue: 0.0, alpha: 1.0).set()
+        NSRect(origin: .zero, size: raw.size).fill(using: .sourceAtop)
+        tinted.unlockFocus()
+
+        let scale = min((cardRect.width * 0.60) / raw.size.width, (cardRect.height * 0.60) / raw.size.height)
+        let dw = raw.size.width * scale
+        let dh = raw.size.height * scale
+        tinted.draw(in: NSRect(x: (s - dw) / 2.0, y: (s - dh) / 2.0, width: dw, height: dh))
+    }
+
+    NSGraphicsContext.restoreGraphicsState()
+
+    let img = NSImage(size: NSSize(width: s, height: s))
+    img.addRepresentation(rep)
+    return img
+}
+
+func exportIconset(to dirPath: String) -> Int32 {
+    let fm = FileManager.default
+    let dirURL = URL(fileURLWithPath: dirPath)
+    do {
+        try fm.createDirectory(at: dirURL, withIntermediateDirectories: true)
+    } catch {
+        fputs("Failed to create iconset dir: \(error)\n", stderr)
+        return 1
+    }
+    let specs: [(String, Int)] = [
+        ("icon_16x16.png", 16),
+        ("icon_16x16@2x.png", 32),
+        ("icon_32x32.png", 32),
+        ("icon_32x32@2x.png", 64),
+        ("icon_128x128.png", 128),
+        ("icon_128x128@2x.png", 256),
+        ("icon_256x256.png", 256),
+        ("icon_256x256@2x.png", 512),
+        ("icon_512x512.png", 512),
+        ("icon_512x512@2x.png", 1024),
+    ]
+    for (filename, px) in specs {
+        let img = renderLampIcon(pixelSize: px)
+        guard let rep = img.representations.first as? NSBitmapImageRep,
+              let png = rep.representation(using: .png, properties: [:]) else {
+            fputs("Failed to encode \(filename)\n", stderr)
+            return 1
+        }
+        do {
+            try png.write(to: dirURL.appendingPathComponent(filename))
+        } catch {
+            fputs("Failed to write \(filename): \(error)\n", stderr)
+            return 1
+        }
+    }
+    return 0
 }
 
 // ── SketchyBar sync helper ──────────────────────────────────────────────────
@@ -602,6 +724,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installSignalHandlers()
+        NSApp.applicationIconImage = renderLampIcon(pixelSize: 512)
         setSketchybarColor(item: config.sketchybarItem, color: "0xffff9500")
         buildWindow()
         window.layoutIfNeeded()
@@ -949,6 +1072,9 @@ func runSelfTests() -> Int32 {
 let cfg = parseArgs(CommandLine.arguments)
 if cfg.selfTest {
     exit(runSelfTests())
+}
+if let iconsetDir = cfg.exportIconsetPath {
+    exit(exportIconset(to: iconsetDir))
 }
 
 let app = NSApplication.shared

@@ -156,10 +156,10 @@ sketchybar/plugins/*.sh base
 sketchybar/plugins/*.sh base PGREP_RUNNING=ControlCenter
 sketchybar/plugins/elgato.sh base PGREP_RUNNING=ControlCenter EXPECT='^sketchybar --set elgato icon\.color=0xffff9500$'
 sketchybar/plugins/elgato.sh base PGREP_RUNNING=DeskLight EXPECT='^sketchybar --set elgato icon\.color=0xffff9500$'
-# click_elgato: toggles tools/DeskLight centred on the built-in display (clamshell fallback)
-sketchybar/plugins/click_elgato.sh base EXPECT='^sketchybar --set elgato icon\.color=0xffff9500$' EXPECT='^cliclick m:=3460,=603$' EXPECT='^DeskLight --url http://192\.168\.178\.42:9123/elgato/lights --y-offset 19 --sketchybar-item elgato$'
-sketchybar/plugins/click_elgato.sh base PGREP_RUNNING=DeskLight EXPECT='^sketchybar --set elgato icon\.color=0xff4e4e4e$' EXPECT='^pkill -x DeskLight$' NOT='^DeskLight '
-sketchybar/plugins/click_elgato.sh clamshell EXPECT='^cliclick m:=1280,=720$' EXPECT='^DeskLight --url '
+# click_elgato: toggles tools/DeskLight (DeskLight.app) centred on the built-in display (clamshell fallback)
+sketchybar/plugins/click_elgato.sh base EXPECT='^sketchybar --set elgato icon\.color=0xffff9500$' EXPECT='^cliclick m:=3460,=603$' EXPECT='^open -b com\.q\.DeskLight --args --url http://192\.168\.178\.42:9123/elgato/lights --y-offset 19 --sketchybar-item elgato$'
+sketchybar/plugins/click_elgato.sh base PGREP_RUNNING=DeskLight EXPECT='^sketchybar --set elgato icon\.color=0xff4e4e4e$' EXPECT='^pkill -x DeskLight$' NOT='^open -b '
+sketchybar/plugins/click_elgato.sh clamshell EXPECT='^cliclick m:=1280,=720$' EXPECT='^open -b com\.q\.DeskLight --args --url '
 # hung/restarting coreaudiod: exit cleanly without blanking the audio item
 sketchybar/plugins/audio.sh base AUDIO_FAIL=1 NOT='^sketchybar --set'
 sketchybar/plugins/*.sh base SENDER=volume_change INFO=37

@@ -79,17 +79,30 @@ build_swift() {
         fi
     fi
 }
-# click_kb (sketchybar) runs capslock_off; com.q.display_watcher + custom_wake run display_watcher; click_elgato runs DeskLight
+# click_kb (sketchybar) runs capslock_off; com.q.display_watcher + custom_wake run display_watcher
 build_swift tools/capslock_off/capslock_off.swift       "$HOME/Developer/APPS/capslock_off/capslock_off"
 build_swift tools/display_watcher/display_watcher.swift "$HOME/Developer/APPS/display_watcher/display_watcher"
-build_swift tools/DeskLight/DeskLight.swift             "$HOME/Developer/APPS/DeskLight/DeskLight"
-mkdir -p "$HOME/bin"
-for _tool in display_watcher DeskLight; do
-    if [[ -x "$HOME/Developer/APPS/$_tool/$_tool" ]]; then
-        ln -sfn "$HOME/Developer/APPS/$_tool/$_tool" "$HOME/bin/$_tool"
+if [[ -x "$HOME/Developer/APPS/display_watcher/display_watcher" ]]; then
+    mkdir -p "$HOME/bin"
+    ln -sfn "$HOME/Developer/APPS/display_watcher/display_watcher" "$HOME/bin/display_watcher"
+fi
+
+echo "DeskLight.app (built with the Command Line Tools if missing or source changed)"
+DESKLIGHT_BIN="$HOME/Developer/APPS/DeskLight/DeskLight.app/Contents/MacOS/DeskLight"
+if [[ ! -x "$DESKLIGHT_BIN" \
+   || "$REPO/tools/DeskLight/DeskLight.swift" -nt "$DESKLIGHT_BIN" \
+   || "$REPO/tools/DeskLight/Info.plist" -nt "$DESKLIGHT_BIN" \
+   || "$REPO/tools/DeskLight/build.sh" -nt "$DESKLIGHT_BIN" ]]; then
+    if (( HAS_CLT )); then
+        "$REPO/tools/DeskLight/build.sh" "$HOME/Developer/APPS/DeskLight"
+    else
+        echo "  NOT BUILT  DeskLight.app — needs swiftc (xcode-select --install)"
     fi
-done
-unset _tool
+fi
+if [[ -x "$DESKLIGHT_BIN" ]]; then
+    mkdir -p "$HOME/bin"
+    ln -sfn "$DESKLIGHT_BIN" "$HOME/bin/DeskLight"
+fi
 
 echo "DragScroll (built with the Command Line Tools if it isn't in /Applications)"
 if [[ ! -x /Applications/DragScroll.app/Contents/MacOS/DragScroll ]]; then
