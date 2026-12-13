@@ -532,7 +532,7 @@ scheme per device).
 | right `cmd` + `U O` / `I K` / `J L` | scroll (Karabiner, replaces Mouseless' free mode) |
 | right `cmd` + `M` `,` `.` | left / middle / right click |
 | right `cmd` + `N` | mouse to the focused window |
-| right `cmd` + `-` `ö` `ä` `#` | move the mouse (hold left `alt` for 7.3× speed) |
+| right `cmd` + `-` `ö` `ä` `#` | move the mouse (hold left `alt` for 3.7× speed) |
 | left `cmd` tapped alone | [Mouseless](https://mouseless.click/) overlay: click anything by typing |
 | scroll-wheel button / three fingers | middle click: open/close tabs, paste in the terminal, … ([MiddleClick](https://github.com/artginzburg/MiddleClick)) |
 | `cmd` + right button | the app's menu at the pointer ([Menuwhere](https://manytricks.com/menuwhere/)) |
