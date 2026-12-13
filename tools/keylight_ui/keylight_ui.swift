@@ -4,7 +4,7 @@
 // Why a standalone AppKit helper instead of Elgato Control Center:
 //   • opens centred on the built-in display (even when launched from an external
 //     monitor at the desk), using the same 19 px notch/bar offset as lib/common.sh
-//   • true always-on-top (.floating) on the built-in display's current space only
+//   • normal window level (not always-on-top; SketchyBar ELG orange signals it)
 //   • needs zero Accessibility or Automation permissions
 //   • talks directly to the Key Light REST API ($KEYLIGHT_URL) with automatic
 //     Bonjour (_elg._tcp.) fallback if IPv4 refuses or DHCP changes the IP
@@ -62,7 +62,7 @@ let kMinMired = 143
 let kMaxMired = 344
 let kMinKelvin = 2900
 let kMaxKelvin = 7000
-let kMinBrightness = 3
+let kMinBrightness = 2
 let kMaxBrightness = 100
 
 func miredToKelvin(_ mired: Int) -> Int {
@@ -634,7 +634,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if tempValue.isEditing {
             titlebarHintLabel.stringValue = "2900–7000 K"
         } else if brightValue.isEditing {
-            titlebarHintLabel.stringValue = "3–100% (0=Off)"
+            titlebarHintLabel.stringValue = "2–100% (0–1=Off)"
         } else {
             titlebarHintLabel.stringValue = hoverHint ?? ""
         }
@@ -653,8 +653,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         win.isMovableByWindowBackground = false
         win.titlebarAppearsTransparent = true
         win.backgroundColor = NSColor(calibratedWhite: 0.13, alpha: 1.0)
-        // Always on top on the built-in display's currently selected space only.
-        win.level = .floating
+        // Normal window level on the built-in display's current space only.
+        win.level = .normal
         win.collectionBehavior = []
         win.isReleasedWhenClosed = false
         win.delegate = self
@@ -697,7 +697,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         retryButton.translatesAutoresizingMaskIntoConstraints = false
 
         let tempHint = "2900–7000 K"
-        let brightHint = "3–100% (0=Off)"
+        let brightHint = "2–100% (0–1=Off)"
 
         tempSlider.isContinuous = true
         tempSlider.target = self
@@ -745,7 +745,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         brightValue.onCommit = { [weak self] raw in
             guard let self = self, let val = parseIntInput(raw) else { return }
-            if val <= 0 {
+            if val <= 1 {
                 self.lightOn = false
                 self.powerButton.isOn = false
                 self.client.sendPatch(["on": 0], immediate: true)
