@@ -10,6 +10,10 @@
                 "rules": [
                     {
                         "description": "Hyper + mouse button 2 / 3 → TotalMix fader up / down (DT770 volume)",
+                        "description_notes": [
+                            "- hyper + button2 / button3: ~/.local/bin/tmix-volume up / down",
+                            "- Kensington Expert: physical button4 is swapped to button2 in device simple_modifications"
+                        ],
                         "manipulators": [
                             {
                                 "from": {
@@ -31,6 +35,11 @@
                     },
                     {
                         "description": "F19 → keyboard backlight · fn + F19 → sleep (stops mpv first) · alt + F19 → display brightness on/off",
+                        "description_notes": [
+                            "- physical Esc is remapped to F19 in simple_modifications",
+                            "- F19: keyboard_backlight (37 % ↔ off) · alt + F19: toggle_brightness (built-in 47 % ↔ off)",
+                            "- fn + F19: killall mpv, then pmset sleepnow"
+                        ],
                         "manipulators": [
                             {
                                 "from": {
@@ -70,9 +79,9 @@
                     {
                         "description": "Right cmd + keys → mouse (replaces Mouseless free mode): U O / I K / J L scroll, M , . click left/middle/right, N mouse to window, - ö ä # move",
                         "description_notes": [
-                            "- rcmd + u/o/i/k/j/l: scroll left/right/up/down/up fast/down fast",
-                            "- rcmd + m/,/.: mouse buttons 1/3/2, n: cliclick_focus",
-                            "- rcmd + -/ö/ä/#: move mouse cursor"
+                            "- rcmd + U/O/I/K/J/L: scroll left / right / up / down / up fast / down fast",
+                            "- rcmd + M / , / .: left / middle / right click · rcmd + N: cliclick_focus",
+                            "- rcmd + ö / - / ä / #: move cursor up / down / left / right (must stay above ctrl + I/J/K/L)"
                         ],
                         "manipulators": [
                             {
@@ -286,6 +295,10 @@
                     },
                     {
                         "description": "fn + return → keypad enter (skhd cannot bind fn + return)",
+                        "description_notes": [
+                            "- fn + return → keypad_enter (0x4C), bound to yabai_debug in skhd/fn_hotkeys",
+                            "- optional: any lets extra modifiers pass through"
+                        ],
                         "manipulators": [
                             {
                                 "from": {
@@ -302,6 +315,11 @@
                     },
                     {
                         "description": "ctrl + cmd + Y (German layout; key code z) → focus the window under the mouse · ctrl + cmd + X → bring TRex to the front",
+                        "description_notes": [
+                            "- ctrl + cmd + Y (key code z): yabai -m window --focus mouse",
+                            "- ctrl + cmd + X: System Events brings TRex to the front",
+                            "- lives in Karabiner so it also works inside skhd's .blacklist apps (iTerm2, Ghostty, …)"
+                        ],
                         "manipulators": [
                             {
                                 "from": {
@@ -329,6 +347,11 @@
                     },
                     {
                         "description": "Media and characters: alt + F1/F2 brightness and alt + F11/F12 volume in fine steps, alt + F10 mute, hyper + J/K/L rewind/play/forward, fn + 7 → \\, ctrl + 8/9 → [ ]",
+                        "description_notes": [
+                            "- alt + F1/F2 / F11/F12: quarter-step brightness & volume (shift + alt) · alt + F10: mute",
+                            "- hyper + J/K/L: rewind / play-pause / fast-forward (must stay above Right cmd mouse & ctrl + I/J/K/L)",
+                            "- fn + 7: \\ (shift + alt + 7) · ctrl + 8/9: [ ] (alt + 5/6) on German layout"
+                        ],
                         "manipulators": [
                             {
                                 "from": {
@@ -490,6 +513,10 @@
                     },
                     {
                         "description": "ctrl + I/J/K/L → arrow keys",
+                        "description_notes": [
+                            "- left_control + I/J/K/L → ↑ / ← / ↓ / → (optional: any — works with shift, alt, cmd)",
+                            "- must stay below Media (hyper + J/K/L) and Right cmd mouse"
+                        ],
                         "manipulators": [
                             {
                                 "from": {
@@ -539,6 +566,10 @@
                     },
                     {
                         "description": "caps lock → ctrl when held, escape when tapped",
+                        "description_notes": [
+                            "- held: left_control (lazy — only sent once another key is pressed) · tapped (≤250 ms): escape",
+                            "- foundation for all ctrl + … rules here and skhd's ctrl layer (physical ctrl is remapped to fn)"
+                        ],
                         "manipulators": [
                             {
                                 "from": {
@@ -558,6 +589,11 @@
                     },
                     {
                         "description": "keypad 3 → right shift when held, return when tapped",
+                        "description_notes": [
+                            "- Q1 right-column key P3 (next to the trackball): one-handed Shift & Return with the right hand",
+                            "- held: right_shift for F13/F14/P1/P2 secondary actions, Shift+scroll (horizontal), and Shift+click/drag",
+                            "- tapped (≤250 ms): return (fn + P3 sends S(KC_P3) → Shift + Return)"
+                        ],
                         "manipulators": [
                             {
                                 "from": {
@@ -572,6 +608,10 @@
                     },
                     {
                         "description": "ctrl + T → iTerm2 hotkey window (hyper + T), then focus the window under the mouse",
+                        "description_notes": [
+                            "- sends hyper + T (iTerm2's hotkey window toggle), then focuses the window under the mouse after 0.37 s",
+                            "- lives in Karabiner so it still closes/toggles the window when iTerm2 (in skhd .blacklist) is in front"
+                        ],
                         "manipulators": [
                             {
                                 "from": {
@@ -594,6 +634,10 @@
                     },
                     {
                         "description": "fn + V → hyper + V for OBS (virtual camera; an skhd fn - v binding never triggered it)",
+                        "description_notes": [
+                            "- fn + V → hyper + V (OBS Studio virtual camera toggle)",
+                            "- workaround because skhd's fn - v binding never triggered OBS reliably (ctrl + alt + cmd - v still uses skhd)"
+                        ],
                         "manipulators": [
                             {
                                 "from": {
@@ -615,6 +659,10 @@
                     },
                     {
                         "description": "left cmd tapped alone → Mouseless overlay on/off",
+                        "description_notes": [
+                            "- switched off: Mouseless now handles left cmd tap natively without a Karabiner workaround",
+                            "- was: left_command tapped alone → open mouseless://toggle-overlay + focus window under mouse"
+                        ],
                         "enabled": false,
                         "manipulators": [
                             {
@@ -630,6 +678,10 @@
                     },
                     {
                         "description": "space → fn when held, space when tapped",
+                        "description_notes": [
+                            "- switched off: experimental fn-on-spacebar mod-tap (≤250 ms tap → spacebar)",
+                            "- kept for reference; fn lives on the physical ctrl key (and Q1 MO(FN))"
+                        ],
                         "enabled": false,
                         "manipulators": [
                             {
@@ -646,6 +698,10 @@
                     },
                     {
                         "description": "hold left shift → trackball scrolls",
+                        "description_notes": [
+                            "- switched off: Karabiner mouse_motion_to_scroll on left_shift (speed 1.0)",
+                            "- replaced by DragScroll (ctrl + cmd + mouse motion)"
+                        ],
                         "enabled": false,
                         "manipulators": [
                             {
@@ -662,6 +718,10 @@
                     },
                     {
                         "description": "tab → ctrl when held, tab when tapped",
+                        "description_notes": [
+                            "- switched off: experimental ctrl-on-tab mod-tap (left_control when held, tab when tapped)",
+                            "- kept for reference; ctrl lives on caps lock"
+                        ],
                         "enabled": false,
                         "manipulators": [
                             {
@@ -677,6 +737,10 @@
                     },
                     {
                         "description": "arrow keys disabled (use ctrl + I/J/K/L)",
+                        "description_notes": [
+                            "- switched off: training rule that drops physical up/down/left/right arrow keys",
+                            "- enable temporarily to force muscle memory onto ctrl + I/J/K/L"
+                        ],
                         "enabled": false,
                         "manipulators": [
                             {
