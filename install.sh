@@ -71,7 +71,7 @@ build_swift() {
             rmdir "$tmpdir" 2>/dev/null || true
             echo "  built      $bin"
             if [[ "$name" == "display_watcher" ]]; then
-                echo "  note: re-toggle display_watcher in Privacy & Security -> Accessibility (ad-hoc rebuild changes its CDHash)"
+                echo "  note: remove (-) and re-add (+) display_watcher in Privacy & Security -> Accessibility (ad-hoc rebuild changes its CDHash; toggling alone keeps the old hash)"
             fi
         else
             rm -rf "$tmpdir"
