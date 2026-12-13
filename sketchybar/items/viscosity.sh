@@ -1,5 +1,5 @@
 #!/bin/bash
-# viscosity — VPN
+# viscosity — VPN (struck through: kept for nostalgia, no longer in use)
 
 sketchybar --add item viscosity right \
            --set viscosity script="$PLUGIN_DIR/viscosity.sh" \
@@ -10,4 +10,8 @@ sketchybar --add item viscosity right \
                            icon.font.style="Medium" \
                            icon.width=34 \
                            icon.y_offset=0 \
+                           background.drawing=on \
+                           background.color="$COLOR_DIM" \
+                           background.height=2 \
+                           background.y_offset=0 \
            --subscribe viscosity apps_changed
