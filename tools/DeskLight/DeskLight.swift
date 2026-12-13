@@ -799,7 +799,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         win.onRefresh = { [weak self] in self?.retryConnect() }
         win.onCenterWindow = { [weak self] in self?.positionOnBuiltinCenter() }
 
-        // Right-aligned info text in the topbar (keeps "DeskLight" title in place).
+        // Right-aligned info text + offline Retry button in the topbar (keeps "DeskLight" title in place).
         titlebarHintLabel.stringValue = "Connecting…"
         titlebarHintLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
         titlebarHintLabel.textColor = .secondaryLabelColor
@@ -807,12 +807,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         titlebarHintLabel.lineBreakMode = .byTruncatingTail
         titlebarHintLabel.translatesAutoresizingMaskIntoConstraints = false
 
-        let accessoryView = NSView(frame: NSRect(x: 0, y: 0, width: 118, height: 22))
-        accessoryView.addSubview(titlebarHintLabel)
+        retryButton.bezelStyle = .rounded
+        retryButton.controlSize = .mini
+        retryButton.target = self
+        retryButton.action = #selector(retryConnect)
+        retryButton.isHidden = true
+        retryButton.translatesAutoresizingMaskIntoConstraints = false
+
+        let topbarStack = NSStackView(views: [titlebarHintLabel, retryButton])
+        topbarStack.orientation = .horizontal
+        topbarStack.alignment = .centerY
+        topbarStack.spacing = 6
+        topbarStack.translatesAutoresizingMaskIntoConstraints = false
+
+        let accessoryView = NSView(frame: NSRect(x: 0, y: 0, width: 136, height: 22))
+        accessoryView.addSubview(topbarStack)
         NSLayoutConstraint.activate([
-            titlebarHintLabel.leadingAnchor.constraint(equalTo: accessoryView.leadingAnchor, constant: 4),
-            titlebarHintLabel.trailingAnchor.constraint(equalTo: accessoryView.trailingAnchor, constant: -10),
-            titlebarHintLabel.centerYAnchor.constraint(equalTo: accessoryView.centerYAnchor),
+            topbarStack.trailingAnchor.constraint(equalTo: accessoryView.trailingAnchor, constant: -10),
+            topbarStack.centerYAnchor.constraint(equalTo: accessoryView.centerYAnchor),
         ])
         let accessoryVC = NSTitlebarAccessoryViewController()
         accessoryVC.view = accessoryView
@@ -825,13 +837,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         powerButton.target = self
         powerButton.action = #selector(togglePower)
         powerButton.translatesAutoresizingMaskIntoConstraints = false
-
-        retryButton.bezelStyle = .rounded
-        retryButton.controlSize = .small
-        retryButton.target = self
-        retryButton.action = #selector(retryConnect)
-        retryButton.isHidden = true
-        retryButton.translatesAutoresizingMaskIntoConstraints = false
 
         let tempHint = "2900–7000 K"
         let brightHint = "2–100% (0–1=Off)"
@@ -894,7 +899,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self.client.sendPatch(["brightness": clamped], immediate: true)
         }
 
-        for v in [powerButton, retryButton, tempSlider, tempValue, brightSlider, brightValue] {
+        for v in [powerButton, tempSlider, tempValue, brightSlider, brightValue] {
             root.addSubview(v)
         }
 
@@ -922,10 +927,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             powerButton.topAnchor.constraint(equalTo: tempSlider.topAnchor),
             powerButton.bottomAnchor.constraint(equalTo: brightSlider.bottomAnchor),
             powerButton.widthAnchor.constraint(equalTo: powerButton.heightAnchor),
-
-            // Retry button shown only when offline
-            retryButton.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -14),
-            retryButton.topAnchor.constraint(equalTo: root.topAnchor, constant: 2),
         ])
 
         setControlsEnabled(false)
