@@ -1,26 +1,27 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────────────────────────
 # custom_wake — bring the whole setup back to a known state at login,
-#               after (un)plugging the external display, or by hand.
+#               after (un)plugging the RME Babyface Pro, or by hand.
 #
 #   0. show a floating non-activating "please wait" HUD pill on every display
 #   1. quit foobar2000 and SoundID Reference, restart AltTab
-#   2. detect desk vs. laptop-only (CoreGraphics via display_watcher),
-#      restart coreaudiod only if Core Audio isn't answering or the Babyface
-#      doesn't show up (killing a healthy coreaudiod on macOS 26 can trigger
-#      a SoundID Reference.driver 5.13.9 spin loop), then
-#      at the desk (external display connected):
-#        wait for the RME Babyface, move cursor to the built-in screen and
-#        start SoundID Reference there, close its window, send SoundID MIDI,
-#        keep TotalMix FX open on the built-in screen behind other windows
-#        and send MIDI note 55, set desk brightness
-#      laptop only:
-#        MacBook speakers at 50 % volume
+#   2. detect RME Babyface Pro (IOKit USB via display_watcher) and external
+#      display (CoreGraphics via display_watcher), restart coreaudiod only if
+#      Core Audio isn't answering or the Babyface doesn't show up (killing a
+#      healthy coreaudiod on macOS 26 can trigger a SoundID Reference.driver
+#      5.13.9 spin loop), then:
+#      Babyface connected:
+#        start SoundID Reference on the built-in screen, close its window,
+#        send SoundID MIDI, keep TotalMix FX open on the built-in screen
+#        behind other windows and send MIDI note 55; set built-in brightness
+#        to 47 % only if an external display is also connected
+#      no Babyface:
+#        MacBook speakers at 50 % volume, quit TotalMix FX
 #   3. restart yabai, Mouseless and Karabiner's user agent, reload sketchybar
 #
 # Triggered by:
 #   • login:                 custom_start (launchagents/com.q.custom_start.plist)
-#   • external display ±:    tools/display_watcher (launchagents/com.q.display_watcher.plist)
+#   • Babyface Pro USB ±:    tools/display_watcher (launchagents/com.q.display_watcher.plist)
 #   • manual hotkeys:        ctrl + shift - w (skhd/ctrl_hotkeys), fn - w (skhd/fn_hotkeys)
 # Needs:    passwordless sudo for coreaudiod + SonarworksASPProxy (docs/sudoers.md)
 # ─────────────────────────────────────────────────────────────────────────────
@@ -144,33 +145,42 @@ wait_for 5 stopped AltTab
 t 5 open -g -a "AltTab" &>/dev/null
 
 # ── 2. audio ────────────────────────────────────────────────────────────────
-# At the desk whenever an external display is connected (CoreGraphics via
-# display_watcher is never stale, unlike yabai before a restart; fall back to
-# yabai if display_watcher isn't installed yet).
-desk=0
+# External display connected? Used later to decide whether to set desk built-in
+# brightness (47 %). CoreGraphics via display_watcher is never stale.
+has_external_display=0
 if command -v display_watcher >/dev/null 2>&1; then
-    t 5 display_watcher --print-displays 2>/dev/null | grep -q 'builtin=no' && desk=1
+    t 5 display_watcher --print-displays 2>/dev/null | grep -q 'builtin=no' && has_external_display=1
 else
-    desk=1
-    t 5 yabai -m query --displays 2>/dev/null | jq -e --arg u "$BUILTIN_DISPLAY_UUID" 'length == 1 and .[0].uuid == $u' >/dev/null 2>&1 && desk=0
+    has_external_display=1
+    t 5 yabai -m query --displays 2>/dev/null | jq -e --arg u "$BUILTIN_DISPLAY_UUID" 'length == 1 and .[0].uuid == $u' >/dev/null 2>&1 && has_external_display=0
 fi
 
-# Only restart coreaudiod when needed (not answering, or Babyface missing at
-# the desk after waiting): killing a healthy coreaudiod on macOS 26 with the
-# Babyface connected can trigger a SoundID Reference.driver 5.13.9 spin loop
-# (verified via `sample` on 2026-12-12: 100–160 % CPU in getChannelCount).
+# Babyface Pro connected? Check IOKit USB via display_watcher (independent of
+# Core Audio and never stale); fall back to Core Audio if display_watcher isn't
+# installed yet.
+has_babyface=0
+if command -v display_watcher >/dev/null 2>&1; then
+    t 5 display_watcher --print-usb 2>/dev/null | grep -qi "$RME_PATTERN" && has_babyface=1
+else
+    has_output "$RME_PATTERN" && has_babyface=1
+fi
+
+# Only restart coreaudiod when needed (not answering, or Babyface attached on
+# USB but missing from Core Audio): killing a healthy coreaudiod on macOS 26
+# with the Babyface connected can trigger a SoundID Reference.driver 5.13.9
+# spin loop (verified via `sample` on 2026-12-12: 100–160 % CPU).
 if ! audio_ready; then
     restart_coreaudio
 fi
 
-# At the desk, wait briefly for the Babyface; if it doesn't show up, try one
-# coreaudiod restart before falling back to laptop speakers.
-if (( desk )) && ! wait_for 5 has_output "$RME_PATTERN"; then
+# Babyface is on USB: wait briefly for Core Audio to list it; if it doesn't
+# show up, try one coreaudiod restart before falling back to laptop speakers.
+if (( has_babyface )) && ! wait_for 5 has_output "$RME_PATTERN"; then
     restart_coreaudio
-    wait_for 15 has_output "$RME_PATTERN" || desk=0
+    wait_for 15 has_output "$RME_PATTERN" || has_babyface=0
 fi
 
-if (( desk )); then
+if (( has_babyface )); then
     # Focus the built-in display and move the cursor there before launching
     # SoundID so both macOS (NSScreen.main — SoundID only saves w/h, not x/y)
     # and yabai (window_origin_display=cursor) spawn it straight on the built-in.
@@ -203,7 +213,8 @@ sleep 1.73
 
 # Audio really goes through SoundID: keep TotalMix FX open on the built-in
 # display (behind any other windows there), recall its MIDI preset (note 55),
-# and set the desk display brightness.
+# and set the built-in display brightness only when an external monitor is
+# also connected (leaving laptop-only + solo Babyface brightness untouched).
 if [[ "$(t 5 SwitchAudioSource -c)" == "$SOUNDID" ]]; then
     BUILTIN_IDX=$(builtin_display_index)
     [[ -n "$BUILTIN_IDX" ]] && t 5 yabai -m display --focus "$BUILTIN_IDX" &>/dev/null
@@ -212,7 +223,7 @@ if [[ "$(t 5 SwitchAudioSource -c)" == "$SOUNDID" ]]; then
     sleep 1
     t 5 sendmidi dev "IAC Driver TMX" ch 1 on 55 0
     place_totalmix_behind_on_builtin "$PREV_WIN"
-    t 5 /usr/local/bin/brightness 0.470000
+    (( has_external_display )) && t 5 /usr/local/bin/brightness 0.470000
 fi
 
 # ── 3. restart the helpers ──────────────────────────────────────────────────

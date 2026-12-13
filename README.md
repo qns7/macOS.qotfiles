@@ -173,7 +173,7 @@ here by `install.sh`, so editing either path edits the repo.
 | `macos/` | my macOS settings: `defaults.sh` (170 commented settings) and `symbolichotkeys.plist` (keyboard shortcuts) |
 | `app_settings/` | the settings of my vital apps, filtered: no licences, IDs or window positions (`app_settings list` shows what's in and what's left out) |
 | `zsh_configs/` | `.zshrc`, `.zprofile`, `.pydoro.ini` |
-| `launchagents/` | login items: `custom_start`, `display_watcher` (runs `custom_wake` on external display changes) and the TotalMix feedback listener |
+| `launchagents/` | login items: `custom_start`, `display_watcher` (runs `custom_wake` when the Babyface Pro is attached/detached) and the TotalMix feedback listener |
 | `linearmouse/`, `btop/`, `ghostty/`, `mouseless_gh-backup/` | app configs that are plain files |
 | `qmk/` | my Keychron Q1 firmware: `keymap.c` + the compiled `.hex` ([qmk/README.md](qmk/README.md)) |
 | `tools/` | sources: [DragScroll](tools/DragScroll), `capslock_off`, `display_watcher`, `DeskLight`, `hotkeys_doc.py` (generates `docs/hotkeys.md`) |
@@ -807,7 +807,7 @@ it does and who calls it.
 | `quit_script` | quit the frontmost app the way that app needs, then put focus in order |
 | `close_window` | close the front window, then put mouse and focus back together on the display you were on (like `quit_script`) — unless the window stayed (a tab) or you already moved the mouse |
 | `custom_start` | tidy up after login and run `custom_wake` (launch agent) |
-| `custom_wake` | bring the whole setup back to a known state at login (`custom_start`), on external display changes (`display_watcher`), or by hand — dimmed status HUD, SoundID + TotalMix FX kept open on the built-in display, and Core Audio recovery if needed |
+| `custom_wake` | bring the whole setup back to a known state at login (`custom_start`), on Babyface Pro USB attach/detach (`display_watcher`), or by hand — dimmed status HUD, SoundID + TotalMix FX kept open on the built-in display, desk brightness when an external monitor is connected, and Core Audio recovery if needed |
 | `restart_helpers` | restart yabai, Mouseless and Karabiner's user agent |
 | `change_and_focus_display` | jump to the other display |
 | `move_current_window_to_display next\|prev` | send the focused window to the next / previous display, maximised |

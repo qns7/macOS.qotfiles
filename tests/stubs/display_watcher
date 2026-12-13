@@ -1,9 +1,13 @@
 #!/bin/bash
-# fake display_watcher: logs every call; --print-displays reads $FIX/displays.json
+# fake display_watcher: logs every call; --print-displays reads $FIX/displays.json,
+# --print-usb reports a Babyface Pro when USB_DEVICES (or AUDIO_DEVICES) mentions it.
 echo "display_watcher $*" >> "$LOG"
 if [[ "$1" == "--print-displays" ]]; then
     jq -r --arg b "37D8832A-2D66-02CA-B9F7-8F30A301B230" '
         .[] | "id=\(.id) uuid=\(.uuid) builtin=\(if .uuid == $b then "yes" else "no" end) asleep=no mirror=no size=\(.frame.w | floor)x\(.frame.h | floor)"
     ' "$FIX/displays.json"
+elif [[ "$1" == "--print-usb" ]]; then
+    [[ "${USB_DEVICES:-${AUDIO_DEVICES:-}}" == *Babyface* ]] \
+        && echo 'vendor=0x2a39 name="Babyface Pro (71967317)" serial=TEST'
 fi
 exit 0

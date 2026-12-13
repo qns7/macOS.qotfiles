@@ -131,12 +131,16 @@ bin_scripts/close_window base YABAI_AFTER='cmd - w' YABAI_GONE='503 705 279 980 
 bin_scripts/tmx_hotkey base ARGS=f6
 
 # ── wake-up, audio, media ──
-# desk with missing Babyface: falls back to restarting coreaudiod + SonarworksASPProxy
-bin_scripts/custom_wake base EXPECT='^sudo -n launchctl kickstart -k system/com\.sonarworks\.soundid\.reference\.systemwide\.ipc_proxy$' EXPECT='^display_watcher --hud ' EXPECT='^open -g -a AltTab$' NOT='mouse_follows_focus'
+# Babyface on USB, missing in Core Audio: falls back to restarting coreaudiod + SonarworksASPProxy
+bin_scripts/custom_wake base USB_DEVICES=Babyface EXPECT='^sudo -n launchctl kickstart -k system/com\.sonarworks\.soundid\.reference\.systemwide\.ipc_proxy$' EXPECT='^display_watcher --hud ' EXPECT='^open -g -a AltTab$' NOT='mouse_follows_focus'
+# external display without Babyface: laptop speakers, quits TotalMix, no coreaudiod restart
+bin_scripts/custom_wake base EXPECT='^SwitchAudioSource -s MacBook Pro Speakers$' EXPECT='^killall TotalmixFX$' NOT='killall coreaudiod'
 # desk with healthy coreaudiod + Babyface present: skips killall coreaudiod (avoids SoundID driver spin)
 bin_scripts/custom_wake base AUDIO_DEVICES=Babyface PGREP_RUNNING=SoundID NOT='^open_or_focus SoundID' NOT='killall coreaudiod'
-# desk with SoundID active + TotalMix FX open: MIDI note 55, centred on built-in, other windows raised above it
-bin_scripts/custom_wake totalmix AUDIO_DEVICES=Babyface PGREP_RUNNING=SoundID AUDIO_OUT='SoundID Reference' EXPECT='^open -g -a Totalmix$' EXPECT='^sendmidi dev IAC Driver TMX ch 1 on 55 0$' EXPECT='^yabai -m window 900 --resize abs:1178:770$' EXPECT='^yabai -m window --focus 806$' NOT='^tmx_hotkey' NOT='killall coreaudiod'
+# desk (external display + Babyface): SoundID + TotalMix + MIDI note 55 + built-in brightness 47 %
+bin_scripts/custom_wake totalmix AUDIO_DEVICES=Babyface PGREP_RUNNING=SoundID AUDIO_OUT='SoundID Reference' EXPECT='^open -g -a Totalmix$' EXPECT='^sendmidi dev IAC Driver TMX ch 1 on 55 0$' EXPECT='^yabai -m window 900 --resize abs:1178:770$' EXPECT='^yabai -m window --focus 806$' EXPECT='brightness 0\.470000$' NOT='^tmx_hotkey' NOT='killall coreaudiod'
+# Babyface solo (no external monitor): SoundID + TotalMix + MIDI note 55, brightness untouched
+bin_scripts/custom_wake single AUDIO_DEVICES=Babyface PGREP_RUNNING=SoundID AUDIO_OUT='SoundID Reference' EXPECT='^open -g -a Totalmix$' EXPECT='^sendmidi dev IAC Driver TMX ch 1 on 55 0$' NOT='brightness 0\.470000' NOT='killall coreaudiod'
 # laptop-only with healthy coreaudiod: skips killall coreaudiod
 bin_scripts/custom_wake single NOT='mouse_follows_focus' NOT='killall coreaudiod'
 # coreaudiod hung / not answering: triggers proxy kickstart + killall coreaudiod + killall -9 fallback
