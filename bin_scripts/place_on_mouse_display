@@ -22,10 +22,11 @@
 # (yabai's application_launched comes only after the first window, so it
 # can't be used to note the display — desk trace 2026-12-10.)
 #
-# Apps in lib/common.sh display_rule (TextEdit → first display, SoundID
-# Reference → last) go to that display whenever a window opens, looked up at
-# that moment: once the app has placed it, a window that isn't wholly on that
-# display goes there maximised.
+# Apps in lib/common.sh display_rule (TextEdit → first display; SoundID
+# Reference, TotalMix FX, Notes, foobar2000 → built-in display) go to that
+# display whenever a window opens, looked up at that moment: once the app has
+# placed it, a window that isn't wholly on that display goes there maximised
+# (or centred at its fixed size for TotalMix FX), focused, with mouse following.
 #
 # Windows in lib/common.sh always_maximise (Thunderbird's compose windows) go
 # maximised to the display the mouse was on when they appeared — the one with

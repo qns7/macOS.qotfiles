@@ -445,17 +445,17 @@ helpers.
 
 | Key | `ctrl` | `ctrl + cmd` | `ctrl + alt` | `ctrl + alt + cmd` | `ctrl + shift` |
 |---|---|---|---|---|---|
-| 1 2 3 | [ChatGPT](https://chatgpt.com/) · [Claude](https://claude.com/download) · [Helium](https://helium.computer/) | previous · play/pause · next track | · · Antigravity | | |
+| 1 2 3 | [ChatGPT](https://chatgpt.com/) · [Claude](https://claude.com/download) · [Antigravity](https://antigravity.google/) | previous · play/pause · next track | | | |
 | 4 5 | [texmaker](https://www.xm1math.net/texmaker/) · [PDFGear](https://apps.apple.com/app/id6469021132) | [DiffChecker](https://www.diffchecker.com/) | | | |
 | Q | **Notes** | **quit the app in front** (`quit_script`) | | | **Quick Note** |
 | W | **TextEdit** | close the window | **Pages** | move app to a new space | wake-up routine (`custom_wake`) |
-| E | **Finder** at ~/Shelf | Finder to the front | [Karabiner-Elements](https://karabiner-elements.pqrs.org/) | other display (yabai) | |
+| E | **Finder** at ~/Shelf | Finder to the front | [Karabiner-Elements](https://karabiner-elements.pqrs.org/) | | |
 | R | [Reaper](https://www.reaper.fm/) | [DaVinci Resolve](https://www.blackmagicdesign.com/products/davinciresolve) | **Reminders** | | radio |
 | T | Terminal ([iTerm2](https://iterm2.com/) hotkey window) | texmaker | Trash in a new window | Terminal in the front Finder folder | paste date / time |
 | Z | [Zoom](https://www.zoom.us/) | | | | |
 | O | [OBS](https://obsproject.com/) | | | | |
 | P | PDFGear | **Passwords** | [Pixelmator Pro](https://apps.apple.com/app/id6746662575) | | **Photos** |
-| A | [foobar2000](https://www.foobar2000.org/mac) | | play / pause foobar2000 | | restart AltTab |
+| A | [foobar2000](https://www.foobar2000.org/mac) | | | | restart AltTab |
 | S | **Safari** | Finder at Screenshots | **System Settings** | | |
 | D | show the Dock (`mouse_dock`) | | [DeepL](https://www.deepl.com/) | Finder at Downloads | |
 | F | [Firefox](https://www.mozilla.org/firefox/) | **native fullscreen** | **Freeform** | **Feedback Assistant** | |
@@ -820,7 +820,7 @@ it does and who calls it.
 | `mouse_dock` | show the Dock by moving the mouse to it, then bring the mouse back |
 | `mouse_display` | print the index of the display the mouse is on |
 | `quicklook_mouse` | mouse to the centre while Finder's Quick Look is open, back when it closes (yabai signal) |
-| `place_on_mouse_display` | a freshly started app opens on the display with the mouse — maximised if it came up on the other one; SoundID Reference and TotalMix FX always stay on the built-in display (TotalMix FX at 1178×770, centred) (yabai signal) |
+| `place_on_mouse_display` | a freshly started app opens on the display with the mouse — maximised if it came up on the other one; `TextEdit` opens on the first display, while `SoundID Reference`, `TotalMix FX`, `Notes` and `foobar2000` always open on the built-in display (`TotalMix FX` at 1178×770, centred), focused with the mouse following (yabai signal) |
 | `show_desktop` | macOS' "Show Desktop", then put focus back in order |
 | `open_folder <path>` | open a folder in a new Finder window on the left half, mouse on it |
 | `open_in_new_window.applescript` | open every folder selected in Finder in its own new window |

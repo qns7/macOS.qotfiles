@@ -156,6 +156,8 @@ display_rule() {
         TextEdit)             echo first ;;
         "SoundID Reference")  echo builtin ;;
         "TotalMix FX")        echo builtin ;;
+        Notes)                echo builtin ;;
+        foobar2000)           echo builtin ;;
     esac
 }
 
