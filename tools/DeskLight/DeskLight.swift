@@ -715,6 +715,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var draggingTemp = false
     private var draggingBright = false
     private var hoverHint: String? = nil
+    private var fixedFrameSize: NSSize? = nil
 
     init(config: Config) {
         self.config = config
@@ -728,11 +729,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         setSketchybarColor(item: config.sketchybarItem, color: "0xffff9500")
         buildWindow()
         window.layoutIfNeeded()
-        // Lock vertical content height to the final Auto Layout height while keeping
-        // width adjustable so yabai keeps can-resize=true / is-floating=false.
-        let h = window.contentLayoutRect.height
-        window.contentMinSize = NSSize(width: 320, height: h)
-        window.contentMaxSize = NSSize(width: 520, height: h)
+        fixedFrameSize = window.frame.size
         positionOnBuiltinCenter()
         wireClient()
 
@@ -748,6 +745,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         NSApp.terminate(nil)
+    }
+
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        return fixedFrameSize ?? sender.frame.size
     }
 
     private func installSignalHandlers() {
@@ -778,11 +779,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        // Allow horizontal resizing (320..520) while locking vertical height so
-        // AXSize stays settable -> yabai sees can-resize=true, is-floating=false,
-        // enabling focus_follows_mouse autoraise when moving off DeskLight.
-        win.contentMinSize = NSSize(width: 320, height: size.height)
-        win.contentMaxSize = NSSize(width: 520, height: size.height)
+        // Keep .resizable so AXSize stays settable and yabai sees can-resize=true
+        // / is-floating=false (for focus_follows_mouse); windowWillResize locks
+        // the window to its exact fixed size so the user cannot stretch it.
         win.title = "DeskLight"
         win.appearance = NSAppearance(named: .darkAqua)
         win.isMovableByWindowBackground = false
