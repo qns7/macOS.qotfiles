@@ -289,7 +289,7 @@
                         "description_notes": [
                             "- rcmd + U/O/I/K/J/L: scroll left / right / up / down / up fast / down fast",
                             "- rcmd + M / , / .: left / middle / right click · rcmd + N: cliclick_focus",
-                            "- rcmd + ö / - / ä / #: move cursor up / down / left / right (must stay above ctrl + I/J/K/L)"
+                            "- rcmd + ö / - / ä / #: move cursor up / down / left / right (+ left alt = 7.3× momentary speed boost; must stay above ctrl + I/J/K/L)"
                         ],
                         "manipulators": [
                             {
@@ -497,6 +497,19 @@
                                     }
                                 },
                                 "to": [{ "mouse_key": { "x": 173 } }],
+                                "type": "basic"
+                            },
+                            {
+                                "from": {
+                                    "key_code": "left_option",
+                                    "modifiers": { "optional": ["any"] }
+                                },
+                                "to": [
+                                    {
+                                        "modifiers": ["left_option"],
+                                        "mouse_key": { "speed_multiplier": 7.3 }
+                                    }
+                                ],
                                 "type": "basic"
                             }
                         ]

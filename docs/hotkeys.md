@@ -290,7 +290,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 6. Right cmd + keys → mouse (replaces Mouseless free mode)
    - rcmd + U/O/I/K/J/L: scroll left / right / up / down / up fast / down fast
    - rcmd + M / , / .: left / middle / right click · rcmd + N: cliclick_focus
-   - rcmd + ö / - / ä / #: move cursor up / down / left / right (must stay above ctrl + I/J/K/L)
+   - rcmd + ö / - / ä / #: move cursor up / down / left / right (+ left alt = 7.3× momentary speed boost; must stay above ctrl + I/J/K/L)
 7. ctrl + I/J/K/L → arrow keys
    - left_control + I/J/K/L → ↑ / ← / ↓ / → (optional: any — works with shift, alt, cmd)
    - must stay below Media (hyper + J/K/L) and Right cmd mouse
