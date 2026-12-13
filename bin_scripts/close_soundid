@@ -20,6 +20,6 @@ source "$HOME/.config/lib/common.sh"
 VISIBLE=$(yabai -m query --windows | jq 'any(.[]; .app == "SoundID Reference" and ."is-visible")')
 [[ "$VISIBLE" == true ]] || exit 0
 
-osascript -e 'tell application "System Events" to tell process "SoundID Reference" to click (first button of window 1 whose subrole is "AXCloseButton")' &>/dev/null
+osascript -e 'tell application "System Events" to tell process "SoundID Reference" to click (first button of window 1 whose subrole is "AXCloseButton")' >/dev/null || exit 1
 sleep 0.1
 cliclick_focus

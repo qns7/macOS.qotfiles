@@ -19,6 +19,7 @@
 // Started by: launchagents/com.q.display_watcher.plist (KeepAlive)
 // ─────────────────────────────────────────────────────────────────────────────
 import AppKit
+import ApplicationServices
 import CoreGraphics
 import Foundation
 import QuartzCore
@@ -968,11 +969,20 @@ let engine = DisplayWatcherEngine(
     log: logLine
 )
 
+let axTrusted = AXIsProcessTrusted()
 logLine(
     "started (dryRun=\(dryRun), settle=\(String(format: "%.1f", settleDelay))s, " +
-    "wakeSettle=\(String(format: "%.1f", wakeSettleDelay))s, cmd=\(commandDesc)) " +
+    "wakeSettle=\(String(format: "%.1f", wakeSettleDelay))s, cmd=\(commandDesc), " +
+    "accessibility=\(axTrusted)) " +
     "— initial external displays: [\(formatUUIDSet(engine.lastSettledExternal))]"
 )
+if !axTrusted {
+    logLine(
+        "WARNING: Accessibility not granted — custom_wake's cliclick and close_soundid " +
+        "(System Events) will fail until display_watcher is re-enabled in " +
+        "System Settings -> Privacy & Security -> Accessibility"
+    )
+}
 
 let reconfigCallback: CGDisplayReconfigurationCallBack = { display, flags, userInfo in
     guard !flags.contains(.beginConfigurationFlag), let userInfo = userInfo else { return }

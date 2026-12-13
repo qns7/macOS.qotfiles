@@ -59,14 +59,22 @@ xcode-select -p > /dev/null 2>&1 && HAS_CLT=1
 
 echo "swift tools (sources; built here if missing or source changed)"
 build_swift() {
-    local rel="$1" bin="$2" tmp
+    local rel="$1" bin="$2" name tmpdir tmp
+    name="$(basename "$bin")"
     link "$rel" "$bin.swift"
     if [[ ! -x "$bin" || "$bin.swift" -nt "$bin" ]]; then
-        tmp="$bin.tmp.$$"
-        if (( HAS_CLT )) && swiftc -O "$bin.swift" -o "$tmp" && mv -f "$tmp" "$bin"; then
+        tmpdir=$(mktemp -d "$(dirname "$bin")/.build.XXXXXX")
+        tmp="$tmpdir/$name"
+        if (( HAS_CLT )) && swiftc -O "$bin.swift" -o "$tmp" \
+            && codesign --force --sign - --identifier "com.q.$name" "$tmp" 2>/dev/null \
+            && mv -f "$tmp" "$bin"; then
+            rmdir "$tmpdir" 2>/dev/null || true
             echo "  built      $bin"
+            if [[ "$name" == "display_watcher" ]]; then
+                echo "  note: re-toggle display_watcher in Privacy & Security -> Accessibility (ad-hoc rebuild changes its CDHash)"
+            fi
         else
-            rm -f "$tmp"
+            rm -rf "$tmpdir"
             echo "  NOT BUILT  $bin — needs swiftc (xcode-select --install)"
         fi
     fi
