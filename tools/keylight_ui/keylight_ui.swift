@@ -306,7 +306,7 @@ func setSketchybarColor(item: String?, color: String, wait: Bool = false) {
 
 // ── Custom UI controls ──────────────────────────────────────────────────────
 
-// Big square power button spanning both slider rows: orange when on, grey when off.
+// Square power button matching the exact height of the two stacked sliders.
 final class PowerButton: NSControl {
     var isOn: Bool = false {
         didSet { needsDisplay = true }
@@ -315,7 +315,7 @@ final class PowerButton: NSControl {
         didSet { needsDisplay = true }
     }
     private let symbolImage: NSImage? = {
-        let cfg = NSImage.SymbolConfiguration(pointSize: 28, weight: .medium)
+        let cfg = NSImage.SymbolConfiguration(pointSize: 24, weight: .medium)
         return NSImage(systemSymbolName: "power", accessibilityDescription: "Power")?
             .withSymbolConfiguration(cfg)
     }()
@@ -329,7 +329,7 @@ final class PowerButton: NSControl {
 
     override func draw(_ dirtyRect: NSRect) {
         let rect = bounds.insetBy(dx: 1, dy: 1)
-        let path = NSBezierPath(roundedRect: rect, xRadius: 10, yRadius: 10)
+        let path = NSBezierPath(roundedRect: rect, xRadius: 9, yRadius: 9)
 
         let bg: NSColor
         let border: NSColor
@@ -388,7 +388,29 @@ final class PowerButton: NSControl {
     }
 }
 
-// Monospaced value label that turns into an editable text field on double-click.
+// Slider with immediate zero-delay hover callback.
+final class HoverSlider: NSSlider {
+    var onHover: ((Bool) -> Void)?
+    private var tracker: NSTrackingArea?
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let t = tracker { removeTrackingArea(t) }
+        let t = NSTrackingArea(
+            rect: .zero,
+            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(t)
+        tracker = t
+    }
+
+    override func mouseEntered(with event: NSEvent) { onHover?(true) }
+    override func mouseExited(with event: NSEvent) { onHover?(false) }
+}
+
+// Monospaced value label: instant hover hint + double-click to edit by hand.
 final class EditableValueField: NSTextField, NSTextFieldDelegate {
     var displayText: String = "" {
         didSet {
@@ -399,8 +421,11 @@ final class EditableValueField: NSTextField, NSTextFieldDelegate {
     }
     var editInitialText: (() -> String)?
     var onCommit: ((String) -> Void)?
+    var onHover: ((Bool) -> Void)?
+    var onEditingChanged: ((Bool) -> Void)?
     private(set) var isEditing = false
     private var cancelled = false
+    private var tracker: NSTrackingArea?
 
     init(initial: String) {
         self.displayText = initial
@@ -416,11 +441,26 @@ final class EditableValueField: NSTextField, NSTextFieldDelegate {
         isSelectable = false
         focusRingType = .exterior
         delegate = self
-        toolTip = "Double-click to type a value"
         translatesAutoresizingMaskIntoConstraints = false
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) not implemented") }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let t = tracker { removeTrackingArea(t) }
+        let t = NSTrackingArea(
+            rect: .zero,
+            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(t)
+        tracker = t
+    }
+
+    override func mouseEntered(with event: NSEvent) { onHover?(true) }
+    override func mouseExited(with event: NSEvent) { onHover?(false) }
 
     override func mouseDown(with event: NSEvent) {
         if event.clickCount == 2 && isEnabled && !isEditing {
@@ -440,6 +480,7 @@ final class EditableValueField: NSTextField, NSTextFieldDelegate {
         drawsBackground = true
         textColor = .labelColor
         stringValue = editInitialText?() ?? displayText
+        onEditingChanged?(true)
         window?.makeFirstResponder(self)
         currentEditor()?.selectAll(nil)
     }
@@ -453,6 +494,7 @@ final class EditableValueField: NSTextField, NSTextFieldDelegate {
         isBezeled = false
         drawsBackground = false
         textColor = .secondaryLabelColor
+        onEditingChanged?(false)
         window?.makeFirstResponder(window)
         if commit {
             onCommit?(raw)
@@ -525,15 +567,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private let powerButton = PowerButton()
     private let retryButton = NSButton(title: "Retry", target: nil, action: nil)
-    private let tempSlider = NSSlider(value: 250, minValue: Double(kMinMired), maxValue: Double(kMaxMired), target: nil, action: nil)
+    private let tempSlider = HoverSlider(value: 250, minValue: Double(kMinMired), maxValue: Double(kMaxMired), target: nil, action: nil)
     private let tempValue = EditableValueField(initial: "4000 K")
-    private let brightSlider = NSSlider(value: 20, minValue: Double(kMinBrightness), maxValue: Double(kMaxBrightness), target: nil, action: nil)
+    private let brightSlider = HoverSlider(value: 20, minValue: Double(kMinBrightness), maxValue: Double(kMaxBrightness), target: nil, action: nil)
     private let brightValue = EditableValueField(initial: "20%")
 
     private var lightOn = false
     private var hasSyncedOnce = false
     private var draggingTemp = false
     private var draggingBright = false
+    private var baseTitle = "KeyLight — Connecting…"
+    private var hoverHint: String? = nil
 
     init(config: Config) {
         self.config = config
@@ -545,6 +589,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         installSignalHandlers()
         setSketchybarColor(item: config.sketchybarItem, color: "0xffff9500")
         buildWindow()
+        window.layoutIfNeeded()
         positionOnBuiltinCenter()
         wireClient()
 
@@ -572,15 +617,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
+    private func refreshTitle() {
+        if tempValue.isEditing {
+            window.title = "2900 – 7000 K"
+        } else if brightValue.isEditing {
+            window.title = "0 = Off · 3 – 100%"
+        } else if let hint = hoverHint {
+            window.title = hint
+        } else {
+            window.title = baseTitle
+        }
+    }
+
     private func buildWindow() {
-        let size = NSSize(width: 404, height: 118)
+        let size = NSSize(width: 344, height: 78)
         let win = KeyLightWindow(
             contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
         )
-        win.title = "KeyLight — Connecting…"
+        win.title = baseTitle
         win.appearance = NSAppearance(named: .darkAqua)
         win.isMovableByWindowBackground = true
         win.titlebarAppearsTransparent = true
@@ -598,7 +655,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         powerButton.target = self
         powerButton.action = #selector(togglePower)
-        powerButton.toolTip = "Toggle KeyLight (Space)"
         powerButton.translatesAutoresizingMaskIntoConstraints = false
 
         retryButton.bezelStyle = .rounded
@@ -608,12 +664,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         retryButton.isHidden = true
         retryButton.translatesAutoresizingMaskIntoConstraints = false
 
-        let tempLabel = makeRowLabel("Temp")
+        let tempHint = "2900 – 7000 K"
+        let brightHint = "3 – 100%  (0 = Off)"
+
         tempSlider.isContinuous = true
         tempSlider.target = self
         tempSlider.action = #selector(tempChanged)
         tempSlider.translatesAutoresizingMaskIntoConstraints = false
+        tempSlider.onHover = { [weak self] inside in
+            self?.hoverHint = inside ? tempHint : nil
+            self?.refreshTitle()
+        }
 
+        tempValue.onHover = { [weak self] inside in
+            self?.hoverHint = inside ? tempHint : nil
+            self?.refreshTitle()
+        }
+        tempValue.onEditingChanged = { [weak self] _ in self?.refreshTitle() }
         tempValue.editInitialText = { [weak self] in
             guard let self = self else { return "" }
             return "\(miredToKelvin(self.tempSlider.integerValue))"
@@ -626,12 +693,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self.client.sendPatch(["temperature": mired], immediate: true)
         }
 
-        let brightLabel = makeRowLabel("Bright")
         brightSlider.isContinuous = true
         brightSlider.target = self
         brightSlider.action = #selector(brightChanged)
         brightSlider.translatesAutoresizingMaskIntoConstraints = false
+        brightSlider.onHover = { [weak self] inside in
+            self?.hoverHint = inside ? brightHint : nil
+            self?.refreshTitle()
+        }
 
+        brightValue.onHover = { [weak self] inside in
+            self?.hoverHint = inside ? brightHint : nil
+            self?.refreshTitle()
+        }
+        brightValue.onEditingChanged = { [weak self] _ in self?.refreshTitle() }
         brightValue.editInitialText = { [weak self] in
             guard let self = self else { return "" }
             return "\(self.brightSlider.integerValue)"
@@ -650,58 +725,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self.client.sendPatch(["brightness": clamped], immediate: true)
         }
 
-        for v in [powerButton, retryButton, tempLabel, tempSlider, tempValue, brightLabel, brightSlider, brightValue] {
+        for v in [powerButton, retryButton, tempSlider, tempValue, brightSlider, brightValue] {
             root.addSubview(v)
         }
 
         NSLayoutConstraint.activate([
-            // Big power button on the left spanning both slider rows
+            // Tightly stacked sliders on the right
+            tempSlider.topAnchor.constraint(equalTo: root.topAnchor, constant: 12),
+            tempSlider.leadingAnchor.constraint(equalTo: powerButton.trailingAnchor, constant: 14),
+
+            tempValue.leadingAnchor.constraint(equalTo: tempSlider.trailingAnchor, constant: 10),
+            tempValue.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16),
+            tempValue.centerYAnchor.constraint(equalTo: tempSlider.centerYAnchor),
+            tempValue.widthAnchor.constraint(equalToConstant: 56),
+
+            brightSlider.topAnchor.constraint(equalTo: tempSlider.bottomAnchor, constant: 12),
+            brightSlider.leadingAnchor.constraint(equalTo: tempSlider.leadingAnchor),
+            brightSlider.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -14),
+
+            brightValue.leadingAnchor.constraint(equalTo: brightSlider.trailingAnchor, constant: 10),
+            brightValue.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16),
+            brightValue.centerYAnchor.constraint(equalTo: brightSlider.centerYAnchor),
+            brightValue.widthAnchor.constraint(equalToConstant: 56),
+
+            // Power button matches the exact vertical span of the two stacked sliders
             powerButton.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 16),
-            powerButton.topAnchor.constraint(equalTo: root.topAnchor, constant: 14),
-            powerButton.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -16),
+            powerButton.topAnchor.constraint(equalTo: tempSlider.topAnchor),
+            powerButton.bottomAnchor.constraint(equalTo: brightSlider.bottomAnchor),
             powerButton.widthAnchor.constraint(equalTo: powerButton.heightAnchor),
 
-            // Top row: Temp
-            tempLabel.leadingAnchor.constraint(equalTo: powerButton.trailingAnchor, constant: 16),
-            tempLabel.topAnchor.constraint(equalTo: powerButton.topAnchor, constant: 6),
-            tempLabel.widthAnchor.constraint(equalToConstant: 44),
-
-            tempSlider.leadingAnchor.constraint(equalTo: tempLabel.trailingAnchor, constant: 8),
-            tempSlider.centerYAnchor.constraint(equalTo: tempLabel.centerYAnchor),
-
-            tempValue.leadingAnchor.constraint(equalTo: tempSlider.trailingAnchor, constant: 8),
-            tempValue.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16),
-            tempValue.centerYAnchor.constraint(equalTo: tempLabel.centerYAnchor),
-            tempValue.widthAnchor.constraint(equalToConstant: 58),
-
-            // Bottom row: Bright
-            brightLabel.leadingAnchor.constraint(equalTo: powerButton.trailingAnchor, constant: 16),
-            brightLabel.bottomAnchor.constraint(equalTo: powerButton.bottomAnchor, constant: -6),
-            brightLabel.widthAnchor.constraint(equalToConstant: 44),
-
-            brightSlider.leadingAnchor.constraint(equalTo: brightLabel.trailingAnchor, constant: 8),
-            brightSlider.centerYAnchor.constraint(equalTo: brightLabel.centerYAnchor),
-
-            brightValue.leadingAnchor.constraint(equalTo: brightSlider.trailingAnchor, constant: 8),
-            brightValue.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16),
-            brightValue.centerYAnchor.constraint(equalTo: brightLabel.centerYAnchor),
-            brightValue.widthAnchor.constraint(equalToConstant: 58),
-
-            // Retry button tucked cleanly at bottom-right only when offline
-            retryButton.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16),
+            // Retry button shown only when offline
+            retryButton.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -14),
             retryButton.topAnchor.constraint(equalTo: root.topAnchor, constant: 2),
         ])
 
         setControlsEnabled(false)
         self.window = win
-    }
-
-    private func makeRowLabel(_ text: String) -> NSTextField {
-        let lbl = NSTextField(labelWithString: text)
-        lbl.font = .systemFont(ofSize: 13, weight: .medium)
-        lbl.textColor = .labelColor
-        lbl.translatesAutoresizingMaskIntoConstraints = false
-        return lbl
     }
 
     private func positionOnBuiltinCenter() {
@@ -744,13 +803,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self.brightSlider.integerValue = state.brightness
                 self.brightValue.displayText = "\(state.brightness)%"
             }
-            self.window.title = "KeyLight"
+            self.baseTitle = "KeyLight"
+            self.refreshTitle()
             self.retryButton.isHidden = true
             self.setControlsEnabled(true)
         }
         client.onOffline = { [weak self] in
             guard let self = self else { return }
-            self.window.title = "KeyLight — Offline"
+            self.baseTitle = "KeyLight — Offline"
+            self.refreshTitle()
             self.retryButton.isHidden = false
             if !self.hasSyncedOnce {
                 self.setControlsEnabled(false)
@@ -791,7 +852,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func retryConnect() {
-        window.title = "KeyLight — Connecting…"
+        baseTitle = "KeyLight — Connecting…"
+        refreshTitle()
         retryButton.isHidden = true
         client.fetchState()
     }
@@ -830,20 +892,20 @@ func runSelfTests() -> Int32 {
     check(parseLightState(from: sample) == LightState(on: true, brightness: 42, temperature: 344), "parseLightState valid")
     check(parseLightState(from: Data("{}".utf8)) == nil, "parseLightState empty")
 
-    // Built-in laptop screen 1800x1169 at (0,0), 404x118 window, yOffset 19:
+    // Built-in laptop screen 1800x1169 at (0,0), 344x106 window, yOffset 19:
     let p1 = centeredOrigin(screenFrame: CGRect(x: 0, y: 0, width: 1800, height: 1169),
-                            windowSize: CGSize(width: 404, height: 118), isBuiltin: true, yOffset: 19)
-    check(p1 == CGPoint(x: 698, y: 506), "builtin laptop centre: \(p1)")
+                            windowSize: CGSize(width: 344, height: 106), isBuiltin: true, yOffset: 19)
+    check(p1 == CGPoint(x: 728, y: 512), "builtin laptop centre: \(p1)")
 
     // Desk setup: built-in at x=2560, external at x=0 -> still centres on built-in:
     let p2 = centeredOrigin(screenFrame: CGRect(x: 2560, y: 0, width: 1800, height: 1169),
-                            windowSize: CGSize(width: 404, height: 118), isBuiltin: true, yOffset: 19)
-    check(p2 == CGPoint(x: 3258, y: 506), "builtin desk centre: \(p2)")
+                            windowSize: CGSize(width: 344, height: 106), isBuiltin: true, yOffset: 19)
+    check(p2 == CGPoint(x: 3288, y: 512), "builtin desk centre: \(p2)")
 
     // Clamshell / external display (isBuiltin=false -> no notch offset):
     let p3 = centeredOrigin(screenFrame: CGRect(x: 0, y: 0, width: 2560, height: 1440),
-                            windowSize: CGSize(width: 404, height: 118), isBuiltin: false, yOffset: 19)
-    check(p3 == CGPoint(x: 1078, y: 661), "external/clamshell centre: \(p3)")
+                            windowSize: CGSize(width: 344, height: 106), isBuiltin: false, yOffset: 19)
+    check(p3 == CGPoint(x: 1108, y: 667), "external/clamshell centre: \(p3)")
 
     print("keylight_ui --self-test: \(passed)/\(passed) passed")
     return 0
