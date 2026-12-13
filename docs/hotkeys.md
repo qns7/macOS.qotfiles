@@ -270,24 +270,61 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 ## Karabiner rules (checked top to bottom, the first match wins)
 
 1. caps lock → ctrl when held, escape when tapped
-2. keypad 3 → right shift when held, return when tapped
-3. Media and characters: alt + F1/F2 brightness and alt + F11/F12 volume in fine steps, alt + F10 mute, hyper + J/K/L rewind/play/forward, fn + 7 → \, ctrl + 8/9 → [ ]
-4. F19 → keyboard backlight · fn + F19 → sleep (stops mpv first) · alt + F19 → display brightness on/off
+   - held: left_control (lazy — only sent once another key is pressed) · tapped (≤250 ms): escape
+   - foundation for all ctrl + … rules here and skhd's ctrl layer (physical ctrl is remapped to fn)
+2. Q1 P3 (keypad 3) → right shift when held, return when tapped
+   - Q1 right-column key P3 (next to the trackball): one-handed Shift & Return with the right hand
+   - held: right_shift for F13/F14/P1/P2 secondary actions, Shift+scroll (horizontal), and Shift+click/drag
+   - tapped (≤250 ms): return (fn + P3 sends S(KC_P3) → Shift + Return)
+3. Media and special characters (fine brightness/volume, Hyper media, \, [ ])
+   - alt + F1/F2 / F11/F12: quarter-step brightness & volume (shift + alt) · alt + F10: mute
+   - hyper + J/K/L: rewind / play-pause / fast-forward (must stay above Right cmd mouse & ctrl + I/J/K/L)
+   - fn + 7: \ (shift + alt + 7) · ctrl + 8/9: [ ] (alt + 5/6) on German layout
+4. F19 (Esc) → keyboard backlight · fn + F19 → sleep (stops mpv first) · alt + F19 → display brightness on/off
+   - physical Esc is remapped to F19 in simple_modifications
+   - F19: keyboard_backlight (37 % ↔ off) · alt + F19: toggle_brightness (built-in 47 % ↔ off)
+   - fn + F19: killall mpv, then pmset sleepnow
 5. Hyper + mouse button 2 / 3 → TotalMix fader up / down (DT770 volume)
-6. Right cmd + keys → mouse (replaces Mouseless free mode): U O / I K / J L scroll, M , . click left/middle/right, N mouse to window, - ö ä # move
+   - hyper + button2 / button3: ~/.local/bin/tmix-volume up / down
+   - Kensington Expert: physical button4 is swapped to button2 in device simple_modifications
+6. Right cmd + keys → mouse (replaces Mouseless free mode)
+   - rcmd + U/O/I/K/J/L: scroll left / right / up / down / up fast / down fast
+   - rcmd + M / , / .: left / middle / right click · rcmd + N: cliclick_focus
+   - rcmd + ö / - / ä / #: move cursor up / down / left / right (must stay above ctrl + I/J/K/L)
 7. ctrl + I/J/K/L → arrow keys
+   - left_control + I/J/K/L → ↑ / ← / ↓ / → (optional: any — works with shift, alt, cmd)
+   - must stay below Media (hyper + J/K/L) and Right cmd mouse
 8. ctrl + T → iTerm2 hotkey window (hyper + T), then focus the window under the mouse
+   - sends hyper + T (iTerm2's hotkey window toggle), then focuses the window under the mouse after 0.37 s
+   - lives in Karabiner so it still closes/toggles the window when iTerm2 (in skhd .blacklist) is in front
 9. ctrl + cmd + Y (German layout; key code z) → focus the window under the mouse · ctrl + cmd + X → bring TRex to the front
+   - ctrl + cmd + Y (key code z): yabai -m window --focus mouse
+   - ctrl + cmd + X: System Events brings TRex to the front
+   - lives in Karabiner so it also works inside skhd's .blacklist apps (iTerm2, Ghostty, …)
 10. fn + return → keypad enter (skhd cannot bind fn + return)
+    - fn + return → keypad_enter (0x4C), bound to yabai_debug in skhd/fn_hotkeys
+    - optional: any lets extra modifiers pass through
 11. fn + V → hyper + V for OBS (virtual camera; an skhd fn - v binding never triggered it)
+    - fn + V → hyper + V (OBS Studio virtual camera toggle)
+    - workaround because skhd's fn - v binding never triggered OBS reliably (ctrl + alt + cmd - v still uses skhd)
 
 Switched off (kept in `karabiner.json`, not active):
 
 - left cmd tapped alone → Mouseless overlay on/off
+  - switched off: Mouseless now handles left cmd tap natively without a Karabiner workaround
+  - was: left_command tapped alone → open mouseless://toggle-overlay + focus window under mouse
 - space → fn when held, space when tapped
+  - switched off: experimental fn-on-spacebar mod-tap (≤250 ms tap → spacebar)
+  - kept for reference; fn lives on the physical ctrl key (and Q1 MO(FN))
 - hold left shift → trackball scrolls
+  - switched off: Karabiner mouse_motion_to_scroll on left_shift (speed 1.0)
+  - replaced by DragScroll (ctrl + cmd + mouse motion)
 - tab → ctrl when held, tab when tapped
+  - switched off: experimental ctrl-on-tab mod-tap (left_control when held, tab when tapped)
+  - kept for reference; ctrl lives on caps lock
 - arrow keys disabled (use ctrl + I/J/K/L)
+  - switched off: training rule that drops physical up/down/left/right arrow keys
+  - enable temporarily to force muscle memory onto ctrl + I/J/K/L
 
 Simple modifications:
 

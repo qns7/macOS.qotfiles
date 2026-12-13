@@ -32,7 +32,7 @@
                         ]
                     },
                     {
-                        "description": "keypad 3 → right shift when held, return when tapped",
+                        "description": "Q1 P3 (keypad 3) → right shift when held, return when tapped",
                         "description_notes": [
                             "- Q1 right-column key P3 (next to the trackball): one-handed Shift & Return with the right hand",
                             "- held: right_shift for F13/F14/P1/P2 secondary actions, Shift+scroll (horizontal), and Shift+click/drag",
@@ -51,7 +51,7 @@
                         ]
                     },
                     {
-                        "description": "Media and characters: alt + F1/F2 brightness and alt + F11/F12 volume in fine steps, alt + F10 mute, hyper + J/K/L rewind/play/forward, fn + 7 → \\, ctrl + 8/9 → [ ]",
+                        "description": "Media and special characters (fine brightness/volume, Hyper media, \\, [ ])",
                         "description_notes": [
                             "- alt + F1/F2 / F11/F12: quarter-step brightness & volume (shift + alt) · alt + F10: mute",
                             "- hyper + J/K/L: rewind / play-pause / fast-forward (must stay above Right cmd mouse & ctrl + I/J/K/L)",
@@ -217,7 +217,7 @@
                         ]
                     },
                     {
-                        "description": "F19 → keyboard backlight · fn + F19 → sleep (stops mpv first) · alt + F19 → display brightness on/off",
+                        "description": "F19 (Esc) → keyboard backlight · fn + F19 → sleep (stops mpv first) · alt + F19 → display brightness on/off",
                         "description_notes": [
                             "- physical Esc is remapped to F19 in simple_modifications",
                             "- F19: keyboard_backlight (37 % ↔ off) · alt + F19: toggle_brightness (built-in 47 % ↔ off)",
@@ -285,7 +285,7 @@
                         ]
                     },
                     {
-                        "description": "Right cmd + keys → mouse (replaces Mouseless free mode): U O / I K / J L scroll, M , . click left/middle/right, N mouse to window, - ö ä # move",
+                        "description": "Right cmd + keys → mouse (replaces Mouseless free mode)",
                         "description_notes": [
                             "- rcmd + U/O/I/K/J/L: scroll left / right / up / down / up fast / down fast",
                             "- rcmd + M / , / .: left / middle / right click · rcmd + N: cliclick_focus",

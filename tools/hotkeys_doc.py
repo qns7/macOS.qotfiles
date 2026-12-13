@@ -105,10 +105,18 @@ def main():
     active = [r for r in rules if r.get("enabled", True)]
     disabled = [r for r in rules if not r.get("enabled", True)]
     out += ["## Karabiner rules (checked top to bottom, the first match wins)", ""]
-    out += [f"{i}. {r['description']}" for i, r in enumerate(active, 1)]
+    for i, r in enumerate(active, 1):
+        prefix = f"{i}. "
+        out.append(f"{prefix}{r['description']}")
+        indent = " " * len(prefix)
+        for note in r.get("description_notes", []):
+            out.append(f"{indent}- {note[2:] if note.startswith('- ') else note}")
     if disabled:
         out += ["", "Switched off (kept in `karabiner.json`, not active):", ""]
-        out += [f"- {r['description']}" for r in disabled]
+        for r in disabled:
+            out.append(f"- {r['description']}")
+            for note in r.get("description_notes", []):
+                out.append(f"  - {note[2:] if note.startswith('- ') else note}")
     simple = profile.get("simple_modifications", [])
     if simple:
         out += ["", "Simple modifications:", ""]
