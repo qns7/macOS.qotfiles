@@ -3,7 +3,11 @@
 #
 #   F13 / F14   top row, right of F12
 #   0x53 0x54   keys P1 / P2 in the right column (sent as keypad 1 / 2);
-#               P3 (keypad 3) is shift / return in Karabiner
+#               P3 (keypad 3) is right shift when held, return when tapped
+#               (Karabiner): right-hand access right beside the trackball/mouse
+#               — hold for the shift secondary layer of F13 / F14 / P1 / P2
+#               plus Shift+scroll (horizontal) and Shift+click/drag; tap for
+#               one-handed Return (fn + P3 sends S(KC_P3) → Shift + Return)
 #   F15–F18     media layer (see the keymap below)
 # ─────────────────────────────────────────────────────────────────────────────
 

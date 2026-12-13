@@ -360,8 +360,16 @@ The extra keys (`skhd/q1_specific`):
 | `F14` / `shift - F14` | mute ([SwitchAudioSource](https://github.com/deweller/switchaudio-osx)) / open or quit RME TotalMix FX |
 | `P1` / `P2` | MIDI to [Sonarworks SoundID Reference](https://www.sonarworks.com/soundid-reference) ([SendMIDI](https://github.com/gbevin/SendMIDI)) |
 | `shift - P1` / `shift - P2` | MIDI to TotalMix FX |
-| `P3` | right shift when held, return when tapped (Karabiner) |
+| `P3` | right shift when held, return when tapped (Karabiner) — one-handed Shift & Return right next to the trackball/mouse |
 | `F15`–`F18` (fn layer) | Mission Control, Spotlight, Dictation, Do Not Disturb |
+
+Why `P3` is shift when held and return when tapped: it sits at the far-right
+edge right beside the trackball/mouse, so holding it with the right hand gives
+instant access to the `shift` secondary layer of `F13`, `F14`, `P1` and `P2`
+— as well as Shift+scroll (horizontal scrolling) and Shift+click/drag (range
+selection, constraining aspect ratio/axes) while working with the pointer —
+and tapping it confirms dialogs with Return without moving back to the home row
+(`fn + P3` sends `S(KC_P3)` → `shift + return`).
 
 The option "Use F1, F2, etc. keys as standard function keys" can be toggled
 with a SketchyBar item ([see below](#fn-item)). It only affects the built-in
