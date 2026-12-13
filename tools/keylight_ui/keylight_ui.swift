@@ -527,9 +527,22 @@ final class EditableValueField: NSTextField, NSTextFieldDelegate {
 final class KeyLightWindow: NSWindow {
     var onTogglePower: (() -> Void)?
     var onRefresh: (() -> Void)?
+    var onCenterWindow: (() -> Void)?
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
+
+    override func sendEvent(_ event: NSEvent) {
+        // Double-clicking the titlebar (outside the close button) snaps back to built-in centre.
+        if event.type == .leftMouseDown, event.clickCount == 2 {
+            let pt = event.locationInWindow
+            if pt.y >= contentLayoutRect.maxY && pt.x > 36 {
+                onCenterWindow?()
+                return
+            }
+        }
+        super.sendEvent(event)
+    }
 
     override func keyDown(with event: NSEvent) {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
@@ -567,6 +580,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private let powerButton = PowerButton()
     private let retryButton = NSButton(title: "Retry", target: nil, action: nil)
+    private let titlebarHintLabel = NSTextField(labelWithString: "")
     private let tempSlider = HoverSlider(value: 250, minValue: Double(kMinMired), maxValue: Double(kMaxMired), target: nil, action: nil)
     private let tempValue = EditableValueField(initial: "4000 K")
     private let brightSlider = HoverSlider(value: 20, minValue: Double(kMinBrightness), maxValue: Double(kMaxBrightness), target: nil, action: nil)
@@ -576,7 +590,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var hasSyncedOnce = false
     private var draggingTemp = false
     private var draggingBright = false
-    private var baseTitle = "KeyLight — Connecting…"
     private var hoverHint: String? = nil
 
     init(config: Config) {
@@ -617,29 +630,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
-    private func refreshTitle() {
+    private func refreshHint() {
         if tempValue.isEditing {
-            window.title = "2900 – 7000 K"
+            titlebarHintLabel.stringValue = "2900–7000 K"
         } else if brightValue.isEditing {
-            window.title = "0 = Off · 3 – 100%"
-        } else if let hint = hoverHint {
-            window.title = hint
+            titlebarHintLabel.stringValue = "3–100% (0=Off)"
         } else {
-            window.title = baseTitle
+            titlebarHintLabel.stringValue = hoverHint ?? ""
         }
     }
 
     private func buildWindow() {
-        let size = NSSize(width: 344, height: 78)
+        let size = NSSize(width: 356, height: 78)
         let win = KeyLightWindow(
             contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
         )
-        win.title = baseTitle
+        win.title = "DeskLight"
         win.appearance = NSAppearance(named: .darkAqua)
-        win.isMovableByWindowBackground = true
+        win.isMovableByWindowBackground = false
         win.titlebarAppearsTransparent = true
         win.backgroundColor = NSColor(calibratedWhite: 0.13, alpha: 1.0)
         // Always on top on the built-in display's currently selected space only.
@@ -649,6 +660,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         win.delegate = self
         win.onTogglePower = { [weak self] in self?.togglePower() }
         win.onRefresh = { [weak self] in self?.retryConnect() }
+        win.onCenterWindow = { [weak self] in self?.positionOnBuiltinCenter() }
+
+        // Right-aligned info text in the topbar (keeps "DeskLight" title in place).
+        titlebarHintLabel.stringValue = "Connecting…"
+        titlebarHintLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+        titlebarHintLabel.textColor = .secondaryLabelColor
+        titlebarHintLabel.alignment = .right
+        titlebarHintLabel.lineBreakMode = .byTruncatingTail
+        titlebarHintLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        let accessoryView = NSView(frame: NSRect(x: 0, y: 0, width: 118, height: 22))
+        accessoryView.addSubview(titlebarHintLabel)
+        NSLayoutConstraint.activate([
+            titlebarHintLabel.leadingAnchor.constraint(equalTo: accessoryView.leadingAnchor, constant: 4),
+            titlebarHintLabel.trailingAnchor.constraint(equalTo: accessoryView.trailingAnchor, constant: -10),
+            titlebarHintLabel.centerYAnchor.constraint(equalTo: accessoryView.centerYAnchor),
+        ])
+        let accessoryVC = NSTitlebarAccessoryViewController()
+        accessoryVC.view = accessoryView
+        accessoryVC.layoutAttribute = .right
+        win.addTitlebarAccessoryViewController(accessoryVC)
 
         let root = NSView(frame: NSRect(origin: .zero, size: size))
         win.contentView = root
@@ -664,8 +696,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         retryButton.isHidden = true
         retryButton.translatesAutoresizingMaskIntoConstraints = false
 
-        let tempHint = "2900 – 7000 K"
-        let brightHint = "3 – 100%  (0 = Off)"
+        let tempHint = "2900–7000 K"
+        let brightHint = "3–100% (0=Off)"
 
         tempSlider.isContinuous = true
         tempSlider.target = self
@@ -673,14 +705,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         tempSlider.translatesAutoresizingMaskIntoConstraints = false
         tempSlider.onHover = { [weak self] inside in
             self?.hoverHint = inside ? tempHint : nil
-            self?.refreshTitle()
+            self?.refreshHint()
         }
 
         tempValue.onHover = { [weak self] inside in
             self?.hoverHint = inside ? tempHint : nil
-            self?.refreshTitle()
+            self?.refreshHint()
         }
-        tempValue.onEditingChanged = { [weak self] _ in self?.refreshTitle() }
+        tempValue.onEditingChanged = { [weak self] _ in self?.refreshHint() }
         tempValue.editInitialText = { [weak self] in
             guard let self = self else { return "" }
             return "\(miredToKelvin(self.tempSlider.integerValue))"
@@ -699,14 +731,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         brightSlider.translatesAutoresizingMaskIntoConstraints = false
         brightSlider.onHover = { [weak self] inside in
             self?.hoverHint = inside ? brightHint : nil
-            self?.refreshTitle()
+            self?.refreshHint()
         }
 
         brightValue.onHover = { [weak self] inside in
             self?.hoverHint = inside ? brightHint : nil
-            self?.refreshTitle()
+            self?.refreshHint()
         }
-        brightValue.onEditingChanged = { [weak self] _ in self?.refreshTitle() }
+        brightValue.onEditingChanged = { [weak self] _ in self?.refreshHint() }
         brightValue.editInitialText = { [weak self] in
             guard let self = self else { return "" }
             return "\(self.brightSlider.integerValue)"
@@ -803,15 +835,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self.brightSlider.integerValue = state.brightness
                 self.brightValue.displayText = "\(state.brightness)%"
             }
-            self.baseTitle = "KeyLight"
-            self.refreshTitle()
+            self.window.title = "DeskLight"
+            self.refreshHint()
             self.retryButton.isHidden = true
             self.setControlsEnabled(true)
         }
         client.onOffline = { [weak self] in
             guard let self = self else { return }
-            self.baseTitle = "KeyLight — Offline"
-            self.refreshTitle()
+            self.window.title = "DeskLight"
+            self.titlebarHintLabel.stringValue = "Offline"
             self.retryButton.isHidden = false
             if !self.hasSyncedOnce {
                 self.setControlsEnabled(false)
@@ -852,8 +884,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func retryConnect() {
-        baseTitle = "KeyLight — Connecting…"
-        refreshTitle()
+        titlebarHintLabel.stringValue = "Connecting…"
         retryButton.isHidden = true
         client.fetchState()
     }
