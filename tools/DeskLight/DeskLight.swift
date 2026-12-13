@@ -728,6 +728,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         setSketchybarColor(item: config.sketchybarItem, color: "0xffff9500")
         buildWindow()
         window.layoutIfNeeded()
+        // Lock vertical content height to the final Auto Layout height while keeping
+        // width adjustable so yabai keeps can-resize=true / is-floating=false.
+        let h = window.contentLayoutRect.height
+        window.contentMinSize = NSSize(width: 320, height: h)
+        window.contentMaxSize = NSSize(width: 520, height: h)
         positionOnBuiltinCenter()
         wireClient()
 
@@ -769,10 +774,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let size = NSSize(width: 356, height: 78)
         let win = KeyLightWindow(
             contentRect: NSRect(origin: .zero, size: size),
-            styleMask: [.titled, .closable],
+            styleMask: [.titled, .closable, .resizable],
             backing: .buffered,
             defer: false
         )
+        // Allow horizontal resizing (320..520) while locking vertical height so
+        // AXSize stays settable -> yabai sees can-resize=true, is-floating=false,
+        // enabling focus_follows_mouse autoraise when moving off DeskLight.
+        win.contentMinSize = NSSize(width: 320, height: size.height)
+        win.contentMaxSize = NSSize(width: 520, height: size.height)
         win.title = "DeskLight"
         win.appearance = NSAppearance(named: .darkAqua)
         win.isMovableByWindowBackground = false

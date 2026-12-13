@@ -1025,7 +1025,7 @@
     "split-child": "none",
     "stack-index": 0,
     "can-move": true,
-    "can-resize": false,
+    "can-resize": true,
     "has-focus": true,
     "has-shadow": true,
     "has-parent-zoom": false,
