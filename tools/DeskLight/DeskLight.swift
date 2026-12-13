@@ -789,8 +789,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         win.titlebarAppearsTransparent = true
         win.backgroundColor = NSColor(calibratedWhite: 0.13, alpha: 1.0)
         // Normal window level on the built-in display's current space only.
+        // Disable the green zoom/fullscreen button (greyed out, no fullscreen)
+        // while keeping .resizable so yabai sees can-resize=true / is-floating=false.
         win.level = .normal
-        win.collectionBehavior = []
+        win.collectionBehavior = [.fullScreenNone]
+        win.standardWindowButton(.zoomButton)?.isEnabled = false
         win.isReleasedWhenClosed = false
         win.delegate = self
         win.onTogglePower = { [weak self] in self?.togglePower() }
