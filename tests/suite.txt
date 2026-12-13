@@ -160,6 +160,9 @@ sketchybar/plugins/elgato.sh base PGREP_RUNNING=DeskLight EXPECT='^sketchybar --
 sketchybar/plugins/click_elgato.sh base EXPECT='^sketchybar --set elgato icon\.color=0xffff9500$' EXPECT='^cliclick m:=3460,=603$' EXPECT='^open -b com\.q\.DeskLight --args --url http://192\.168\.178\.42:9123/elgato/lights --y-offset 19 --sketchybar-item elgato$'
 sketchybar/plugins/click_elgato.sh base PGREP_RUNNING=DeskLight EXPECT='^sketchybar --set elgato icon\.color=0xff4e4e4e$' EXPECT='^pkill -x DeskLight$' NOT='^open -b '
 sketchybar/plugins/click_elgato.sh clamshell EXPECT='^cliclick m:=1280,=720$' EXPECT='^open -b com\.q\.DeskLight --args --url '
+# click_logi: starts & centres Logi Tune, or brings it back to the front when already running
+sketchybar/plugins/click_logi.sh base EXPECT='^open -a Logi Tune$' EXPECT='^skhd -k ctrl \+ fn - c$'
+sketchybar/plugins/click_logi.sh base PGREP_RUNNING=LogiTune EXPECT='^open -a Logi Tune$' EXPECT='tell application "Logi Tune" to activate' NOT='^sleep 3\.7$'
 # hung/restarting coreaudiod: exit cleanly without blanking the audio item
 sketchybar/plugins/audio.sh base AUDIO_FAIL=1 NOT='^sketchybar --set'
 sketchybar/plugins/*.sh base SENDER=volume_change INFO=37

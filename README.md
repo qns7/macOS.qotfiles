@@ -610,7 +610,7 @@ two are hidden by the notch) ·
 
 - **_Envelope_ / XX**: new mail / [Thunderbird](https://www.thunderbird.net/)
   not running [click: open Thunderbird]
-- **CAM**: [Logi Tune](https://www.logitech.com/en-us/video-collaboration/software/logi-tune-software.html) [click: open]
+- **CAM**: [Logi Tune](https://www.logitech.com/en-us/video-collaboration/software/logi-tune-software.html) [click: open / focus]
 - **ELG**: DeskLight control panel (`tools/DeskLight`, talks to the Key Light REST API) [click: open/quit]
 - **REM**: [Remote for Mac](https://cherpake.com/apps/remote-mouse-keyboard/) [click: start/quit]
 - **CFW**: [Cloudflare WARP](https://formulae.brew.sh/cask/cloudflare-warp) [click: connect/disconnect]

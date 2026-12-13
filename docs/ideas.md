@@ -187,3 +187,12 @@ revisited instead of rediscovered.
   every yabai name exact (`OBS` vs `OBS Studio`, WhatsApp's invisible
   U+200E) and could only be checked by cold-starting each app; a wrong
   name would silently stop the focus-and-mouse step for that app.
+- **`focus_follows_mouse autoraise` on Logi Tune** (2026-12-13).
+  `/Applications/Logi Tune.app` (v3.15.96) sets `LSUIElement = true`
+  (`ApplicationType = UIElement`), so yabai skips observing it
+  (`has-ax-reference = false`, `has-focus = false`, `can-resize = false` in
+  live query). Because yabai never knows when Logi Tune takes focus, moving
+  the mouse onto or off it cannot trigger `focus_follows_mouse autoraise`.
+  We won't edit a signed third-party app's `Info.plist`; instead, clicking
+  the SketchyBar `CAM` item while orange brings Logi Tune back to the front,
+  and `ctrl + cmd - q` quits it when done.
