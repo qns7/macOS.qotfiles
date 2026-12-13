@@ -69,6 +69,14 @@ case "$CURRENT_APP_ALT" in
     "calibre")
         killall calibre &> /dev/null
         ;;
+    "keylight_ui")                           # floating KeyLight panel (tools/keylight_ui)
+        FRONT_WINDOW_ID=""                   # accessory floating panel (not tracked by yabai)
+        sketchybar --set elgato icon.color="$COLOR_DIM"
+        pkill -x keylight_ui
+        # keylight_ui opens on the built-in display: return the mouse there (fallback: current in clamshell)
+        _builtin=$(echo "$DISPLAYS" | jq -r --arg uuid "$BUILTIN_DISPLAY_UUID" '.[] | select(.uuid == $uuid) | .index')
+        [[ -n "$_builtin" ]] && CURRENT_DISPLAY_INDEX="$_builtin"
+        ;;
     "Elgato Control Center"|"ControlCenter")   # old / new name of the Elgato app
         FRONT_WINDOW_ID=""                   # no window of its own (yabai shows another app's)
         sketchybar --set elgato icon.color="$COLOR_DIM"

@@ -101,6 +101,9 @@ bin_scripts/quit_script single FRONT_APP='TotalMix FX' EXPECT='to quit' NOT='^sk
 bin_scripts/quit_script base FRONT_APP=AltTab EXPECT='^pgrep -xq AltTab$' EXPECT='^open_or_focus AltTab$' NOT='^sleep 1$'
 bin_scripts/quit_script base FRONT_APP=AltTab PGREP_RUNNING=AltTab EXPECT='^open_or_focus AltTab$'
 bin_scripts/quit_script base FRONT_APP=Mouseless EXPECT='^pgrep -xq mouseless$' EXPECT='^open_or_focus Mouseless$' NOT='^sleep 2$'
+# keylight_ui: dims ELG, kills keylight_ui, returns mouse to built-in display (clamshell fallback)
+bin_scripts/quit_script base FRONT_APP=keylight_ui EXPECT='^sketchybar --set elgato icon\.color=0xff4e4e4e$' EXPECT='^pkill -x keylight_ui$' EXPECT='^mouse at 3460,603$'
+bin_scripts/quit_script clamshell FRONT_APP=keylight_ui EXPECT='^sketchybar --set elgato icon\.color=0xff4e4e4e$' EXPECT='^pkill -x keylight_ui$' EXPECT='^mouse at 1280,720$'
 bin_scripts/threema_start base
 bin_scripts/threema_start base PGREP_RUNNING=ThreemaDesktop
 bin_scripts/thunderbird_start base
@@ -150,6 +153,11 @@ sketchybar/plugins/*.sh base
 # "running" for the Elgato items: they look for its ControlCenter binary (PGREP_RUNNING=Elgato never matched)
 sketchybar/plugins/*.sh base PGREP_RUNNING=ControlCenter
 sketchybar/plugins/elgato.sh base PGREP_RUNNING=ControlCenter EXPECT='^sketchybar --set elgato icon\.color=0xffff9500$'
+sketchybar/plugins/elgato.sh base PGREP_RUNNING=keylight_ui EXPECT='^sketchybar --set elgato icon\.color=0xffff9500$'
+# click_elgato: toggles tools/keylight_ui centred on the built-in display (clamshell fallback)
+sketchybar/plugins/click_elgato.sh base EXPECT='^sketchybar --set elgato icon\.color=0xffff9500$' EXPECT='^cliclick m:=3460,=603$' EXPECT='^keylight_ui --url http://192\.168\.178\.42:9123/elgato/lights --y-offset 19 --sketchybar-item elgato$'
+sketchybar/plugins/click_elgato.sh base PGREP_RUNNING=keylight_ui EXPECT='^sketchybar --set elgato icon\.color=0xff4e4e4e$' EXPECT='^pkill -x keylight_ui$' NOT='^keylight_ui '
+sketchybar/plugins/click_elgato.sh clamshell EXPECT='^cliclick m:=1280,=720$' EXPECT='^keylight_ui --url '
 # hung/restarting coreaudiod: exit cleanly without blanking the audio item
 sketchybar/plugins/audio.sh base AUDIO_FAIL=1 NOT='^sketchybar --set'
 sketchybar/plugins/*.sh base SENDER=volume_change INFO=37
