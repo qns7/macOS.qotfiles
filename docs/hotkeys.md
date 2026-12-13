@@ -269,16 +269,16 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 
 ## Karabiner rules (checked top to bottom, the first match wins)
 
-1. Hyper + mouse button 2 / 3 → TotalMix fader up / down (DT770 volume)
-2. F19 → keyboard backlight · fn + F19 → sleep (stops mpv first) · alt + F19 → display brightness on/off
-3. Right cmd + keys → mouse (replaces Mouseless free mode): U O / I K / J L scroll, M , . click left/middle/right, N mouse to window, - ö ä # move
-4. fn + return → keypad enter (skhd cannot bind fn + return)
-5. ctrl + cmd + Y (German layout; key code z) → focus the window under the mouse · ctrl + cmd + X → bring TRex to the front
-6. Media and characters: alt + F1/F2 brightness and alt + F11/F12 volume in fine steps, alt + F10 mute, hyper + J/K/L rewind/play/forward, fn + 7 → \, ctrl + 8/9 → [ ]
+1. caps lock → ctrl when held, escape when tapped
+2. keypad 3 → right shift when held, return when tapped
+3. Media and characters: alt + F1/F2 brightness and alt + F11/F12 volume in fine steps, alt + F10 mute, hyper + J/K/L rewind/play/forward, fn + 7 → \, ctrl + 8/9 → [ ]
+4. F19 → keyboard backlight · fn + F19 → sleep (stops mpv first) · alt + F19 → display brightness on/off
+5. Hyper + mouse button 2 / 3 → TotalMix fader up / down (DT770 volume)
+6. Right cmd + keys → mouse (replaces Mouseless free mode): U O / I K / J L scroll, M , . click left/middle/right, N mouse to window, - ö ä # move
 7. ctrl + I/J/K/L → arrow keys
-8. caps lock → ctrl when held, escape when tapped
-9. keypad 3 → right shift when held, return when tapped
-10. ctrl + T → iTerm2 hotkey window (hyper + T), then focus the window under the mouse
+8. ctrl + T → iTerm2 hotkey window (hyper + T), then focus the window under the mouse
+9. ctrl + cmd + Y (German layout; key code z) → focus the window under the mouse · ctrl + cmd + X → bring TRex to the front
+10. fn + return → keypad enter (skhd cannot bind fn + return)
 11. fn + V → hyper + V for OBS (virtual camera; an skhd fn - v binding never triggered it)
 
 Switched off (kept in `karabiner.json`, not active):
