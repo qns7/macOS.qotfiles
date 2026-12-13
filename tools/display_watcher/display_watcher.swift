@@ -1,28 +1,106 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// display_watcher — run a command (custom_wake) reliably whenever an external
-//                   display is added or removed.
+// display_watcher — run a command (custom_wake) reliably whenever the RME
+//                   Babyface Pro USB interface (default: --watch usb) or an
+//                   external display (--watch displays) is added or removed.
 //
-// Why a standalone CoreGraphics/AppKit helper instead of yabai / sketchybar:
-//   • independent of yabai and sketchybar (custom_wake restarts/reloads both)
-//   • watches external displays only (CGDisplayIsBuiltin == 0), so clamshell
-//     lid close/open at the desk never interrupts audio
-//   • compares the settled set of external display UUIDs instead of reacting
-//     to every raw reconfiguration callback (ignores BetterDisplay HiDPI mode
-//     switches, scaling tweaks, and brief DisplayPort/USB-C flickers)
-//   • freezes the remembered display set during sleep, screen-sleep, DarkWake,
-//     and the Lock Screen — so waking at the desk with the same monitor never
-//     false-triggers, while (un)plugging while asleep fires right after unlock
-//   • if displays change again while the command is already running, schedules
+// Why a standalone IOKit/CoreGraphics/AppKit helper instead of yabai / sketchybar:
+//   • independent of yabai, sketchybar, and coreaudiod (custom_wake restarts
+//     yabai/sketchybar and may recover coreaudiod without triggering itself)
+//   • default --watch usb watches RME USB attach/detach via IOKit
+//     (idVendor=10809, product matching "Babyface") — ignores foreign monitors,
+//     TVs, projectors, AirPlay, Sidecar, clamshell, and BetterDisplay tweaks,
+//     and also works when the Babyface is plugged in solo without a monitor
+//   • compares the settled device/display set instead of reacting to every raw
+//     callback; freezes the remembered set during sleep, screen-sleep, DarkWake,
+//     and the Lock Screen — so waking at the desk never false-triggers, while
+//     (un)plugging while asleep fires cleanly right after unlock
+//   • if hardware changes again while the command is already running, schedules
 //     one clean follow-up run instead of letting custom_wake's lock drop it
 //
-// Built by:   install.sh (swiftc -O)
+// Built by:   install.sh (swiftc -O, signed com.q.display_watcher)
 // Started by: launchagents/com.q.display_watcher.plist (KeepAlive)
 // ─────────────────────────────────────────────────────────────────────────────
 import AppKit
 import ApplicationServices
 import CoreGraphics
 import Foundation
+import IOKit
+import IOKit.usb
 import QuartzCore
+
+// ── USB device inspection (IOKit) ───────────────────────────────────────────
+
+let defaultRmeVendorId: Int = 10809   // 0x2a39 — RME (Babyface Pro)
+
+struct UsbDeviceInfo {
+    let vendorId: Int
+    let productName: String
+    let serial: String
+
+    var identifier: String {
+        serial.isEmpty ? productName : serial
+    }
+}
+
+private func usbStringProperty(_ service: io_service_t, keys: [String]) -> String {
+    for key in keys {
+        if let prop = IORegistryEntryCreateCFProperty(service, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? String,
+           !prop.isEmpty {
+            return prop
+        }
+    }
+    return ""
+}
+
+private func usbIntProperty(_ service: io_service_t, key: String) -> Int? {
+    guard let prop = IORegistryEntryCreateCFProperty(service, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() else {
+        return nil
+    }
+    if let n = prop as? Int { return n }
+    if let n = prop as? NSNumber { return n.intValue }
+    return nil
+}
+
+func usbMatchingDict(vendorId: Int?) -> NSMutableDictionary? {
+    guard let dict = IOServiceMatching("IOUSBHostDevice") as NSMutableDictionary? else {
+        return nil
+    }
+    if let vid = vendorId {
+        dict[kIOPropertyMatchKey] = [kUSBVendorID: NSNumber(value: vid)]
+    }
+    return dict
+}
+
+func currentUsbTargets(vendorId: Int, nameContains: String) -> [UsbDeviceInfo] {
+    guard let matching = usbMatchingDict(vendorId: vendorId) else { return [] }
+    var iter: io_iterator_t = 0
+    guard IOServiceGetMatchingServices(kIOMainPortDefault, matching, &iter) == KERN_SUCCESS else {
+        return []
+    }
+    defer { IOObjectRelease(iter) }
+
+    var results: [UsbDeviceInfo] = []
+    let needle = nameContains.lowercased()
+    var service = IOIteratorNext(iter)
+    while service != 0 {
+        defer {
+            IOObjectRelease(service)
+            service = IOIteratorNext(iter)
+        }
+        let name = usbStringProperty(service, keys: ["USB Product Name", "kUSBProductString"])
+        if !needle.isEmpty && !name.lowercased().contains(needle) {
+            continue
+        }
+        let vid = usbIntProperty(service, key: kUSBVendorID) ?? vendorId
+        let serial = usbStringProperty(service, keys: ["USB Serial Number", "kUSBSerialNumberString"])
+        results.append(UsbDeviceInfo(vendorId: vid, productName: name, serial: serial))
+    }
+    return results
+}
+
+func currentUsbIds(vendorId: Int, nameContains: String) -> Set<String> {
+    Set(currentUsbTargets(vendorId: vendorId, nameContains: nameContains).map { $0.identifier })
+}
 
 // ── display inspection ──────────────────────────────────────────────────────
 
@@ -144,6 +222,7 @@ final class DisplayWatcherEngine {
     let wakeSettleDelay: TimeInterval
     let dryRun: Bool
     let commandDescription: String
+    let targetLabel: String
 
     private let queryExternal: () -> Set<String>
     private let querySessionBlocked: () -> Bool
@@ -166,6 +245,7 @@ final class DisplayWatcherEngine {
         wakeSettleDelay: TimeInterval,
         dryRun: Bool,
         commandDescription: String,
+        targetLabel: String = "external displays",
         initialLocked: Bool,
         queryExternal: @escaping () -> Set<String>,
         querySessionBlocked: @escaping () -> Bool,
@@ -177,6 +257,7 @@ final class DisplayWatcherEngine {
         self.wakeSettleDelay = wakeSettleDelay
         self.dryRun = dryRun
         self.commandDescription = commandDescription
+        self.targetLabel = targetLabel
         self.isLocked = initialLocked
         self.queryExternal = queryExternal
         self.querySessionBlocked = querySessionBlocked
@@ -210,19 +291,19 @@ final class DisplayWatcherEngine {
         if isSleeping || isScreenAsleep || isLocked {
             pendingRecheck = true
             clearTimer()
-            log("display reconfig (\(detail)) while inactive [sleep=\(isSleeping) screenSleep=\(isScreenAsleep) locked=\(isLocked)] — frozen at [\(formatUUIDSet(lastSettledExternal))], now [\(formatUUIDSet(now))]")
+            log("event (\(detail)) while inactive [sleep=\(isSleeping) screenSleep=\(isScreenAsleep) locked=\(isLocked)] — frozen \(targetLabel) at [\(formatUUIDSet(lastSettledExternal))], now [\(formatUUIDSet(now))]")
             return
         }
-        log("display reconfig (\(detail)) — external now [\(formatUUIDSet(now))]")
+        log("event (\(detail)) — \(targetLabel) now [\(formatUUIDSet(now))]")
         let delay = inWakeWindow ? wakeSettleDelay : settleDelay
-        armTimer(delay: delay, reason: "display reconfig")
+        armTimer(delay: delay, reason: detail)
     }
 
     func onWillSleep() {
         isSleeping = true
         inWakeWindow = false
         clearTimer()
-        log("system will sleep — freezing external displays at [\(formatUUIDSet(lastSettledExternal))]")
+        log("system will sleep — freezing \(targetLabel) at [\(formatUUIDSet(lastSettledExternal))]")
     }
 
     func onDidWake() {
@@ -240,7 +321,7 @@ final class DisplayWatcherEngine {
         isScreenAsleep = true
         inWakeWindow = false
         clearTimer()
-        log("screens did sleep — freezing external displays at [\(formatUUIDSet(lastSettledExternal))]")
+        log("screens did sleep — freezing \(targetLabel) at [\(formatUUIDSet(lastSettledExternal))]")
     }
 
     func onScreensDidWake() {
@@ -258,7 +339,7 @@ final class DisplayWatcherEngine {
         isLocked = true
         inWakeWindow = false
         clearTimer()
-        log("screen locked — freezing external displays at [\(formatUUIDSet(lastSettledExternal))]")
+        log("screen locked — freezing \(targetLabel) at [\(formatUUIDSet(lastSettledExternal))]")
     }
 
     func onScreenUnlocked() {
@@ -266,7 +347,7 @@ final class DisplayWatcherEngine {
         let now = queryExternal()
         let needsCheck = pendingRecheck || now != lastSettledExternal
         if !needsCheck {
-            log("screen unlocked — no display changes pending")
+            log("screen unlocked — no \(targetLabel) changes pending")
             return
         }
         if isBlocked() {
@@ -293,13 +374,13 @@ final class DisplayWatcherEngine {
 
         let current = queryExternal()
         if current == lastSettledExternal {
-            log("settled: external displays unchanged [\(formatUUIDSet(current))] — no action")
+            log("settled: \(targetLabel) unchanged [\(formatUUIDSet(current))] — no action")
             return
         }
 
         let previous = lastSettledExternal
         lastSettledExternal = current
-        log("settled: external displays changed [\(formatUUIDSet(previous))] -> [\(formatUUIDSet(current))]")
+        log("settled: \(targetLabel) changed [\(formatUUIDSet(previous))] -> [\(formatUUIDSet(current))]")
 
         if dryRun {
             log("DRY-RUN: would run \(commandDescription)")
@@ -320,14 +401,14 @@ final class DisplayWatcherEngine {
         let runTarget = lastRunExternal
         lastRunExternal = nil
         let after = queryExternal()
-        log("finished (exit \(exitCode)) — external now [\(formatUUIDSet(after))]")
+        log("finished (exit \(exitCode)) — \(targetLabel) now [\(formatUUIDSet(after))]")
 
         if let runTarget = runTarget, after != runTarget {
             if isBlocked() {
                 pendingRecheck = true
-                log("external displays changed during run [\(formatUUIDSet(runTarget))] -> [\(formatUUIDSet(after))], deferred while blocked")
+                log("\(targetLabel) changed during run [\(formatUUIDSet(runTarget))] -> [\(formatUUIDSet(after))], deferred while blocked")
             } else {
-                armTimer(delay: settleDelay, reason: "external displays changed during run")
+                armTimer(delay: settleDelay, reason: "\(targetLabel) changed during run")
             }
         }
     }
@@ -809,14 +890,18 @@ func runHud(message: String, doneMessage: String, dimAlpha: CGFloat, timeout: Ti
 func printUsage() {
     print("""
     Usage: display_watcher [options] <command> [args...]
+      --watch usb|displays       what to watch (default: usb — RME Babyface)
+      --usb-vendor <id>          USB vendor ID in --watch usb (default: 10809 / RME)
+      --usb-match <substring>    USB product name substring (default: Babyface)
       --dry-run                  log decisions without running <command>
-      --settle-delay <sec>       debounce after awake display changes (default: 3.5)
+      --settle-delay <sec>       debounce after awake changes (default: 3.5)
       --wake-settle-delay <sec>  debounce after wake / screen-wake / unlock (default: 5.0)
       --hud [message]            show dimmed backdrop + status pill until SIGTERM
       --hud-done <message>       brief confirmation text shown on SIGTERM (default: done)
       --hud-dim <0.0-1.0>        background dim opacity for --hud (default: 0.73)
       --hud-timeout <sec>        safety auto-exit for --hud (default: 120)
       --print-displays           print current online displays and exit
+      --print-usb                print matching attached USB devices and exit
       --self-test                run built-in state-machine tests and exit
       --help                     show this help
     """)
@@ -825,6 +910,14 @@ func printUsage() {
 setbuf(stdout, nil)
 setbuf(stderr, nil)
 
+enum WatchMode: String {
+    case usb
+    case displays
+}
+
+var watchMode: WatchMode = .usb
+var usbVendorId: Int = defaultRmeVendorId
+var usbNameMatch = "Babyface"
 var dryRun = false
 var settleDelay: TimeInterval = 3.5
 var wakeSettleDelay: TimeInterval = 5.0
@@ -840,6 +933,27 @@ let argv = CommandLine.arguments
 while i < argv.count {
     let arg = argv[i]
     switch arg {
+    case "--watch":
+        i += 1
+        guard i < argv.count, let mode = WatchMode(rawValue: argv[i]) else {
+            fputs("display_watcher: invalid --watch (expected usb or displays)\n", stderr)
+            exit(2)
+        }
+        watchMode = mode
+    case "--usb-vendor":
+        i += 1
+        guard i < argv.count, let v = Int(argv[i]), v > 0 else {
+            fputs("display_watcher: invalid --usb-vendor\n", stderr)
+            exit(2)
+        }
+        usbVendorId = v
+    case "--usb-match":
+        i += 1
+        guard i < argv.count else {
+            fputs("display_watcher: missing --usb-match value\n", stderr)
+            exit(2)
+        }
+        usbNameMatch = argv[i]
     case "--dry-run":
         dryRun = true
     case "--settle-delay":
@@ -897,6 +1011,19 @@ while i < argv.count {
             }
         }
         exit(0)
+    case "--print-usb":
+        let devs = currentUsbTargets(vendorId: usbVendorId, nameContains: usbNameMatch)
+        if devs.isEmpty {
+            print("(no matching USB devices)")
+        } else {
+            for d in devs {
+                print(String(
+                    format: "vendor=0x%04x name=\"%@\" serial=%@",
+                    d.vendorId, d.productName, d.serial.isEmpty ? "none" : d.serial
+                ))
+            }
+        }
+        exit(0)
     case "--self-test":
         exit(runSelfTests())
     case "--help", "-h":
@@ -935,13 +1062,19 @@ let commandDesc = commandArgs.joined(separator: " ")
 let app = NSApplication.shared
 app.setActivationPolicy(.prohibited)
 
+let targetLabel = (watchMode == .usb) ? "babyface usb" : "external displays"
+let queryTarget: () -> Set<String> = (watchMode == .usb)
+    ? { currentUsbIds(vendorId: usbVendorId, nameContains: usbNameMatch) }
+    : currentExternalUUIDs
+
 let engine = DisplayWatcherEngine(
     settleDelay: settleDelay,
     wakeSettleDelay: wakeSettleDelay,
     dryRun: dryRun,
     commandDescription: commandDesc,
+    targetLabel: targetLabel,
     initialLocked: querySessionLockedOrOffConsole(),
-    queryExternal: currentExternalUUIDs,
+    queryExternal: queryTarget,
     querySessionBlocked: { querySessionLockedOrOffConsole() || allDisplaysAsleep() },
     scheduleTimer: { delay, cb in
         let item = DispatchWorkItem(block: cb)
@@ -971,10 +1104,10 @@ let engine = DisplayWatcherEngine(
 
 let axTrusted = AXIsProcessTrusted()
 logLine(
-    "started (dryRun=\(dryRun), settle=\(String(format: "%.1f", settleDelay))s, " +
+    "started (watch=\(watchMode.rawValue), dryRun=\(dryRun), settle=\(String(format: "%.1f", settleDelay))s, " +
     "wakeSettle=\(String(format: "%.1f", wakeSettleDelay))s, cmd=\(commandDesc), " +
     "accessibility=\(axTrusted)) " +
-    "— initial external displays: [\(formatUUIDSet(engine.lastSettledExternal))]"
+    "— initial \(targetLabel): [\(formatUUIDSet(engine.lastSettledExternal))]"
 )
 if !axTrusted {
     logLine(
@@ -984,19 +1117,83 @@ if !axTrusted {
     )
 }
 
+let enginePtr = Unmanaged.passUnretained(engine).toOpaque()
+var usbNotifyPort: IONotificationPortRef?
+var usbMatchedIter: io_iterator_t = 0
+var usbRemovedIter: io_iterator_t = 0
+
 let reconfigCallback: CGDisplayReconfigurationCallBack = { display, flags, userInfo in
     guard !flags.contains(.beginConfigurationFlag), let userInfo = userInfo else { return }
     let eng = Unmanaged<DisplayWatcherEngine>.fromOpaque(userInfo).takeUnretainedValue()
-    let detail = "id=\(display) \(describeFlags(flags))"
+    let detail = "display id=\(display) \(describeFlags(flags))"
     DispatchQueue.main.async {
         eng.onDisplayReconfig(detail: detail)
     }
 }
 
-let enginePtr = Unmanaged.passUnretained(engine).toOpaque()
-let regStatus = CGDisplayRegisterReconfigurationCallback(reconfigCallback, enginePtr)
-if regStatus != .success {
-    logLine("WARNING: CGDisplayRegisterReconfigurationCallback returned \(regStatus.rawValue)")
+func drainUsbIterator(_ iter: io_iterator_t) -> [String] {
+    var names: [String] = []
+    var service = IOIteratorNext(iter)
+    while service != 0 {
+        let name = usbStringProperty(service, keys: ["USB Product Name", "kUSBProductString"])
+        names.append(name.isEmpty ? "usb" : name)
+        IOObjectRelease(service)
+        service = IOIteratorNext(iter)
+    }
+    return names
+}
+
+let usbAddCallback: IOServiceMatchingCallback = { refcon, iter in
+    let names = drainUsbIterator(iter)
+    guard let refcon = refcon, !names.isEmpty else { return }
+    let eng = Unmanaged<DisplayWatcherEngine>.fromOpaque(refcon).takeUnretainedValue()
+    let detail = "usb-add: \(names.joined(separator: ", "))"
+    DispatchQueue.main.async {
+        eng.onDisplayReconfig(detail: detail)
+    }
+}
+
+let usbRemoveCallback: IOServiceMatchingCallback = { refcon, iter in
+    let names = drainUsbIterator(iter)
+    guard let refcon = refcon, !names.isEmpty else { return }
+    let eng = Unmanaged<DisplayWatcherEngine>.fromOpaque(refcon).takeUnretainedValue()
+    let detail = "usb-remove: \(names.joined(separator: ", "))"
+    DispatchQueue.main.async {
+        eng.onDisplayReconfig(detail: detail)
+    }
+}
+
+switch watchMode {
+case .displays:
+    let regStatus = CGDisplayRegisterReconfigurationCallback(reconfigCallback, enginePtr)
+    if regStatus != .success {
+        logLine("WARNING: CGDisplayRegisterReconfigurationCallback returned \(regStatus.rawValue)")
+    }
+case .usb:
+    if let port = IONotificationPortCreate(kIOMainPortDefault) {
+        usbNotifyPort = port
+        let src = IONotificationPortGetRunLoopSource(port).takeUnretainedValue()
+        CFRunLoopAddSource(CFRunLoopGetMain(), src, .defaultMode)
+
+        if let addDict = usbMatchingDict(vendorId: usbVendorId) {
+            let kr = IOServiceAddMatchingNotification(port, kIOMatchedNotification, addDict, usbAddCallback, enginePtr, &usbMatchedIter)
+            if kr == KERN_SUCCESS {
+                _ = drainUsbIterator(usbMatchedIter)   // arm notification
+            } else {
+                logLine("WARNING: IOServiceAddMatchingNotification(add) returned \(kr)")
+            }
+        }
+        if let remDict = usbMatchingDict(vendorId: usbVendorId) {
+            let kr = IOServiceAddMatchingNotification(port, kIOTerminatedNotification, remDict, usbRemoveCallback, enginePtr, &usbRemovedIter)
+            if kr == KERN_SUCCESS {
+                _ = drainUsbIterator(usbRemovedIter)   // arm notification
+            } else {
+                logLine("WARNING: IOServiceAddMatchingNotification(remove) returned \(kr)")
+            }
+        }
+    } else {
+        logLine("ERROR: IONotificationPortCreate failed")
+    }
 }
 
 let wsCenter = NSWorkspace.shared.notificationCenter
@@ -1028,7 +1225,12 @@ let termSources = [SIGTERM, SIGINT].map { sig -> DispatchSourceSignal in
     let src = DispatchSource.makeSignalSource(signal: sig, queue: .main)
     src.setEventHandler {
         logLine("stopping (signal \(sig))")
-        CGDisplayRemoveReconfigurationCallback(reconfigCallback, enginePtr)
+        if watchMode == .displays {
+            CGDisplayRemoveReconfigurationCallback(reconfigCallback, enginePtr)
+        }
+        if usbMatchedIter != 0 { IOObjectRelease(usbMatchedIter) }
+        if usbRemovedIter != 0 { IOObjectRelease(usbRemovedIter) }
+        if let port = usbNotifyPort { IONotificationPortDestroy(port) }
         exit(0)
     }
     src.resume()
