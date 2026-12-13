@@ -176,7 +176,7 @@ here by `install.sh`, so editing either path edits the repo.
 | `launchagents/` | login items: `custom_start`, `display_watcher` (runs `custom_wake` on external display changes) and the TotalMix feedback listener |
 | `linearmouse/`, `btop/`, `ghostty/`, `mouseless_gh-backup/` | app configs that are plain files |
 | `qmk/` | my Keychron Q1 firmware: `keymap.c` + the compiled `.hex` ([qmk/README.md](qmk/README.md)) |
-| `tools/` | sources: [DragScroll](tools/DragScroll), `capslock_off`, `display_watcher`, `hotkeys_doc.py` (generates `docs/hotkeys.md`) |
+| `tools/` | sources: [DragScroll](tools/DragScroll), `capslock_off`, `display_watcher`, `keylight_ui`, `hotkeys_doc.py` (generates `docs/hotkeys.md`) |
 | `tests/` | old-vs-new test kit for scripts and hotkeys, plus static checks that also run on GitHub ([tests/README.md](tests/README.md)) |
 | `CLAUDE.md` (= `GEMINI.md`) | rules for the AI agents working on this repo |
 | `docs/` | [hotkeys.md](docs/hotkeys.md), [sudoers.md](docs/sudoers.md), [ideas.md](docs/ideas.md) (later work) |
@@ -611,7 +611,7 @@ two are hidden by the notch) ·
 - **_Envelope_ / XX**: new mail / [Thunderbird](https://www.thunderbird.net/)
   not running [click: open Thunderbird]
 - **CAM**: [Logi Tune](https://www.logitech.com/en-us/video-collaboration/software/logi-tune-software.html) [click: open]
-- **ELG**: [Elgato Control Center](https://formulae.brew.sh/cask/elgato-control-center) [click: open/quit]
+- **ELG**: Key Light control panel (`tools/keylight_ui`, talks to the Key Light REST API) [click: open/quit]
 - **REM**: [Remote for Mac](https://cherpake.com/apps/remote-mouse-keyboard/) [click: start/quit]
 - **CFW**: [Cloudflare WARP](https://formulae.brew.sh/cask/cloudflare-warp) [click: connect/disconnect]
 - **VPN**: [Viscosity](https://formulae.brew.sh/cask/viscosity#default) [click: connect/quit] — not in use anymore, kept for nostalgia ([see costs](#costs))

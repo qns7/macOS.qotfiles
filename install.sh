@@ -79,13 +79,17 @@ build_swift() {
         fi
     fi
 }
-# click_kb (sketchybar) runs capslock_off; com.q.display_watcher + custom_wake run display_watcher
+# click_kb (sketchybar) runs capslock_off; com.q.display_watcher + custom_wake run display_watcher; click_elgato runs keylight_ui
 build_swift tools/capslock_off/capslock_off.swift       "$HOME/Developer/APPS/capslock_off/capslock_off"
 build_swift tools/display_watcher/display_watcher.swift "$HOME/Developer/APPS/display_watcher/display_watcher"
-if [[ -x "$HOME/Developer/APPS/display_watcher/display_watcher" ]]; then
-    mkdir -p "$HOME/bin"
-    ln -sfn "$HOME/Developer/APPS/display_watcher/display_watcher" "$HOME/bin/display_watcher"
-fi
+build_swift tools/keylight_ui/keylight_ui.swift         "$HOME/Developer/APPS/keylight_ui/keylight_ui"
+mkdir -p "$HOME/bin"
+for _tool in display_watcher keylight_ui; do
+    if [[ -x "$HOME/Developer/APPS/$_tool/$_tool" ]]; then
+        ln -sfn "$HOME/Developer/APPS/$_tool/$_tool" "$HOME/bin/$_tool"
+    fi
+done
+unset _tool
 
 echo "DragScroll (built with the Command Line Tools if it isn't in /Applications)"
 if [[ ! -x /Applications/DragScroll.app/Contents/MacOS/DragScroll ]]; then
