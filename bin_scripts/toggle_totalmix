@@ -1,0 +1,41 @@
+#!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# toggle_totalmix — bring TotalMix FX to the front, or send it behind the
+#                   other windows on its space when it is already focused.
+#
+# Keeps TotalMix FX running (so MIDI fader control and feedback stay alive)
+# instead of quitting it — use ctrl + cmd - q (quit_script) to quit it.
+#
+# Called by: Karabiner (Shift + Kensington Expert top-left / button 3),
+#            skhd shift - f14 (skhd/q1_specific)
+# ─────────────────────────────────────────────────────────────────────────────
+source "$HOME/.config/lib/common.sh"
+
+FRONT_WIN=$(yabai -m query --windows --window 2>/dev/null)
+FRONT_APP=$(jq -r '.app // empty' <<< "$FRONT_WIN")
+
+if [[ "$FRONT_APP" != "TotalMix FX" ]]; then
+    open -a "Totalmix"
+    sleep 0.73
+    cliclick_focus
+    exit 0
+fi
+
+TMX_SPACE=$(jq -r '.space // empty' <<< "$FRONT_WIN")
+[[ -n "$TMX_SPACE" ]] || exit 0
+
+# Raise every other visible standard window on TotalMix's space in reverse
+# (back-to-front) order so TotalMix drops behind all of them while the other
+# windows keep their relative stacking order and the previously topmost one
+# ends up focused.
+OTHERS=$(yabai -m query --windows --space "$TMX_SPACE" 2>/dev/null \
+    | jq -r '[.[] | select(."is-visible" == true and ."is-minimized" == false and .subrole == "AXStandardWindow" and .app != "TotalMix FX") | .id] | reverse | .[]')
+
+[[ -n "$OTHERS" ]] || exit 0
+
+LAST_WID=""
+for wid in $OTHERS; do
+    yabai -m window --focus "$wid" &>/dev/null
+    LAST_WID="$wid"
+done
+[[ -n "$LAST_WID" ]] && cliclick_focus "$LAST_WID"

@@ -357,7 +357,7 @@ The extra keys (`skhd/q1_specific`):
 | Key | Action |
 |---|---|
 | `F13` / `shift - F13` | Elgato Key Light on/off / full brightness and back (`keylight`) |
-| `F14` / `shift - F14` | mute ([SwitchAudioSource](https://github.com/deweller/switchaudio-osx)) / open or quit RME TotalMix FX |
+| `F14` / `shift - F14` | mute ([SwitchAudioSource](https://github.com/deweller/switchaudio-osx)) / show or send RME TotalMix FX behind other windows |
 | `P1` / `P2` | MIDI to [Sonarworks SoundID Reference](https://www.sonarworks.com/soundid-reference) ([SendMIDI](https://github.com/gbevin/SendMIDI)) |
 | `shift - P1` / `shift - P2` | MIDI to TotalMix FX |
 | `P3` | right shift when held, return when tapped (Karabiner) — one-handed Shift & Return right next to the trackball/mouse |
@@ -540,7 +540,7 @@ scheme per device).
 | `alt + cmd` + left / right button | tab to the left / right |
 | `alt` (+ `shift`) + scrolling | faster (horizontal) scrolling |
 | hyper + mouse buttons 2 / 3 | headphone volume (TotalMix FX fader, Karabiner) |
-| `shift` + top-left button (Kensington Expert) | open or quit TotalMix FX (same as `shift - F14`, Karabiner) |
+| `shift` + top-left button (Kensington Expert) | show or send TotalMix FX behind other windows (same as `shift - F14`, Karabiner) |
 | three fingers up / down (trackpad) | **Mission Control** / **App Exposé** |
 
 The right-`cmd` mouse keys (scrolling, clicking, moving the pointer) are things
@@ -829,6 +829,7 @@ it does and who calls it.
 | `keylight` | control the Elgato Key Light over the local network |
 | `keyboard_backlight` | MacBook keyboard backlight 37 % ↔ off |
 | `toggle_brightness` | built-in display brightness 47 % ↔ off |
+| `toggle_totalmix` | bring TotalMix FX to the front, or send it behind the other windows on its space when already focused |
 | `tmix-volume up\|down` | move a TotalMix FX fader by one step over MIDI |
 | `tmix-feedback-listener` | keep the TotalMix fader position up to date |
 | `tmx_hotkey <key>` | send one key to TotalMix FX, then quit it again (legacy; `custom_wake` now keeps TotalMix open and uses MIDI) |

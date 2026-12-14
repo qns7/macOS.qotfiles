@@ -186,3 +186,6 @@ bin_scripts/yabaitoggle leftexternal ARGS=fakecfg FAKEVAL=0.0000
 bin_scripts/move_current_window_to_display totalmix ARGS=next
 # c4132a2 / ccda2a1: TotalMix at its fixed size, centred on the built-in display below the notch
 bin_scripts/place_on_mouse_display totalmix YABAI_WINDOW_ID=900 EXPECT='--resize abs:1178:770$' EXPECT='--move abs:2871:218$'
+# toggle_totalmix: open/focus when not focused; raise other windows on its space in reverse order when focused
+bin_scripts/toggle_totalmix base EXPECT='^open -a Totalmix$' EXPECT='^cliclick_focus *$' NOT='^quit_script'
+bin_scripts/toggle_totalmix totalmix EXPECT='^yabai -m window --focus 946$' EXPECT='^yabai -m window --focus 806$' EXPECT='^cliclick_focus 806$' NOT='^quit_script' NOT='^open -a'

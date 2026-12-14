@@ -43,7 +43,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `shift - f13` |  | `keylight boost` |
 | `shift + alt - f13` |  | *blocked* |
 | `f14` |  | mute / unmute |
-| `shift - f14` |  | `if [[ $(yabai -m query --windows --window \| jq -r '.app') != "Total…` |
+| `shift - f14` |  | show or send TotalMix FX behind other windows |
 | `shift + alt - f14` |  | *blocked* |
 | `0x53` |  | `sendmidi dev "IAC Driver SID" cc 1 1; sleep 3; sendmidi dev "IAC Dr…` |
 | `0x54` |  | `sendmidi dev "IAC Driver SID" cc 2 1; sleep 3; sendmidi dev "IAC Dr…` |
@@ -287,9 +287,9 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 5. Hyper + mouse button 2 / 3 → TotalMix fader up / down (DT770 volume)
    - hyper + button2 / button3: ~/.local/bin/tmix-volume up / down
    - Kensington Expert: physical button4 is swapped to button2 in device simple_modifications
-6. Shift + Kensington Expert top-left button (button 3) → open or quit TotalMix FX
-   - shift + button3 on Kensington Expert (vendor 1149, product 4128): same toggle as shift - F14
-   - opens TotalMix FX + cliclick_focus (after 0.73 s) if not focused; runs quit_script if TotalMix FX is in front
+6. Shift + Kensington Expert top-left button (button 3) → toggle TotalMix FX (front / behind)
+   - shift + button3 on Kensington Expert (vendor 1149, product 4128): runs ~/bin/toggle_totalmix (same as shift - F14)
+   - opens / raises TotalMix FX + cliclick_focus if not focused; sends it behind other windows on its space if in front
    - works with left shift, right shift, or Q1 P3 held (optional: [] keeps hyper + button3 untouched)
 7. Right cmd + keys → mouse (replaces Mouseless free mode)
    - rcmd + U/O/I/K/J/L: scroll left / right / up / down / up fast / down fast

@@ -16,8 +16,8 @@ f13 : keylight toggle
     shift - f13 : keylight boost
     shift + alt - f13 : return
 f14 : SwitchAudioSource -m toggle   # mute / unmute
-    # TotalMix FX: open it, or quit it if it is in front
-    shift - f14 : if [[ $(yabai -m query --windows --window | jq -r '.app') != "TotalMix FX" ]]; then open -a "Totalmix"; sleep 0.73; ~/bin/cliclick_focus; else ~/bin/quit_script; fi
+    # TotalMix FX: bring to front, or send behind other windows on its space
+    shift - f14 : toggle_totalmix   # show or send TotalMix FX behind other windows
     shift + alt - f14 : return
 
 # ── P1 / P2: SoundID (plain) and TotalMix FX (shift) over MIDI ──────────────

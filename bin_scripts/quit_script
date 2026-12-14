@@ -7,7 +7,7 @@
 # (see the list below). Afterwards: mouse to the display's centre, desktop
 # shown if the space is now empty, focus to the window under the mouse.
 #
-# Bound to: ctrl + cmd - q  (skhd/ctrl_hotkeys), shift - f14 for TotalMix
+# Bound to: ctrl + cmd - q  (skhd/ctrl_hotkeys)
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
