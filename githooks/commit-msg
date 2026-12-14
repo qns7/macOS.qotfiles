@@ -1,0 +1,12 @@
+#!/bin/bash
+# Commit-msg guard: block Co-Authored-By trailers so only the repo owner shows
+# in GitHub's Contributors list (prevents AI tools from adding attribution).
+# Activated once per clone with:  git config core.hooksPath githooks
+
+MSG_FILE="${1:-}"
+[[ -n "$MSG_FILE" && -r "$MSG_FILE" ]] || exit 0
+
+if grep -iEq '^[[:space:]]*Co-Authored-By:' "$MSG_FILE"; then
+    echo "commit-msg: Co-Authored-By trailer blocked — remove it before committing." >&2
+    exit 1
+fi

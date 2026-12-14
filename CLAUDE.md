@@ -53,6 +53,7 @@ Two traps:
   OK. Claude's app sessions keep worktrees in `.claude/worktrees/` (ignored).
 - Small commits, one root cause each, in the repo's style:
   `YYYY-MM-DD HH:MM:SS · <top-level folders>` plus a body saying why.
+  No `Co-Authored-By:` trailers (enforced by `githooks/commit-msg`).
 
 ## Checks (run before every commit)
 
