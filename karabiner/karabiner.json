@@ -285,6 +285,43 @@
                         ]
                     },
                     {
+                        "description": "Shift + Kensington Expert top-left button (button 3) → open or quit TotalMix FX",
+                        "description_notes": [
+                            "- shift + button3 on Kensington Expert (vendor 1149, product 4128): same toggle as shift - F14",
+                            "- opens TotalMix FX + cliclick_focus (after 0.73 s) if not focused; runs quit_script if TotalMix FX is in front",
+                            "- works with left shift, right shift, or Q1 P3 held (optional: [] keeps hyper + button3 untouched)"
+                        ],
+                        "manipulators": [
+                            {
+                                "conditions": [
+                                    {
+                                        "identifiers": [
+                                            {
+                                                "is_pointing_device": true,
+                                                "product_id": 4128,
+                                                "vendor_id": 1149
+                                            }
+                                        ],
+                                        "type": "device_if"
+                                    }
+                                ],
+                                "from": {
+                                    "modifiers": {
+                                        "mandatory": ["shift"],
+                                        "optional": []
+                                    },
+                                    "pointing_button": "button3"
+                                },
+                                "to": [
+                                    {
+                                        "shell_command": "/bin/bash -c 'if [[ $(/opt/homebrew/bin/yabai -m query --windows --window 2>/dev/null | /opt/homebrew/bin/jq -r .app) != \"TotalMix FX\" ]]; then open -a \"Totalmix\"; sleep 0.73; \"$HOME/bin/cliclick_focus\"; else \"$HOME/bin/quit_script\"; fi'"
+                                    }
+                                ],
+                                "type": "basic"
+                            }
+                        ]
+                    },
+                    {
                         "description": "Right cmd + keys → mouse (replaces Mouseless free mode)",
                         "description_notes": [
                             "- rcmd + U/O/I/K/J/L: scroll left / right / up / down / up fast / down fast",

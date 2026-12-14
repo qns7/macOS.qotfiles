@@ -287,24 +287,28 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 5. Hyper + mouse button 2 / 3 → TotalMix fader up / down (DT770 volume)
    - hyper + button2 / button3: ~/.local/bin/tmix-volume up / down
    - Kensington Expert: physical button4 is swapped to button2 in device simple_modifications
-6. Right cmd + keys → mouse (replaces Mouseless free mode)
+6. Shift + Kensington Expert top-left button (button 3) → open or quit TotalMix FX
+   - shift + button3 on Kensington Expert (vendor 1149, product 4128): same toggle as shift - F14
+   - opens TotalMix FX + cliclick_focus (after 0.73 s) if not focused; runs quit_script if TotalMix FX is in front
+   - works with left shift, right shift, or Q1 P3 held (optional: [] keeps hyper + button3 untouched)
+7. Right cmd + keys → mouse (replaces Mouseless free mode)
    - rcmd + U/O/I/K/J/L: scroll left / right / up / down / up fast / down fast
    - rcmd + M / , / .: left / middle / right click · rcmd + N: cliclick_focus
    - rcmd + ö / - / ä / #: move cursor up / down / left / right (+ left alt = 3.7× momentary speed boost; must stay above ctrl + I/J/K/L)
-7. ctrl + I/J/K/L → arrow keys
+8. ctrl + I/J/K/L → arrow keys
    - left_control + I/J/K/L → ↑ / ← / ↓ / → (optional: any — works with shift, alt, cmd)
    - must stay below Media (hyper + J/K/L) and Right cmd mouse
-8. ctrl + T → iTerm2 hotkey window (hyper + T), then focus the window under the mouse
+9. ctrl + T → iTerm2 hotkey window (hyper + T), then focus the window under the mouse
    - sends hyper + T (iTerm2's hotkey window toggle), then focuses the window under the mouse after 0.37 s
    - lives in Karabiner so it still closes/toggles the window when iTerm2 (in skhd .blacklist) is in front
-9. ctrl + cmd + Y (German layout; key code z) → focus the window under the mouse · ctrl + cmd + X → bring TRex to the front
-   - ctrl + cmd + Y (key code z): yabai -m window --focus mouse
-   - ctrl + cmd + X: System Events brings TRex to the front
-   - lives in Karabiner so it also works inside skhd's .blacklist apps (iTerm2, Ghostty, …)
-10. fn + return → keypad enter (skhd cannot bind fn + return)
+10. ctrl + cmd + Y (German layout; key code z) → focus the window under the mouse · ctrl + cmd + X → bring TRex to the front
+    - ctrl + cmd + Y (key code z): yabai -m window --focus mouse
+    - ctrl + cmd + X: System Events brings TRex to the front
+    - lives in Karabiner so it also works inside skhd's .blacklist apps (iTerm2, Ghostty, …)
+11. fn + return → keypad enter (skhd cannot bind fn + return)
     - fn + return → keypad_enter (0x4C), bound to yabai_debug in skhd/fn_hotkeys
     - optional: any lets extra modifiers pass through
-11. fn + V → hyper + V for OBS (virtual camera; an skhd fn - v binding never triggered it)
+12. fn + V → hyper + V for OBS (virtual camera; an skhd fn - v binding never triggered it)
     - fn + V → hyper + V (OBS Studio virtual camera toggle)
     - workaround because skhd's fn - v binding never triggered OBS reliably (ctrl + alt + cmd - v still uses skhd)
 

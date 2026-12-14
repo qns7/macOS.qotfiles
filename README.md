@@ -540,6 +540,7 @@ scheme per device).
 | `alt + cmd` + left / right button | tab to the left / right |
 | `alt` (+ `shift`) + scrolling | faster (horizontal) scrolling |
 | hyper + mouse buttons 2 / 3 | headphone volume (TotalMix FX fader, Karabiner) |
+| `shift` + top-left button (Kensington Expert) | open or quit TotalMix FX (same as `shift - F14`, Karabiner) |
 | three fingers up / down (trackpad) | **Mission Control** / **App Exposé** |
 
 The right-`cmd` mouse keys (scrolling, clicking, moving the pointer) are things
