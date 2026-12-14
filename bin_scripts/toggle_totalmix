@@ -1,10 +1,13 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────────────────────────
-# toggle_totalmix — bring TotalMix FX to the front, or send it behind the
+# toggle_totalmix — bring TotalMix FX to the front, or lower it behind the
 #                   other windows on its space when it is already focused.
 #
-# Keeps TotalMix FX running (so MIDI fader control and feedback stay alive)
-# instead of quitting it — use ctrl + cmd - q (quit_script) to quit it.
+# Uses `yabai -m window <id> --lower` (atomic WindowServer z-order drop, no
+# multi-window focus flicker) and focuses the topmost remaining window on that
+# space; falls back to raising the other windows back-to-front if --lower isn't
+# available. Keeps TotalMix FX running for MIDI fader control and feedback —
+# use ctrl + cmd - q (quit_script) to quit it.
 #
 # Called by: Karabiner (Shift + Kensington Expert top-left / button 3),
 #            skhd shift - f14 (skhd/q1_specific)
@@ -15,27 +18,44 @@ FRONT_WIN=$(yabai -m query --windows --window 2>/dev/null)
 FRONT_APP=$(jq -r '.app // empty' <<< "$FRONT_WIN")
 
 if [[ "$FRONT_APP" != "TotalMix FX" ]]; then
-    open -a "Totalmix"
-    sleep 0.73
-    cliclick_focus
+    TMX_WIN=$(yabai -m query --windows 2>/dev/null \
+        | jq -r '[.[] | select(.app == "TotalMix FX" and .subrole == "AXStandardWindow" and ."is-minimized" == false) | "\(.id) \(."is-visible")"][0] // empty')
+    if [[ -n "$TMX_WIN" ]]; then
+        TMX_ID=${TMX_WIN%% *}
+        TMX_VIS=${TMX_WIN##* }
+        if [[ "$TMX_VIS" == "true" ]]; then
+            yabai -m window --focus "$TMX_ID" &>/dev/null
+            cliclick_focus "$TMX_ID"
+        else
+            open_or_focus "Totalmix"
+        fi
+    else
+        open -a "Totalmix"
+        sleep 0.73
+        cliclick_focus
+    fi
     exit 0
 fi
 
+TMX_ID=$(jq -r '.id // empty' <<< "$FRONT_WIN")
 TMX_SPACE=$(jq -r '.space // empty' <<< "$FRONT_WIN")
-[[ -n "$TMX_SPACE" ]] || exit 0
+[[ -n "$TMX_ID" && -n "$TMX_SPACE" ]] || exit 0
 
-# Raise every other visible standard window on TotalMix's space in reverse
-# (back-to-front) order so TotalMix drops behind all of them while the other
-# windows keep their relative stacking order and the previously topmost one
-# ends up focused.
 OTHERS=$(yabai -m query --windows --space "$TMX_SPACE" 2>/dev/null \
-    | jq -r '[.[] | select(."is-visible" == true and ."is-minimized" == false and .subrole == "AXStandardWindow" and .app != "TotalMix FX") | .id] | reverse | .[]')
+    | jq -r '.[] | select(."is-visible" == true and ."is-minimized" == false and .subrole == "AXStandardWindow" and .app != "TotalMix FX") | .id')
 
 [[ -n "$OTHERS" ]] || exit 0
 
-LAST_WID=""
-for wid in $OTHERS; do
-    yabai -m window --focus "$wid" &>/dev/null
-    LAST_WID="$wid"
-done
-[[ -n "$LAST_WID" ]] && cliclick_focus "$LAST_WID"
+TOP_WID=$(head -1 <<< "$OTHERS")
+if yabai -m window "$TMX_ID" --lower &>/dev/null; then
+    yabai -m window --focus "$TOP_WID" &>/dev/null
+else
+    # Fallback without yabai's scripting addition: raise other windows
+    # back-to-front so TotalMix drops behind all of them.
+    ids=()
+    for wid in $OTHERS; do ids+=("$wid"); done
+    for ((i = ${#ids[@]} - 1; i >= 0; i--)); do
+        yabai -m window --focus "${ids[i]}" &>/dev/null
+    done
+fi
+cliclick_focus "$TOP_WID"

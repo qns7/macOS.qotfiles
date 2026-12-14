@@ -138,7 +138,7 @@ bin_scripts/custom_wake base EXPECT='^SwitchAudioSource -s MacBook Pro Speakers$
 # desk with healthy coreaudiod + Babyface present: skips killall coreaudiod (avoids SoundID driver spin)
 bin_scripts/custom_wake base AUDIO_DEVICES=Babyface PGREP_RUNNING=SoundID NOT='^open_or_focus SoundID' NOT='killall coreaudiod'
 # desk (external display + Babyface): SoundID + TotalMix + MIDI note 55 + built-in brightness 47 %
-bin_scripts/custom_wake totalmix AUDIO_DEVICES=Babyface PGREP_RUNNING=SoundID AUDIO_OUT='SoundID Reference' EXPECT='^open -g -a Totalmix$' EXPECT='^sendmidi dev IAC Driver TMX ch 1 on 55 0$' EXPECT='^yabai -m window 900 --resize abs:1178:770$' EXPECT='^yabai -m window --focus 806$' EXPECT='brightness 0\.470000$' NOT='^tmx_hotkey' NOT='killall coreaudiod'
+bin_scripts/custom_wake totalmix AUDIO_DEVICES=Babyface PGREP_RUNNING=SoundID AUDIO_OUT='SoundID Reference' EXPECT='^open -g -a Totalmix$' EXPECT='^sendmidi dev IAC Driver TMX ch 1 on 55 0$' EXPECT='^yabai -m window 900 --resize abs:1178:770$' EXPECT='^yabai -m window 900 --lower$' EXPECT='^yabai -m window --focus 806$' EXPECT='brightness 0\.470000$' NOT='^yabai -m window --focus 946$' NOT='^tmx_hotkey' NOT='killall coreaudiod'
 # Babyface solo (no external monitor): SoundID + TotalMix + MIDI note 55, brightness untouched
 bin_scripts/custom_wake single AUDIO_DEVICES=Babyface PGREP_RUNNING=SoundID AUDIO_OUT='SoundID Reference' EXPECT='^open -g -a Totalmix$' EXPECT='^sendmidi dev IAC Driver TMX ch 1 on 55 0$' NOT='brightness 0\.470000' NOT='killall coreaudiod'
 # laptop-only with healthy coreaudiod: skips killall coreaudiod
@@ -186,6 +186,8 @@ bin_scripts/yabaitoggle leftexternal ARGS=fakecfg FAKEVAL=0.0000
 bin_scripts/move_current_window_to_display totalmix ARGS=next
 # c4132a2 / ccda2a1: TotalMix at its fixed size, centred on the built-in display below the notch
 bin_scripts/place_on_mouse_display totalmix YABAI_WINDOW_ID=900 EXPECT='--resize abs:1178:770$' EXPECT='--move abs:2871:218$'
-# toggle_totalmix: open/focus when not focused; raise other windows on its space in reverse order when focused
+# toggle_totalmix: cold start on base; instant focus when already open; atomic --lower (+ fallback) when focused
 bin_scripts/toggle_totalmix base EXPECT='^open -a Totalmix$' EXPECT='^cliclick_focus *$' NOT='^quit_script'
-bin_scripts/toggle_totalmix totalmix EXPECT='^yabai -m window --focus 946$' EXPECT='^yabai -m window --focus 806$' EXPECT='^cliclick_focus 806$' NOT='^quit_script' NOT='^open -a'
+bin_scripts/toggle_totalmix totalmix YABAI_AFTER='query --windows --window' YABAI_FOCUS=503 EXPECT='^yabai -m window --focus 900$' EXPECT='^cliclick_focus 900$' NOT='^sleep 0\.73$' NOT='^open -a'
+bin_scripts/toggle_totalmix totalmix EXPECT='^yabai -m window 900 --lower$' EXPECT='^yabai -m window --focus 806$' EXPECT='^cliclick_focus 806$' NOT='^yabai -m window --focus 946$' NOT='^quit_script' NOT='^open -a'
+bin_scripts/toggle_totalmix totalmix YABAI_FAIL='--lower' EXPECT='^yabai -m window --focus 946$' EXPECT='^yabai -m window --focus 806$' EXPECT='^cliclick_focus 806$' NOT='^quit_script'
