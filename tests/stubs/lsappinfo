@@ -1,5 +1,11 @@
 #!/bin/bash
 # fake lsappinfo: the app type open_or_focus asks for — LSAPPINFO_TYPE
-# (default Foreground, a normal app; UIElement for a menu-bar app)
+# (default Foreground, a normal app; UIElement for a menu-bar app).
+# Set LSAPPINFO_PREFIX_200E=1 to simulate an app whose display name has a
+# leading U+200E (WhatsApp): plain -app queries print nothing, only the
+# U+200E-prefixed query succeeds.
 echo "lsappinfo $*" >> "$LOG"
+if [[ "${LSAPPINFO_PREFIX_200E:-}" == 1 && "$*" != *"-app "$'\xe2\x80\x8e'* ]]; then
+    exit 0
+fi
 echo "\"ApplicationType\"=\"${LSAPPINFO_TYPE:-Foreground}\""

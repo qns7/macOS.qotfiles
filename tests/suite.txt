@@ -85,6 +85,14 @@ bin_scripts/open_or_focus base ARGS=AltTab LSAPPINFO_TYPE=UIElement EXPECT='to a
 bin_scripts/open_or_focus minimized ARGS=ChatGPT EXPECT='^yabai -m window 279 --deminimize$' EXPECT='^yabai -m window --focus 279$' NOT='--focus 1000$'
 # … and with its window on another space: go there
 bin_scripts/open_or_focus otherspace ARGS=ChatGPT EXPECT='^yabai -m space --focus 2$' EXPECT='^yabai -m window --focus 279$' NOT='--focus 1000$'
+# live bug 2026-12-16: yabai lists WhatsApp on space 2 with has-ax-reference: false (window --focus fails), and lsappinfo needs U+200E
+bin_scripts/open_or_focus noax ARGS=WhatsApp LSAPPINFO_PREFIX_200E=1 MOUSE_POS=3460,603 EXPECT='^yabai -m space --focus 2$' EXPECT='^open -a WhatsApp$' EXPECT='^mouse at 1280,720$' NOT='^yabai -m window --focus 980$' NOT='to activate'
+# live bug 2026-12-16: WhatsApp running without a window — lsappinfo U+200E fallback recognises it as a regular app and reopens it
+bin_scripts/open_or_focus empty ARGS=WhatsApp LSAPPINFO_PREFIX_200E=1 EXPECT='^open -a WhatsApp$' EXPECT='label=open_or_focus_once' NOT='to activate'
+# live bug 2026-12-16: Claude on space 1 with has-ax-reference: false + hidden sticky window on space 3 — stay on space 1, open, move mouse
+bin_scripts/open_or_focus noax ARGS=Claude MOUSE_POS=3460,603 EXPECT='^open -a Claude$' EXPECT='^mouse at 1280,720$' NOT='^yabai -m space --focus' NOT='^yabai -m window --focus 705$' NOT='^yabai -m window --focus 706$'
+# menu-bar app with has-ax-reference: false — switch to its space and activate (never reopen)
+bin_scripts/open_or_focus noax ARGS=WhatsApp LSAPPINFO_TYPE=UIElement MOUSE_POS=3460,603 EXPECT='^yabai -m space --focus 2$' EXPECT='to activate' EXPECT='^mouse at 1280,720$' NOT='^open -a'
 bin_scripts/quit_script base FRONT_APP=Firefox
 # desk trace 2026-12-11: the quit window goes, macOS focuses Claude — no fixed 0.37 s waits, mouse follows the focus
 bin_scripts/quit_script base FRONT_APP=Firefox YABAI_AFTER='cmd - q' YABAI_GONE=503 YABAI_FOCUS=705 NOT='^sleep 0\.37$' EXPECT='^cliclick_focus' EXPECT='^mouse at 1280,720$'

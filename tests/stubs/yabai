@@ -28,7 +28,7 @@ case "$what" in
     else out=$S; fi ;;
   --windows)
     if [[ $flag == --window ]]; then
-      if [[ -z $sel ]]; then out=$(jq '.[] | select(."has-focus")' <<<"$W"); else out=$(jq --argjson s "$sel" '.[] | select(.id == $s)' <<<"$W"); fi
+      if [[ -z $sel ]]; then out=$(jq '.[] | select(."has-focus")' <<<"$W"); else out=$(jq --argjson s "$sel" '.[] | select(.id == $s and ."has-ax-reference" != false)' <<<"$W"); fi
     elif [[ $flag == --space ]]; then sp=${sel:-$(jq '.[] | select(."has-focus") | .index' <<<"$S")}; out=$(jq --argjson s "$sp" '[.[] | select(.space == $s)]' <<<"$W")
     else out=$W; fi ;;
 esac
