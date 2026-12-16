@@ -182,7 +182,7 @@ app_type() {
 is_menu_bar_app() {
     [[ "$(app_type)" == *'"UIElement"'* ]]
 }
-open_watched() {
+arm_open_watched() {
     yabai -m signal --remove "open_or_focus_once" 2>/dev/null
     echo $$ > "$ONCE_OWNER"
     # shellcheck disable=SC2016  # $YABAI_WINDOW_ID is filled in by yabai when the signal fires
@@ -197,13 +197,18 @@ open_watched() {
     # app not found: don't leave the signal waiting for the next window
     if ! open -a "$APP"; then
         yabai -m signal --remove "open_or_focus_once" 2>/dev/null
-        return
+        return 1
     fi
+}
+expire_open_watched() {
     (
         poll 10 0.5 is_menu_bar_app || sleep 15
         [[ "$(cat "$ONCE_OWNER" 2>/dev/null)" == "$$" ]] \
             && yabai -m signal --remove "open_or_focus_once" 2>/dev/null
     ) &
+}
+open_watched() {
+    arm_open_watched && expire_open_watched
 }
 
 # is_regular_app — a normal app with a Dock icon, not a menu-bar app (AltTab,
@@ -219,7 +224,7 @@ is_regular_app() {
 # query, bring the app forward (reopen for regular apps, activate for menu-bar
 # apps), and move the mouse onto it.
 focus_no_ax_window() {
-    local win="$1" space sticky display pos
+    local win="$1" space sticky display pos opened=0
     IFS=$'\x1f' read -r space sticky display pos < <(jq -r '
         [
             (.space // "" | tostring),
@@ -237,7 +242,7 @@ focus_no_ax_window() {
     fi
 
     if is_regular_app; then
-        open_watched
+        arm_open_watched && opened=1
     else
         osascript -e "tell application \"$APP\" to activate"
     fi
@@ -245,17 +250,21 @@ focus_no_ax_window() {
     # Let macOS raise the window before moving the mouse so focus_follows_mouse
     # doesn't autoraise whatever was behind it.
     sleep 0.15
-    [[ "$(cat "$LAST_CALL" 2>/dev/null)" == "$$" ]] || return 0
-
-    # Same stale-frame guard as cliclick_focus: only use the frame centre if it
-    # lies on the window's display, else use that display's centre.
-    if [[ -n "$pos" && -n "$display" ]] && ! yabai -m query --displays --display "$display" 2>/dev/null \
-        | jq -e --argjson x "${pos%,*}" --argjson y "${pos#*,}" \
-            '.frame | $x >= .x and $x < .x + .w and $y >= .y and $y < .y + .h' >/dev/null 2>&1; then
-        pos=$(display_center "$display")
+    if [[ "$(cat "$LAST_CALL" 2>/dev/null)" == "$$" ]]; then
+        # Same stale-frame guard as cliclick_focus: only use the frame centre if it
+        # lies on the window's display, else use that display's centre.
+        if [[ -n "$pos" && -n "$display" ]] && ! yabai -m query --displays --display "$display" 2>/dev/null \
+            | jq -e --argjson x "${pos%,*}" --argjson y "${pos#*,}" \
+                '.frame | $x >= .x and $x < .x + .w and $y >= .y and $y < .y + .h' >/dev/null 2>&1; then
+            pos=$(display_center "$display")
+        fi
+        [[ -z "$pos" ]] && pos=$(display_center "${display:-}")
+        [[ -n "$pos" ]] && cliclick_at m "$pos"
     fi
-    [[ -z "$pos" ]] && pos=$(display_center "${display:-}")
-    [[ -n "$pos" ]] && cliclick_at m "$pos"
+
+    # Start the signal-cleanup job only after the parent is done (avoids
+    # concurrent writes to the test log on CI where sleep is a no-op).
+    (( opened )) && expire_open_watched
 }
 
 # ── cold start ──────────────────────────────────────────────────────────────
