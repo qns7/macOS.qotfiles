@@ -87,20 +87,44 @@ space_is_current() {
     [ "$(yabai -m query --spaces --space 2>/dev/null | jq -r '.index')" = "$1" ]
 }
 
+# front_pid — PID of macOS's real frontmost app (independent of yabai).
+# When a window with has-ax-reference: false (Logi Tune, or Claude/WhatsApp
+# after losing AX) is in front, yabai still reports the previous window as
+# "has-focus": true.
+front_pid() {
+    local asn
+    asn=$(lsappinfo front 2>/dev/null) || return 1
+    [[ -n "$asn" ]] || return 1
+    lsappinfo info -only pid "$asn" 2>/dev/null | sed -n 's/.*"pid"=\([0-9]*\).*/\1/p'
+}
+
 # focus_window <id> — go to the window's space if needed, focus it, move the
 # mouse onto it; retry once right away and once more in the background.
 # The background retry is skipped if another open_or_focus ran in between
 # (switching apps quickly must not pull the focus back to this one).
 focus_window() {
-    local id="$1" info space sticky
+    local id="$1" info space sticky win_pid cur_pid
     info=$(yabai -m query --windows --window "$id" 2>/dev/null)
     [[ -n "$info" ]] || return 1
     space=$(echo "$info" | jq -r '.space')
     sticky=$(echo "$info" | jq -r '."is-sticky"')
 
     if [ "$(echo "$info" | jq -r '."has-focus" and ."is-visible"')" = "true" ]; then
-        cliclick_focus "$id"
-        return
+        win_pid=$(echo "$info" | jq -r '.pid // empty')
+        cur_pid=$(front_pid)
+        if [[ -z "$cur_pid" || "$cur_pid" == "$win_pid" ]]; then
+            cliclick_focus "$id"
+            return
+        fi
+        # yabai's focus is stale (another app, e.g. one with
+        # has-ax-reference: false, is actually in front). Bring this app
+        # forward via LaunchServices/AppleScript too, since yabai --focus can
+        # be a no-op when yabai thinks the window already has focus.
+        if is_regular_app; then
+            open -a "$APP" >/dev/null 2>&1
+        else
+            osascript -e "tell application \"$APP\" to activate" >/dev/null 2>&1
+        fi
     fi
 
     if [ "$sticky" != "true" ] && [ -n "$space" ] && ! space_is_current "$space"; then

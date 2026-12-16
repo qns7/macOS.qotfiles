@@ -93,6 +93,8 @@ bin_scripts/open_or_focus empty ARGS=WhatsApp LSAPPINFO_PREFIX_200E=1 EXPECT='^o
 bin_scripts/open_or_focus noax ARGS=Claude MOUSE_POS=3460,603 EXPECT='^open -a Claude$' EXPECT='^mouse at 1280,720$' NOT='^yabai -m space --focus' NOT='^yabai -m window --focus 705$' NOT='^yabai -m window --focus 706$'
 # menu-bar app with has-ax-reference: false — switch to its space and activate (never reopen)
 bin_scripts/open_or_focus noax ARGS=WhatsApp LSAPPINFO_TYPE=UIElement MOUSE_POS=3460,603 EXPECT='^yabai -m space --focus 2$' EXPECT='to activate' EXPECT='^mouse at 1280,720$' NOT='^open -a'
+# live bug 2026-12-16: switching back from a has-ax-reference: false app (Claude/WhatsApp/Logi Tune) — yabai still thinks Firefox (503) has focus, but lsappinfo front has another PID
+bin_scripts/open_or_focus base ARGS=Firefox LSAPPINFO_FRONT_PID=99999 EXPECT='^open -a Firefox$' EXPECT='^yabai -m window --focus 503$' EXPECT='^cliclick_focus 503$'
 bin_scripts/quit_script base FRONT_APP=Firefox
 # desk trace 2026-12-11: the quit window goes, macOS focuses Claude — no fixed 0.37 s waits, mouse follows the focus
 bin_scripts/quit_script base FRONT_APP=Firefox YABAI_AFTER='cmd - q' YABAI_GONE=503 YABAI_FOCUS=705 NOT='^sleep 0\.37$' EXPECT='^cliclick_focus' EXPECT='^mouse at 1280,720$'

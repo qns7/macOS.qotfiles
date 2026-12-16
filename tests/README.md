@@ -35,8 +35,9 @@ ends up can be pinned: `EXPECT='^mouse at 3460,603$'`.
 (an id) has the focus (`stubs/.windows.sh`).
 
 **App type:** the fake `lsappinfo` says every app is a normal one
-(`Foreground`); `LSAPPINFO_TYPE=UIElement` makes it a menu-bar app, and
-`LSAPPINFO_PREFIX_200E=1` requires a leading U+200E in `-app` (WhatsApp).
+(`Foreground`); `LSAPPINFO_TYPE=UIElement` makes it a menu-bar app,
+`LSAPPINFO_PREFIX_200E=1` requires a leading U+200E in `-app` (WhatsApp), and
+`LSAPPINFO_FRONT_PID=<pid>` sets the frontmost PID for `lsappinfo front`.
 
 **Processes:** the fake `pgrep` finds the names in `PGREP_RUNNING` (also as
 part of a longer name or path); the fake `ps` finds no process, unless
