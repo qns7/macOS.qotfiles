@@ -131,11 +131,10 @@ revisited instead of rediscovered.
   The option exists because these apps' first window isn't found reliably
   on launch, so "wait for a window" is exactly the condition that's flaky
   here. Revisit if a cold start of either misbehaves — trace it first.
-- **Remaining `skhd -k` bounces → direct calls** (2026-12-11). Four are
+- **Remaining `skhd -k` bounces → direct calls** (2026-12-11). Three are
   left: `alt + cmd - #` / `alt + cmd - +` → `fn + alt - #` (MacBook speakers
   at 50 %), `ctrl + alt - e` → `ctrl - down` (Karabiner window 1800 × 1131,
-  centred), `ctrl + alt - t` → `ctrl + alt - down` (Trash window centred),
-  and `fn - space` → `space` (on purpose: OBS's `space` block applies).
+  centred), and `fn - space` → `space` (on purpose: OBS's `space` block applies).
   Each costs one extra `skhd -k` process (~10–20 ms), and the `.blacklist`
   doesn't break them (the original key doesn't fire there either). Direct
   calls would need a script per command or the command line twice — the

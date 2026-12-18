@@ -52,8 +52,8 @@ ctrl - r : open_or_focus Reaper
 
 # ctrl - t: iTerm2 hotkey window (Karabiner)
     ctrl + cmd - t : open_or_focus "texmaker"   # replaces "add to sidebar"
-    # Trash in a new Finder window, centred. TODO: the mouse doesn't always end up centred
-    ctrl + alt - t : osascript -e 'tell application "Finder"' -e 'activate' -e 'try' -e 'make new Finder window to trash' -e 'on error' -e 'set w to make new Finder window' -e 'set target of w to trash' -e 'end try' -e 'end tell' && sleep 0.73 && skhd -k "ctrl + alt - down" && ~/bin/cliclick_focus
+    # Combined Trash (internal + external drives) in a new left-half Finder window
+    ctrl + alt - t : open_folder --trash
     # terminal (iTerm2 hotkey window) in the folder of the front Finder window:
     # iTerm's own "write text" runs the cd — no clipboard, no typing, any path
     # (skhd -k sends hyper - t itself: Karabiner never sees keys that skhd sends)

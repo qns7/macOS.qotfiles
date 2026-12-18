@@ -1,13 +1,18 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────────────────────────
-# open_folder <path> — open a folder in a new Finder window, snapped to the
-#                      left half of the screen, with the mouse on it.
+# open_folder <path | --trash> — open a folder (or the combined Trash) in a new
+#                                Finder window, snapped to the left half of the
+#                                screen, with the mouse on it.
 #
 # A one-shot yabai signal waits for the new Finder window, arranges it and
-# then removes itself.
+# then removes itself. --trash uses Finder's virtual `trash` object (internal +
+# external drives combined, not just ~/.Trash) and activates Finder afterwards
+# so other Finder windows on the current space come forward too without
+# switching spaces.
 #
 # Bound to: hyper - e (~/Developer), ctrl - e (~/Shelf),
-#           ctrl + cmd - s (Screenshots), ctrl + alt + cmd - d (Downloads)
+#           ctrl + cmd - s (Screenshots), ctrl + alt + cmd - d (Downloads),
+#           ctrl + alt - t (--trash)
 # ─────────────────────────────────────────────────────────────────────────────
 
 yabai -m signal --remove finder_open_once 2> /dev/null   # one left from an interrupted run
@@ -19,9 +24,23 @@ yabai -m signal --add \
   action='yabai -m signal --remove finder_open_once; \
           yabai -m window --focus $YABAI_WINDOW_ID; \
           yabai -m window $YABAI_WINDOW_ID --grid 1:2:0:0:1:1; \
-          $HOME/bin/cliclick_focus'
+          $HOME/bin/cliclick_focus $YABAI_WINDOW_ID'
 
 # no window (e.g. /Volumes/Screenshots not mounted): don't leave the signal
 # armed, or the next Finder window opened by hand would snap left
-osascript -e "tell application \"Finder\" to make new Finder window to (POSIX file \"$1\")" \
-    || yabai -m signal --remove finder_open_once
+if [[ "${1:-}" == "--trash" ]]; then
+    osascript \
+        -e 'tell application "Finder"' \
+        -e 'try' \
+        -e 'make new Finder window to trash' \
+        -e 'on error' \
+        -e 'set w to make new Finder window' \
+        -e 'set target of w to trash' \
+        -e 'end try' \
+        -e 'activate' \
+        -e 'end tell' \
+        || yabai -m signal --remove finder_open_once
+else
+    osascript -e "tell application \"Finder\" to make new Finder window to (POSIX file \"$1\")" \
+        || yabai -m signal --remove finder_open_once
+fi

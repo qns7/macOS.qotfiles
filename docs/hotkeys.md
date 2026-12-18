@@ -159,7 +159,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl + alt - r` |  | `open_or_focus "Reminders"` |
 | `ctrl + alt + cmd - r` |  | *blocked* |
 | `ctrl + cmd - t` |  | `open_or_focus "texmaker"` — replaces "add to sidebar" |
-| `ctrl + alt - t` |  | `osascript -e 'tell application "Finder"' -e 'activate' -e 'try' -e …` |
+| `ctrl + alt - t` |  | `open_folder --trash` |
 | `ctrl + alt + cmd - t` |  | `osascript ~/bin/focused_finder_path.applescript && skhd -k "hyper -…` |
 | `ctrl - z` |  | `open_or_focus "zoom.us"` |
 | `ctrl - u` |  | *blocked* |

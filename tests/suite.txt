@@ -167,6 +167,8 @@ bin_scripts/yabaitoggle base ARGS=fakecfg FAKEVAL=0.0000
 bin_scripts/yabaitoggle base ARGS=fakecfg FAKEVAL=1.0000
 bin_scripts/keylight base ARGS=toggle
 bin_scripts/open_folder base ARGS=/tmp
+# ctrl + alt - t: combined Trash (Finder's `trash` object, not ~/.Trash), left half, activate after creating so other Finder windows on this space come forward without switching spaces
+bin_scripts/open_folder base ARGS=--trash EXPECT='label=finder_open_once' EXPECT='--grid 1:2:0:0:1:1' EXPECT='make new Finder window to trash' EXPECT='set target of w to trash' EXPECT='activate' NOT='POSIX file'
 
 # ── sketchybar: every plugin in a few states ──
 sketchybar/plugins/*.sh base
