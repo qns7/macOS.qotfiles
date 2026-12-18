@@ -1,5 +1,8 @@
 #!/bin/bash
 echo "pgrep $*" >> "$LOG"
 name="${!#}"; quiet=0; for a in "$@"; do [[ $a == -*q* ]] && quiet=1; done
+if [[ -n "${PGREP_STOP_AFTER:-}" ]] && grep -qF -- "$PGREP_STOP_AFTER" "$LOG" 2>/dev/null; then
+    exit 1
+fi
 for r in $PGREP_RUNNING; do if [[ "$name" == "$r" || "$name" == *"$r"* ]]; then ((quiet)) || echo "4242 $r"; exit 0; fi; done
 exit 1
