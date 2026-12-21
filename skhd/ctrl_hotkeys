@@ -12,7 +12,7 @@
 ctrl - backspace : skhd -k "fn - backspace"   # forward delete
 
 # ── number row: AI apps, media keys, editors ────────────────────────────────
-ctrl - 1 : pgrep -fl "ChatGPT.app" >/dev/null && open_or_focus "/Applications/ChatGPT.app" || (open_or_focus "ChatGPT" && sleep 0.37 && yabai -m window --grid 1:1:0:0:1:1)
+ctrl - 1 : ~/bin/chatgpt_switch focus   # ChatGPT (last active profile)
     ctrl + cmd - 1 : nowplaying-cli previous
 ctrl - 2 : open_or_focus "Claude"   # TODO: Claude's window sometimes starts hidden
     ctrl + cmd - 2 : nowplaying-cli togglePlayPause
@@ -29,7 +29,10 @@ ctrl - 5 : open_or_focus "PDFgear"   # = ctrl - p
 # ── Q W E R T ───────────────────────────────────────────────────────────────
 ctrl - q : open_or_focus "Notes"
     ctrl + cmd - q : quit_script   # replaces "lock screen"
-    ctrl + alt - q : return
+    ctrl + alt - q [   # in ChatGPT: quit only the front instance; elsewhere blocked
+        "ChatGPT" : ~/bin/quit_script --one   # quit only the front ChatGPT instance
+        * : return
+    ]
     ctrl + alt + cmd - q : return
 
 ctrl - w : open_or_focus "TextEdit"
@@ -154,8 +157,12 @@ ctrl + shift - t [
 
 ctrl + shift - p : open_or_focus "Photos"
 ctrl + shift - a : killall AltTab &> /dev/null; sleep 1; open_or_focus "AltTab"   # restart AltTab when it misses windows (Firefox)
-# open the file selected in Finder in Shottr
-ctrl + shift + cmd - s : FILE=$(/usr/bin/osascript -e 'tell application "Finder" to get POSIX path of (first item of (get selection as alias list))' 2>/dev/null) && [ -n "$FILE" ] && /usr/bin/open -a Shottr "$FILE"
+# ChatGPT: switch account profile; Finder: open the selected file in Shottr
+ctrl + shift + cmd - s [
+    "ChatGPT" : ~/bin/chatgpt_switch   # switch ChatGPT account profile
+    "Finder" : FILE=$(/usr/bin/osascript -e 'tell application "Finder" to get POSIX path of (first item of (get selection as alias list))' 2>/dev/null) && [ -n "$FILE" ] && /usr/bin/open -a Shottr "$FILE"   # open the selected Finder file in Shottr
+    * ~
+]
 ctrl + shift - d : ~/bin/show_desktop   # holding ctrl on the desktop opens its context menu — that's fine
 # download the front browser tab's video: copy its URL, then yt-clip.sh
     ctrl + shift - y : skhd -k "cmd - l"; sleep 0.1; skhd -k "cmd - c"; sleep 0.1; skhd -k "escape"; sleep 0.2; ~/bin/yt-clip.sh

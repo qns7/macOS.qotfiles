@@ -35,6 +35,40 @@ DESKLIGHT_APP_ID=com.q.DeskLight                                # our Key Light 
 ELGATO_APP_ID=com.corsair.ControlCenter
 ELGATO_APP_EXE="/Applications/ControlCenter.app/Contents/MacOS/ControlCenter"
 
+# ── ChatGPT multi-profile (bin_scripts/chatgpt_switch, quit_script) ──────────
+CHATGPT_APP_ID="com.openai.codex"
+CHATGPT_APP_PATH="/Applications/ChatGPT.app"
+: "${CHATGPT_PROFILES_DIR:=$HOME/Library/Application Support/Codex-Profiles}"
+: "${CHATGPT_PRIMARY_CODEX_HOME:=$HOME/.codex}"
+: "${CHATGPT_PRIMARY_USER_DATA:=$HOME/Library/Application Support/Codex}"
+: "${CHATGPT_SECONDARY_CODEX_HOME:=$HOME/.codex-secondary}"
+: "${CHATGPT_SECONDARY_USER_DATA:=$CHATGPT_PROFILES_DIR/secondary/user-data}"
+
+# chatgpt_pid_profile <pid> — print "secondary" if <pid> (or a direct child)
+# uses the secondary --user-data-dir, else "primary".
+chatgpt_pid_profile() {
+    local pid="$1" args
+    [[ -n "$pid" ]] || { echo "primary"; return; }
+    args=$(ps -axo pid=,ppid=,args= 2>/dev/null \
+        | awk -v p="$pid" '$1 == p || $2 == p { sub(/^[[:space:]]*[0-9]+[[:space:]]+[0-9]+[[:space:]]+/, ""); print }')
+    if [[ "$args" == *"--user-data-dir=$CHATGPT_SECONDARY_USER_DATA"* ]]; then
+        echo "secondary"
+    else
+        echo "primary"
+    fi
+}
+
+# chatgpt_save_active <primary|secondary> — persist the last-active profile name
+# outside the repo (plain label only, never credentials).
+chatgpt_save_active() {
+    case "$1" in
+        primary|secondary)
+            mkdir -p "$CHATGPT_PROFILES_DIR" 2>/dev/null || return 1
+            printf '%s\n' "$1" > "$CHATGPT_PROFILES_DIR/active"
+            ;;
+    esac
+}
+
 # ── colours (sketchybar format 0xAARRGGBB) ───────────────────────────────────
 # Lower-case on purpose: `sketchybar --query` returns them like this, so they
 # can be compared directly.

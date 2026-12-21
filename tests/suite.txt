@@ -116,6 +116,22 @@ bin_scripts/quit_script base FRONT_APP=Mouseless EXPECT='^pgrep -xq mouseless$' 
 # DeskLight: dims ELG, kills DeskLight, returns mouse to built-in display (clamshell fallback)
 bin_scripts/quit_script base FRONT_APP=DeskLight YABAI_AFTER='pkill -x DeskLight' YABAI_GONE=503 EXPECT='^sketchybar --set elgato icon\.color=0xff4e4e4e$' EXPECT='^pkill -x DeskLight$' EXPECT='^mouse at 3460,603$'
 bin_scripts/quit_script clamshell FRONT_APP=DeskLight YABAI_AFTER='pkill -x DeskLight' YABAI_GONE=503 EXPECT='^sketchybar --set elgato icon\.color=0xff4e4e4e$' EXPECT='^pkill -x DeskLight$' EXPECT='^mouse at 1280,720$'
+# ChatGPT multi-profile quit: default (ctrl + cmd - q) terminates all instances; --one (ctrl + alt - q) sends cmd - q to front instance only
+bin_scripts/quit_script chatgpt FRONT_APP=ChatGPT EXPECT='runningApplicationsWithBundleIdentifier\("com\.openai\.codex"\)' NOT='^skhd -k cmd - q$'
+bin_scripts/quit_script chatgpt FRONT_APP=ChatGPT ARGS=--one EXPECT='^skhd -k cmd - q$' NOT='runningApplicationsWithBundleIdentifier'
+# chatgpt_switch: concurrent switch between two running profiles (instant focus + green pill flash, no relaunch)
+bin_scripts/chatgpt_switch chatgpt PS_LINES='2797 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT\n2808 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT --user-data-dir=@SECONDARY_UD@' EXPECT='^yabai -m space --focus 2$' EXPECT='^yabai -m window --focus 280$' EXPECT='^display_watcher --hud ChatGPT · secondary --hud-dim 0\.0 --hud-flash 0\.9$' NOT='^open '
+# chatgpt_switch: only primary running → cold-launches isolated secondary profile with dimmed HUD
+bin_scripts/chatgpt_switch chatgpt PS_LINES='2797 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT' EXPECT='^display_watcher --hud switching ChatGPT · secondary --hud-done ChatGPT · secondary --hud-dim 0\.73 ' EXPECT='^open -n --env CODEX_HOME=.* --env CODEX_ELECTRON_USER_DATA_PATH=.* /Applications/ChatGPT\.app --args --user-data-dir='
+# chatgpt_switch focus (ctrl - 1): both running with default primary active → focuses primary window 279; only secondary running → focuses 280; neither running → cold-starts primary
+bin_scripts/chatgpt_switch chatgpt ARGS=focus PS_LINES='2797 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT\n2808 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT --user-data-dir=@SECONDARY_UD@' EXPECT='^cliclick_focus 279$' NOT='^open '
+bin_scripts/chatgpt_switch chatgpt ARGS=focus PS_LINES='2808 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT --user-data-dir=@SECONDARY_UD@' EXPECT='^yabai -m space --focus 2$' EXPECT='^yabai -m window --focus 280$' NOT='^open '
+bin_scripts/chatgpt_switch empty ARGS=focus EXPECT='^display_watcher --hud switching ChatGPT · primary ' EXPECT='^open -a /Applications/ChatGPT\.app$'
+# chatgpt_switch --restart: gracefully terminates all instances first, then launches target (or aborts safely if it hangs)
+bin_scripts/chatgpt_switch chatgpt ARGS=--restart PS_LINES='2797 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT' PS_STOP_AFTER='a.terminate()' EXPECT='runningApplicationsWithBundleIdentifier\("com\.openai\.codex"\)' EXPECT='^open -n --env CODEX_HOME=' NOT='killall'
+bin_scripts/chatgpt_switch chatgpt ARGS=--restart PS_LINES='2797 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT' EXPECT='runningApplicationsWithBundleIdentifier\("com\.openai\.codex"\)' EXPECT='^exit 1$' NOT='^open ' NOT='killall'
+# chatgpt_switch status: read-only report, launches nothing
+bin_scripts/chatgpt_switch chatgpt ARGS=status PS_LINES='2797 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT\n2808 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT --user-data-dir=@SECONDARY_UD@' EXPECT='^primary:   pid=2797 ' EXPECT='^secondary: pid=2808 ' NOT='^open ' NOT='^yabai '
 bin_scripts/threema_start base
 bin_scripts/threema_start base PGREP_RUNNING=ThreemaDesktop
 bin_scripts/thunderbird_start base

@@ -43,7 +43,9 @@ ends up can be pinned: `EXPECT='^mouse at 3460,603$'`.
 part of a longer name or path), until `PGREP_STOP_AFTER` appears in the log;
 the fake `ps` finds no process, unless `PS_ETIME` is set — then every pid runs
 and started that long ago (`PS_ETIME=00:03`: a fresh launch for
-place_on_mouse_display).
+place_on_mouse_display) — or `PS_LINES` is set for `ps -axo` scans (with
+`@SECONDARY_UD@` expanded to `$CHATGPT_SECONDARY_USER_DATA`, until
+`PS_STOP_AFTER` appears in the log).
 
 | Path | What |
 |---|---|
@@ -51,7 +53,7 @@ place_on_mouse_display).
 | `lint.sh` | static checks of the whole repo: `bash -n`, shellcheck, `~/bin` names under launchd's PATH, absolute cliclick positions, JSON/plist, no `$(yabai … \| jq …) \|\|` — also run on GitHub for every push (`.github/workflows/checks.yml`, plus gitleaks) |
 | `suite.txt` | the list of checks, one per line: script, scenario, fake state — also run on GitHub for every push, where its EXPECT / NOT rules are what counts (old = new there) |
 | `stubs/` | fake `yabai`, `cliclick`, `sketchybar`, `osascript`, `skhd`, `curl`, … — they only log what a script would do |
-| `fixtures/` | yabai states: `base` (external display focused), `builtin`, `single` (laptop only), `empty`, `fullscreen`, `fsfocused`, `clamshell` (lid closed: no built-in display), `emptytarget` (empty visible space on display 2), `leftexternal` (external display left of the built-in one: negative x), `quicklook` (Finder's Quick Look panel focused, 0×0 frame), `staleframe` (focused window reported on display 2 with its old frame on display 1), `totalmix` (TotalMix FX main window focused on display 2), `soundid` (the same with SoundID Reference), `minimized` (ChatGPT's only window minimised; its invisible tooltip window, role AXHelpTag, still listed — as in `base`), `otherspace` (the same window on space 2), `noax` (WhatsApp on space 2 and Claude on space 1 + hidden sticky window on space 3 with `has-ax-reference: false`), `displayrule` (Thunderbird compose windows on the wrong display / off-screen / at the laptop size, a Save Message dialog, TextEdit and SoundID Reference windows: `lib/common.sh` display_rule; Firefox windows off-screen / hanging off the bottom / fine, for the safety net of running apps) |
+| `fixtures/` | yabai states: `base` (external display focused), `builtin`, `single` (laptop only), `empty`, `fullscreen`, `fsfocused`, `clamshell` (lid closed: no built-in display), `emptytarget` (empty visible space on display 2), `leftexternal` (external display left of the built-in one: negative x), `quicklook` (Finder's Quick Look panel focused, 0×0 frame), `staleframe` (focused window reported on display 2 with its old frame on display 1), `totalmix` (TotalMix FX main window focused on display 2), `soundid` (the same with SoundID Reference), `minimized` (ChatGPT's only window minimised; its invisible tooltip window, role AXHelpTag, still listed — as in `base`), `otherspace` (the same window on space 2), `noax` (WhatsApp on space 2 and Claude on space 1 + hidden sticky window on space 3 with `has-ax-reference: false`), `chatgpt` (two concurrent ChatGPT instances: primary PID 2797 window 279 focused on space 1 + tooltip 1000, secondary PID 2808 window 280 on space 2), `displayrule` (Thunderbird compose windows on the wrong display / off-screen / at the laptop size, a Save Message dialog, TextEdit and SoundID Reference windows: `lib/common.sh` display_rule; Firefox windows off-screen / hanging off the bottom / fine, for the safety net of running apps) |
 | `skhd_bindings.py` | turns the skhd files into one line per binding |
 
 **Safety:** before running, every script copy is rewritten so commands go to

@@ -129,7 +129,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | Hotkey | Where | Action |
 |---|---|---|
 | `ctrl - backspace` |  | forward delete |
-| `ctrl - 1` |  | `pgrep -fl "ChatGPT.app" >/dev/null && open_or_focus "/Applications/…` |
+| `ctrl - 1` |  | ChatGPT (last active profile) |
 | `ctrl + cmd - 1` |  | `nowplaying-cli previous` |
 | `ctrl - 2` |  | `open_or_focus "Claude"` — TODO: Claude's window sometimes starts hidden |
 | `ctrl + cmd - 2` |  | `nowplaying-cli togglePlayPause` |
@@ -145,7 +145,8 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl + cmd - 8` |  | *blocked* — replaces Finder's "sort by" |
 | `ctrl - q` |  | `open_or_focus "Notes"` |
 | `ctrl + cmd - q` |  | `quit_script` — replaces "lock screen" |
-| `ctrl + alt - q` |  | *blocked* |
+| `ctrl + alt - q` | in ChatGPT | quit only the front ChatGPT instance |
+| `ctrl + alt - q` | elsewhere | *blocked* |
 | `ctrl + alt + cmd - q` |  | *blocked* |
 | `ctrl - w` |  | `open_or_focus "TextEdit"` |
 | `ctrl + cmd - w` | in SoundID Reference | `~/bin/close_soundid; sleep 0.37; ~/bin/cliclick_focus; sleep 0.07; …` |
@@ -218,7 +219,9 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl + shift - t` | elsewhere | `echo -n "$(date +"%H:%M, %d.%m.%y, %a" \| tr '[:lower:]' '[:upper:]'…` |
 | `ctrl + shift - p` |  | `open_or_focus "Photos"` |
 | `ctrl + shift - a` |  | restart AltTab when it misses windows (Firefox) |
-| `ctrl + shift + cmd - s` |  | `FILE=$(/usr/bin/osascript -e 'tell application "Finder" to get POSI…` |
+| `ctrl + shift + cmd - s` | in ChatGPT | switch ChatGPT account profile |
+| `ctrl + shift + cmd - s` | in Finder | open the selected Finder file in Shottr |
+| `ctrl + shift + cmd - s` | elsewhere | *passes through* |
 | `ctrl + shift - d` |  | holding ctrl on the desktop opens its context menu — that's fine |
 | `ctrl + shift - y` |  | `skhd -k "cmd - l"; sleep 0.1; skhd -k "cmd - c"; sleep 0.1; skhd -k…` |
 | `ctrl + shift - v` |  | paste the clipboard URL shortened |

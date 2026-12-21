@@ -691,18 +691,20 @@ func runSelfTests() -> Int32 {
 // muted by Do Not Disturb.
 //   SIGTERM → switches to doneMessage (green dot) for 0.9 s, then exits
 //   SIGINT  → exits immediately
+//   --hud-flash <sec> → starts directly in green "done" state and auto-exits
 
 final class HudController {
     private var message: String
     private let doneMessage: String
     private let dimAlpha: CGFloat
-    private var isDone = false
+    private var isDone: Bool
     private var panels: [NSPanel] = []
 
-    init(message: String, doneMessage: String, dimAlpha: CGFloat) {
+    init(message: String, doneMessage: String, dimAlpha: CGFloat, initialDone: Bool = false) {
         self.message = message
         self.doneMessage = doneMessage
         self.dimAlpha = dimAlpha
+        self.isDone = initialDone
     }
 
     func show() {
@@ -859,26 +861,37 @@ final class HudController {
     }
 }
 
-func runHud(message: String, doneMessage: String, dimAlpha: CGFloat, timeout: TimeInterval) -> Never {
+func runHud(message: String, doneMessage: String, dimAlpha: CGFloat, timeout: TimeInterval, flashDuration: TimeInterval?) -> Never {
     let app = NSApplication.shared
     app.setActivationPolicy(.prohibited)
 
-    let hud = HudController(message: message, doneMessage: doneMessage, dimAlpha: dimAlpha)
+    let hud = HudController(
+        message: message,
+        doneMessage: doneMessage,
+        dimAlpha: dimAlpha,
+        initialDone: flashDuration != nil
+    )
     hud.show()
 
     signal(SIGTERM, SIG_IGN)
     signal(SIGINT, SIG_IGN)
     let termSrc = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
-    termSrc.setEventHandler { hud.markDoneAndExit() }
+    if let flash = flashDuration {
+        termSrc.setEventHandler { exit(0) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + flash) {
+            exit(0)
+        }
+    } else {
+        termSrc.setEventHandler { hud.markDoneAndExit() }
+        // Safety cap: never stay on screen if the parent script was kill -9'd.
+        DispatchQueue.main.asyncAfter(deadline: .now() + timeout) {
+            exit(0)
+        }
+    }
     termSrc.resume()
     let intSrc = DispatchSource.makeSignalSource(signal: SIGINT, queue: .main)
     intSrc.setEventHandler { exit(0) }
     intSrc.resume()
-
-    // Safety cap: never stay on screen if the parent script was kill -9'd.
-    DispatchQueue.main.asyncAfter(deadline: .now() + timeout) {
-        exit(0)
-    }
 
     _ = (termSrc, intSrc)
     app.run()
@@ -899,6 +912,7 @@ func printUsage() {
       --hud [message]            show dimmed backdrop + status pill until SIGTERM
       --hud-done <message>       brief confirmation text shown on SIGTERM (default: done)
       --hud-dim <0.0-1.0>        background dim opacity for --hud (default: 0.73)
+      --hud-flash <sec>          show green pill immediately and auto-exit after <sec>
       --hud-timeout <sec>        safety auto-exit for --hud (default: 120)
       --print-displays           print current online displays and exit
       --print-usb                print matching attached USB devices and exit
@@ -925,6 +939,7 @@ var hudMode = false
 var hudMessage = "switching maqOS audio : please wait"
 var hudDoneMessage = "done"
 var hudDimAlpha: CGFloat = 0.73
+var hudFlash: TimeInterval? = nil
 var hudTimeout: TimeInterval = 120
 var commandArgs: [String] = []
 
@@ -990,6 +1005,13 @@ while i < argv.count {
             exit(2)
         }
         hudDimAlpha = CGFloat(v)
+    case "--hud-flash":
+        i += 1
+        guard i < argv.count, let v = Double(argv[i]), v > 0 else {
+            fputs("display_watcher: invalid --hud-flash (expected seconds > 0)\n", stderr)
+            exit(2)
+        }
+        hudFlash = v
     case "--hud-timeout":
         i += 1
         guard i < argv.count, let v = Double(argv[i]), v > 0 else {
@@ -1045,7 +1067,13 @@ while i < argv.count {
 }
 
 if hudMode {
-    runHud(message: hudMessage, doneMessage: hudDoneMessage, dimAlpha: hudDimAlpha, timeout: hudTimeout)
+    runHud(
+        message: hudMessage,
+        doneMessage: hudDoneMessage,
+        dimAlpha: hudDimAlpha,
+        timeout: hudTimeout,
+        flashDuration: hudFlash
+    )
 }
 
 guard let commandPath = commandArgs.first else {

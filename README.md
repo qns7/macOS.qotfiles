@@ -179,7 +179,7 @@ here by `install.sh`, so editing either path edits the repo.
 | `tools/` | sources: [DragScroll](tools/DragScroll), `capslock_off`, `display_watcher`, `DeskLight`, `hotkeys_doc.py` (generates `docs/hotkeys.md`) |
 | `tests/` | old-vs-new test kit for scripts and hotkeys, plus static checks that also run on GitHub ([tests/README.md](tests/README.md)) |
 | `CLAUDE.md` (= `GEMINI.md`) | rules for the AI agents working on this repo |
-| `docs/` | [hotkeys.md](docs/hotkeys.md), [sudoers.md](docs/sudoers.md), [ideas.md](docs/ideas.md) (later work) |
+| `docs/` | [hotkeys.md](docs/hotkeys.md), [sudoers.md](docs/sudoers.md), [chatgpt_profiles.md](docs/chatgpt_profiles.md), [ideas.md](docs/ideas.md) (later work) |
 | `Brewfile` | everything installed via Homebrew and the App Store |
 | `githooks/`, `.gitleaks.toml` | the secret scan that runs before every commit |
 
@@ -447,7 +447,7 @@ helpers.
 |---|---|---|---|---|---|
 | 1 2 3 | [ChatGPT](https://chatgpt.com/) · [Claude](https://claude.com/download) · [Antigravity](https://antigravity.google/) | previous · play/pause · next track | | | |
 | 4 5 | [texmaker](https://www.xm1math.net/texmaker/) · [PDFGear](https://apps.apple.com/app/id6469021132) | [DiffChecker](https://www.diffchecker.com/) | | | |
-| Q | **Notes** | **quit the app in front** (`quit_script`) | | | **Quick Note** |
+| Q | **Notes** | **quit the app in front** (`quit_script`; all ChatGPT instances) | quit front ChatGPT instance only (`ChatGPT`) | | **Quick Note** |
 | W | **TextEdit** | close the window | **Pages** | move app to a new space | wake-up routine (`custom_wake`) |
 | E | **Finder** at ~/Shelf | Finder to the front | [Karabiner-Elements](https://karabiner-elements.pqrs.org/) | | |
 | R | [Reaper](https://www.reaper.fm/) | [DaVinci Resolve](https://www.blackmagicdesign.com/products/davinciresolve) | **Reminders** | | radio |
@@ -473,10 +473,12 @@ helpers.
 
 **App-specific keys** (in `skhdrc`, only while that app is in front):
 
-| App | `cmd - d` | `cmd - s` | `cmd - f` |
-|---|---|---|---|
-| [DeepL](https://www.deepl.com/) | delete the translated text | switch the languages | |
-| [foobar2000](https://www.foobar2000.org/mac) | focus the library | | focus the search bar |
+| App | `cmd - d` | `cmd - s` | `cmd - f` | other |
+|---|---|---|---|---|
+| [ChatGPT](https://chatgpt.com/) | | | | `ctrl + shift + cmd - s` switch account profile ([docs](docs/chatgpt_profiles.md)) · `ctrl + alt - q` quit front instance only |
+| **Finder** | | | | `ctrl + shift + cmd - s` open selected file in Shottr |
+| [DeepL](https://www.deepl.com/) | delete the translated text | switch the languages | | |
+| [foobar2000](https://www.foobar2000.org/mac) | focus the library | | focus the search bar | |
 
 ### The fn layer and Karabiner keys
 
@@ -804,8 +806,9 @@ it does and who calls it.
 | Script | What it does |
 |---|---|
 | `open_or_focus [--cold-start <s>] <app>` | bring an app to the front (and the mouse onto it), or open it |
+| `chatgpt_switch [focus\|switch\|primary\|secondary\|status]` | switch between or focus two isolated ChatGPT/Codex desktop profiles with HUD pill feedback ([docs/chatgpt_profiles.md](docs/chatgpt_profiles.md)) |
 | `win_grid <layout>` | put the focused window on the grid, mouse onto it |
-| `quit_script` | quit the frontmost app the way that app needs, then put focus in order |
+| `quit_script [--one]` | quit the frontmost app the way that app needs (all ChatGPT instances by default, or `--one` for just the front one), then put focus in order |
 | `close_window` | close the front window, then put mouse and focus back together on the display you were on (like `quit_script`) — unless the window stayed (a tab) or you already moved the mouse |
 | `custom_start` | tidy up after login and run `custom_wake` (launch agent) |
 | `custom_wake` | bring the whole setup back to a known state at login (`custom_start`), on Babyface Pro USB attach/detach (`display_watcher`), or by hand — dimmed status HUD, SoundID + TotalMix FX kept open on the built-in display, desk brightness when an external monitor is connected, and Core Audio recovery if needed |

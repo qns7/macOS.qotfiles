@@ -1,15 +1,25 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────────────────────────
-# quit_script — quit the frontmost app the way that app needs, then put the
-#               mouse and focus back on the display you were working on.
+# quit_script [--one] — quit the frontmost app the way that app needs, then put
+#               the mouse and focus back on the display you were working on.
 #
 # Most apps get cmd - q; some need killall, AppleScript or a restart instead
-# (see the list below). Afterwards: mouse to the display's centre, desktop
+# (see the list below). For ChatGPT (which can run two isolated profiles at
+# once), default quits ALL running instances cleanly via NSRunningApplication
+# (saving the frontmost profile as last-active); --one quits only the front
+# instance (cmd - q). Afterwards: mouse to the display's centre, desktop
 # shown if the space is now empty, focus to the window under the mouse.
 #
 # Bound to: ctrl + cmd - q  (skhd/ctrl_hotkeys)
+#           ctrl + alt - q  (ChatGPT-only: quit_script --one)
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
+
+QUIT_ONE=0
+if [[ "${1:-}" == "--one" ]]; then
+    QUIT_ONE=1
+    shift
+fi
 
 DISPLAYS=$(yabai -m query --displays)
 CURRENT_DISPLAY=$(echo "$DISPLAYS" | jq -r '.[] | select(.["has-focus"] == true) | .uuid')
@@ -37,6 +47,18 @@ app_stopped() { ! app_running "$1"; }
 
 # ── quit ────────────────────────────────────────────────────────────────────
 case "$CURRENT_APP_ALT" in
+    "ChatGPT")
+        # Multi-profile ChatGPT: default quits every running instance cleanly
+        # (saving the frontmost profile so ctrl - 1 reopens it next time);
+        # --one (ctrl + alt - q) quits only the frontmost instance.
+        if (( QUIT_ONE )); then
+            skhd -k "cmd - q"
+        else
+            FRONT_PID=$(jq -r '.pid // empty' <<< "$FRONT_WINDOW")
+            [[ -n "$FRONT_PID" ]] && chatgpt_save_active "$(chatgpt_pid_profile "$FRONT_PID")"
+            osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSRunningApplication.runningApplicationsWithBundleIdentifier("'"$CHATGPT_APP_ID"'").js.forEach(function(a){ a.terminate(); });' >/dev/null 2>&1
+        fi
+        ;;
     "Finder")                                # close the window, Finder stays
         skhd -k "cmd - w"
         ;;
