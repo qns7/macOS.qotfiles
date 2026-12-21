@@ -58,7 +58,7 @@ Defined in `skhd/ctrl_hotkeys`:
 
 | Hotkey | Where | Action |
 |---|---|---|
-| `ctrl - 1` | anywhere | Focus the **last-active** ChatGPT profile (if both are running); focus the running one (if only one is open); or cold-start the last-active profile |
+| `ctrl - 1` | anywhere | Focus the **last-active** ChatGPT profile (if both are running); focus the running one (if only one is open); or on a cold start, launch **both** profiles focusing the last-active one (`concurrent` mode) / launch only the last-active profile (`single` mode) |
 | `ctrl + shift + cmd - s` | in `ChatGPT` | Switch to the other ChatGPT profile (instant focus in `concurrent` mode; clean quit + relaunch in `single` mode) |
 | `ctrl + shift + alt - s` | in `ChatGPT` | Toggle **concurrent ↔ single** mode immediately (`concurrent → single` keeps the front window and cleanly quits the other; `single → concurrent` launches the second instance right away) |
 | `ctrl + cmd - q` | in `ChatGPT` | Gracefully quit **all** running ChatGPT instances (`NSRunningApplication.terminate()`) and remember the frontmost profile for the next `ctrl - 1` |

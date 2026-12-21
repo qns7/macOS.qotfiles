@@ -500,6 +500,7 @@ quit_profile_gracefully() {
 
 # Wait until target profile has both a PID and an AX-accessible window.
 LAUNCHED_WID=""
+LAUNCHED_OTHER_WID=""
 target_window_ready() {
     local profile="$1" pid wid
     detect_instances
@@ -508,6 +509,20 @@ target_window_ready() {
     wid=$(find_pid_window "$pid")
     [[ -n "$wid" ]] || return 1
     LAUNCHED_WID="$wid"
+    return 0
+}
+
+both_windows_ready() {
+    local active="$1" other="$2" pid_a pid_o wid_a wid_o
+    detect_instances
+    pid_a=$(pid_for_profile "$active")
+    pid_o=$(pid_for_profile "$other")
+    [[ -n "$pid_a" && -n "$pid_o" ]] || return 1
+    wid_a=$(find_pid_window "$pid_a")
+    wid_o=$(find_pid_window "$pid_o")
+    [[ -n "$wid_a" && -n "$wid_o" ]] || return 1
+    LAUNCHED_WID="$wid_a"
+    LAUNCHED_OTHER_WID="$wid_o"
     return 0
 }
 
@@ -521,6 +536,36 @@ launch_profile() {
 
     LAUNCHED_WID=""
     if poll 60 0.25 target_window_ready "$profile"; then
+        yabai -m window "$LAUNCHED_WID" --grid 1:1:0:0:1:1 2>/dev/null || true
+        focus_window_id "$LAUNCHED_WID" || true
+    fi
+    HUD_DONE=1
+}
+
+launch_both_profiles() {
+    local active="$1" other active_label other_label active_wid other_wid
+    other=$(other_profile "$active")
+    active_label=$(profile_label "$active")
+    other_label=$(profile_label "$other")
+
+    # Spawn both isolated instances concurrently (force_new=1 so primary uses
+    # `open -n` and never just focuses the spawning secondary instance).
+    spawn_profile_app "$other" 1
+    sleep 0.4
+    spawn_profile_app "$active" 1
+    start_wait_hud \
+        "starting ChatGPT · $active_label + $other_label" \
+        "ChatGPT · $active_label + $other_label"
+
+    LAUNCHED_WID=""
+    LAUNCHED_OTHER_WID=""
+    if poll 60 0.25 both_windows_ready "$active" "$other"; then
+        active_wid="$LAUNCHED_WID"
+        other_wid="$LAUNCHED_OTHER_WID"
+        [[ -n "$other_wid" ]] && yabai -m window "$other_wid" --grid 1:1:0:0:1:1 2>/dev/null || true
+        [[ -n "$active_wid" ]] && yabai -m window "$active_wid" --grid 1:1:0:0:1:1 2>/dev/null || true
+        [[ -n "$active_wid" ]] && focus_window_id "$active_wid" || true
+    elif target_window_ready "$active"; then
         yabai -m window "$LAUNCHED_WID" --grid 1:1:0:0:1:1 2>/dev/null || true
         focus_window_id "$LAUNCHED_WID" || true
     fi
@@ -547,7 +592,11 @@ case "$ACTION" in
             focus_running_profile secondary "$SECONDARY_PID"
         else
             chatgpt_save_active "$active"
-            launch_profile "$active"
+            if [[ "$MODE" == "concurrent" ]]; then
+                launch_both_profiles "$active"
+            else
+                launch_profile "$active"
+            fi
         fi
         ;;
 
