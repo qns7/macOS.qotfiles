@@ -19,9 +19,9 @@ ctrl - 2 : open_or_focus "Claude"   # TODO: Claude's window sometimes starts hid
 ctrl - 3 : open_or_focus "Antigravity" # open_or_focus "Helium"
     ctrl + alt - 3 : return # open_or_focus "Antigravity"
     ctrl + cmd - 3 : nowplaying-cli next
-ctrl - 4 : open_or_focus "texmaker"
+ctrl - 4 : open_or_focus "PDFgear"   # = ctrl - p
     ctrl + cmd - 4 : open_or_focus "DiffChecker"
-ctrl - 5 : open_or_focus "PDFgear"   # = ctrl - p
+ctrl - 5 : open_or_focus "texmaker"
     ctrl + cmd - 5 : return   # replaces Finder's "sort by"
     ctrl + cmd - 6 : return   # replaces Finder's "sort by"
     ctrl + cmd - 7 : return   # replaces Finder's "sort by"

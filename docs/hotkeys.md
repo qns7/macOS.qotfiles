@@ -136,9 +136,9 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl - 3` |  | open_or_focus "Helium" |
 | `ctrl + alt - 3` |  | open_or_focus "Antigravity" |
 | `ctrl + cmd - 3` |  | `nowplaying-cli next` |
-| `ctrl - 4` |  | `open_or_focus "texmaker"` |
+| `ctrl - 4` |  | = ctrl - p |
 | `ctrl + cmd - 4` |  | `open_or_focus "DiffChecker"` |
-| `ctrl - 5` |  | = ctrl - p |
+| `ctrl - 5` |  | `open_or_focus "texmaker"` |
 | `ctrl + cmd - 5` |  | *blocked* — replaces Finder's "sort by" |
 | `ctrl + cmd - 6` |  | *blocked* — replaces Finder's "sort by" |
 | `ctrl + cmd - 7` |  | *blocked* — replaces Finder's "sort by" |
