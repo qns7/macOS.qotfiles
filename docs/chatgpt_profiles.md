@@ -28,6 +28,7 @@ The unified ChatGPT/Codex desktop app consists of two coupled layers:
 State kept outside this public repo (`~/Library/Application Support/Codex-Profiles/`):
 
 - `active` — plain text (`primary` or `secondary`), tracks the last-active profile for `ctrl - 1`.
+- `mode` — plain text (`concurrent` or `single`, default `concurrent`), toggled via `ctrl + shift + alt - s`.
 - `labels` *(optional)* — friendly display names shown in the floating HUD pill (see below).
 
 ## Authentication & Keychain security
@@ -54,7 +55,8 @@ Defined in `skhd/ctrl_hotkeys`:
 | Hotkey | Where | Action |
 |---|---|---|
 | `ctrl - 1` | anywhere | Focus the **last-active** ChatGPT profile (if both are running); focus the running one (if only one is open); or cold-start the last-active profile |
-| `ctrl + shift + cmd - s` | in `ChatGPT` | Switch to the other ChatGPT profile (instant focus if both are open, or launch on demand with HUD pill) |
+| `ctrl + shift + cmd - s` | in `ChatGPT` | Switch to the other ChatGPT profile (instant focus in `concurrent` mode; clean quit + relaunch in `single` mode) |
+| `ctrl + shift + alt - s` | in `ChatGPT` | Toggle **concurrent ↔ single** mode immediately (`concurrent → single` keeps the front window and cleanly quits the other; `single → concurrent` launches the second instance right away) |
 | `ctrl + cmd - q` | in `ChatGPT` | Gracefully quit **all** running ChatGPT instances (`NSRunningApplication.terminate()`) and remember the frontmost profile for the next `ctrl - 1` |
 | `ctrl + alt - q` | in `ChatGPT` | Gracefully quit **only the frontmost** ChatGPT instance (`cmd - q`), leaving the other running |
 
@@ -63,17 +65,17 @@ Defined in `skhd/ctrl_hotkeys`:
 ## CLI usage
 
 ```bash
-chatgpt_switch              # switch to the other profile (concurrent mode)
+chatgpt_switch              # switch to the other profile (uses saved mode)
 chatgpt_switch focus        # focus or launch the last-active profile (ctrl - 1)
+chatgpt_switch mode         # toggle concurrent ↔ single mode immediately
 chatgpt_switch primary      # focus or launch primary
 chatgpt_switch secondary    # focus or launch secondary
-chatgpt_switch status       # show active profile, running PIDs, and paths
-chatgpt_switch --restart    # fallback mode: quit cleanly first, then launch other
+chatgpt_switch status       # show current mode, active profile, running PIDs, paths
+chatgpt_switch --single     # force single-instance switch for one call (--restart alias)
+chatgpt_switch --concurrent # force concurrent switch for one call
 ```
 
-To permanently prefer sequential quit-then-launch mode (e.g., if a future app
-update blocks concurrent instances), set `CHATGPT_SWITCH_MODE=restart` or pass
-`--restart`.
+Mode is persisted in `~/Library/Application Support/Codex-Profiles/mode` (`concurrent` or `single`), or can be overridden per invocation via `--single` / `--concurrent` / `CHATGPT_SWITCH_MODE`.
 
 ## Custom HUD pill labels (local-only, never committed)
 
@@ -92,9 +94,24 @@ secondary=Work
 - **Instant switch** (both open): floating green pill only (`--hud-dim 0.0 --hud-flash 0.9`, no screen dimming, never steals focus).
 - **Cold launch** (starting the other profile): 73 % dimmed backdrop + pulsing yellow pill (`switching ChatGPT · <label>`), popping green once the window appears.
 
+## Marking the two Dock icons (concurrent mode)
+
+ChatGPT/Codex stores its **Dock icon preference** (`dock-icon-preference`)
+separately inside each profile's `CODEX_HOME`, and each running process sets
+its own Dock icon independently from the built-in styles (**ChatGPT**,
+**Codex**, **Space**):
+
+- Open **Settings → Appearance → App / Dock icon** inside each ChatGPT window
+  and pick a different icon for each profile (for example, **Codex** on one
+  profile and **Space** on the other — both explicitly override the running
+  Dock tile so they never collide, whereas **Default** falls back to the
+  bundle's Finder icon).
+- Pairing distinct Dock icons with distinct Light/Dark themes and the floating
+  HUD pill makes it obvious at a glance which profile is which in the Dock,
+  `AltTab`, and on screen.
+
 ## Known trade-offs & updates
 
-- **Shared Dock icon:** Both concurrent instances share `/Applications/ChatGPT.app`'s icon and name (`ChatGPT`). Using a different in-app Light/Dark theme for Profile 2 gives an extra visual cue alongside the HUD pill.
 - **Shared Computer Use socket:** `SkyComputerUseService` uses one shared App Group socket (`~/Library/Group Containers/2DC432GLL2.com.openai.sky.CUAService/IPC/computeruse.sock`), so avoid running macOS Computer Use simultaneously in both profiles at the same moment.
 - **Dock / Spotlight / `codex://` links / Sparkle updates:** Opening ChatGPT directly from macOS (outside `chatgpt_switch`) always launches Profile 1. Quit the second instance (`ctrl + alt - q`) before running an in-app Sparkle update restart.
 - **Future OpenAI updates:** `/Applications/ChatGPT.app` is never modified, so normal app updates keep working. If OpenAI ever renames `CODEX_ELECTRON_USER_DATA_PATH` or restricts concurrent instances, Profile 1 (`~/.codex`) stays unaffected and `--restart` provides a sequential fallback.

@@ -131,7 +131,11 @@ bin_scripts/chatgpt_switch empty ARGS=focus EXPECT='^display_watcher --hud switc
 bin_scripts/chatgpt_switch chatgpt ARGS=--restart PS_LINES='2797 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT' PS_STOP_AFTER='a.terminate()' EXPECT='runningApplicationsWithBundleIdentifier\("com\.openai\.codex"\)' EXPECT='^open -n --env CODEX_HOME=' NOT='killall'
 bin_scripts/chatgpt_switch chatgpt ARGS=--restart PS_LINES='2797 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT' EXPECT='runningApplicationsWithBundleIdentifier\("com\.openai\.codex"\)' EXPECT='^exit 1$' NOT='^open ' NOT='killall'
 # chatgpt_switch status: read-only report, launches nothing
-bin_scripts/chatgpt_switch chatgpt ARGS=status PS_LINES='2797 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT\n2808 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT --user-data-dir=@SECONDARY_UD@' EXPECT='^primary:   pid=2797 ' EXPECT='^secondary: pid=2808 ' NOT='^open ' NOT='^yabai '
+bin_scripts/chatgpt_switch chatgpt ARGS=status PS_LINES='2797 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT\n2808 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT --user-data-dir=@SECONDARY_UD@' EXPECT='^mode:      concurrent$' EXPECT='^primary:   pid=2797 ' EXPECT='^secondary: pid=2808 ' NOT='^open ' NOT='^yabai '
+# chatgpt_switch mode (ctrl + shift + alt - s): concurrent → single keeps front (2797), terminates ONLY other PID (2808)
+bin_scripts/chatgpt_switch chatgpt ARGS=mode PS_LINES='2797 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT\n2808 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT --user-data-dir=@SECONDARY_UD@' PS_STOP_AFTER='runningApplicationWithProcessIdentifier(2808)' EXPECT='runningApplicationWithProcessIdentifier\(2808\)' EXPECT='^display_watcher --hud ChatGPT · single mode \(closing secondary\) --hud-done ChatGPT · single mode \(primary\) ' NOT='runningApplicationsWithBundleIdentifier' NOT='^open '
+# chatgpt_switch mode (ctrl + shift + alt - s): single → concurrent launches second instance immediately
+bin_scripts/chatgpt_switch chatgpt ARGS=mode CHATGPT_SWITCH_MODE=single PS_LINES='2797 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT' EXPECT='^open -n --env CODEX_HOME=.* --env CODEX_ELECTRON_USER_DATA_PATH=.* /Applications/ChatGPT\.app --args --user-data-dir=' EXPECT='^display_watcher --hud ChatGPT · concurrent mode \(opening secondary\) --hud-done ChatGPT · concurrent mode \(secondary\) ' NOT='a\.terminate'
 bin_scripts/threema_start base
 bin_scripts/threema_start base PGREP_RUNNING=ThreemaDesktop
 bin_scripts/thunderbird_start base

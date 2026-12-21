@@ -2,17 +2,20 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # chatgpt_switch — manage two isolated ChatGPT/Codex desktop profiles.
 #
-#   chatgpt_switch                 switch to the other profile (concurrent)
+#   chatgpt_switch                 switch to the other profile (uses current mode)
 #   chatgpt_switch switch          same as above
-#   chatgpt_switch toggle          same as above (with --restart: quit first)
+#   chatgpt_switch toggle          same as above
 #   chatgpt_switch focus           focus last-active profile (ctrl - 1)
+#   chatgpt_switch mode            toggle concurrent ↔ single mode immediately:
+#                                    concurrent → single: keep front, quit other
+#                                    single → concurrent: launch other instance
 #   chatgpt_switch primary         focus or launch profile 1 (default ~/.codex)
 #   chatgpt_switch secondary       focus or launch profile 2 (isolated profile)
-#   chatgpt_switch status          print active and running profile info
+#   chatgpt_switch status          print mode, active and running profile info
 #
 # Flags:
-#   --restart / --single           cleanly quit running ChatGPT instance(s)
-#                                  before launching the target profile
+#   --restart / --single           force single-instance switch for this call
+#   --concurrent                   force concurrent switch for this call
 #
 # Profile 1 ("primary") uses the stock ~/.codex and
 # ~/Library/Application Support/Codex directories completely untouched.
@@ -20,33 +23,40 @@
 # CODEX_HOME, CODEX_ELECTRON_USER_DATA_PATH, and --user-data-dir, storing
 # Codex OAuth tokens via macOS Keychain (cli_auth_credentials_store = "keyring").
 #
-# Optional friendly HUD labels (kept outside this public repo):
-#   ~/Library/Application Support/Codex-Profiles/labels
-#     primary=Personal
-#     secondary=Work
+# Persisted local state (kept outside this public repo):
+#   ~/Library/Application Support/Codex-Profiles/active   (primary | secondary)
+#   ~/Library/Application Support/Codex-Profiles/mode     (concurrent | single)
+#   ~/Library/Application Support/Codex-Profiles/labels   (optional: primary=… / secondary=…)
 #
 # Bound to:
 #   ctrl - 1                   chatgpt_switch focus   (skhd/ctrl_hotkeys)
 #   ctrl + shift + cmd - s     chatgpt_switch         (ChatGPT-only, skhd/ctrl_hotkeys)
+#   ctrl + shift + alt - s     chatgpt_switch mode    (ChatGPT-only, skhd/ctrl_hotkeys)
 # See also: docs/chatgpt_profiles.md
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
 # ── arguments ────────────────────────────────────────────────────────────────
 ACTION="switch"
-RESTART_MODE=0
-[[ "${CHATGPT_SWITCH_MODE:-}" == "restart" ]] && RESTART_MODE=1
+MODE_OVERRIDE=""
+case "${CHATGPT_SWITCH_MODE:-}" in
+    restart|single) MODE_OVERRIDE="single" ;;
+    concurrent)     MODE_OVERRIDE="concurrent" ;;
+esac
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        switch|toggle|focus|primary|secondary|status)
+        switch|toggle|focus|mode|primary|secondary|status)
             ACTION="$1"
             ;;
         --restart|--single)
-            RESTART_MODE=1
+            MODE_OVERRIDE="single"
+            ;;
+        --concurrent)
+            MODE_OVERRIDE="concurrent"
             ;;
         -h|--help)
-            sed -n '3,30p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '3,36p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         *)
@@ -59,6 +69,7 @@ done
 
 # ── profile helpers ──────────────────────────────────────────────────────────
 ACTIVE_FILE="$CHATGPT_PROFILES_DIR/active"
+MODE_FILE="$CHATGPT_PROFILES_DIR/mode"
 LABELS_FILE="$CHATGPT_PROFILES_DIR/labels"
 LOCK=/tmp/chatgpt_switch.lock
 LAST_CALL=/tmp/open_or_focus.last
@@ -71,6 +82,30 @@ read_active_profile() {
     case "$p" in
         primary|secondary) echo "$p" ;;
         *)                 echo "primary" ;;
+    esac
+}
+
+read_mode() {
+    if [[ -n "$MODE_OVERRIDE" ]]; then
+        echo "$MODE_OVERRIDE"
+        return
+    fi
+    local m=""
+    if [[ -r "$MODE_FILE" ]]; then
+        IFS= read -r m < "$MODE_FILE" || true
+    fi
+    case "$m" in
+        single|restart) echo "single" ;;
+        *)              echo "concurrent" ;;
+    esac
+}
+
+save_mode() {
+    case "$1" in
+        concurrent|single)
+            mkdir -p "$CHATGPT_PROFILES_DIR" 2>/dev/null || return 1
+            printf '%s\n' "$1" > "$MODE_FILE"
+            ;;
     esac
 }
 
@@ -148,10 +183,29 @@ pid_for_profile() {
     if [[ "$1" == "secondary" ]]; then echo "$SECONDARY_PID"; else echo "$PRIMARY_PID"; fi
 }
 
+detect_current_profile() {
+    local front_win front_app front_win_pid
+    front_win=$(yabai -m query --windows --window 2>/dev/null || true)
+    front_app=$(jq -r '.app // empty' <<< "$front_win" 2>/dev/null || true)
+    front_win_pid=$(jq -r '.pid // empty' <<< "$front_win" 2>/dev/null || true)
+
+    if [[ "$front_app" == "ChatGPT" && -n "$front_win_pid" ]]; then
+        chatgpt_pid_profile "$front_win_pid"
+    elif [[ -n "$PRIMARY_PID" && -z "$SECONDARY_PID" ]]; then
+        echo "primary"
+    elif [[ -n "$SECONDARY_PID" && -z "$PRIMARY_PID" ]]; then
+        echo "secondary"
+    else
+        read_active_profile
+    fi
+}
+
 # ── status (read-only, no lock) ──────────────────────────────────────────────
 if [[ "$ACTION" == "status" ]]; then
     detect_instances
     active=$(read_active_profile)
+    mode=$(read_mode)
+    echo "mode:      $mode"
     echo "active:    $active ($(profile_label "$active"))"
     echo "primary:   pid=${PRIMARY_PID:-stopped}  label=$(profile_label primary)  codex_home=$CHATGPT_PRIMARY_CODEX_HOME"
     echo "secondary: pid=${SECONDARY_PID:-stopped}  label=$(profile_label secondary)  codex_home=$CHATGPT_SECONDARY_CODEX_HOME"
@@ -185,11 +239,11 @@ trap 'exit 1' HUP INT TERM
 
 # ── HUD helpers (reuses display_watcher --hud) ───────────────────────────────
 start_wait_hud() {
-    local label="$1"
+    local wait_msg="$1" done_msg="${2:-$1}"
     if command -v display_watcher >/dev/null 2>&1; then
         display_watcher \
-            --hud "switching ChatGPT · $label" \
-            --hud-done "ChatGPT · $label" \
+            --hud "$wait_msg" \
+            --hud-done "$done_msg" \
             --hud-dim 0.73 \
             --hud-timeout 30 &
         HUD_PID=$!
@@ -197,10 +251,10 @@ start_wait_hud() {
 }
 
 flash_switch_hud() {
-    local label="$1"
+    local msg="$1"
     if command -v display_watcher >/dev/null 2>&1; then
         display_watcher \
-            --hud "ChatGPT · $label" \
+            --hud "$msg" \
             --hud-dim 0.0 \
             --hud-flash 0.9 &
     fi
@@ -388,12 +442,25 @@ all_chatgpt_stopped() {
     [[ -z "$PRIMARY_PID" && -z "$SECONDARY_PID" ]]
 }
 
+profile_stopped() {
+    detect_instances
+    [[ -z "$(pid_for_profile "$1")" ]]
+}
+
 quit_all_instances_gracefully() {
-    local label="${1:-}"
+    local wait_msg="${1:-}" done_msg="${2:-}"
     osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSRunningApplication.runningApplicationsWithBundleIdentifier("'"$CHATGPT_APP_ID"'").js.forEach(function(a){ a.terminate(); });' >/dev/null 2>&1
-    [[ -n "$label" ]] && start_wait_hud "$label"
+    [[ -n "$wait_msg" ]] && start_wait_hud "$wait_msg" "${done_msg:-$wait_msg}"
     # Wait up to 10 s for clean shutdown; never kill -9 so SQLite WALs stay safe.
     poll 50 0.2 all_chatgpt_stopped
+}
+
+quit_profile_gracefully() {
+    local profile="$1" pid="$2" wait_msg="${3:-}" done_msg="${4:-}"
+    osascript -l JavaScript -e 'ObjC.import("AppKit"); var a = $.NSRunningApplication.runningApplicationWithProcessIdentifier('"$pid"'); if (a) a.terminate();' >/dev/null 2>&1
+    [[ -n "$wait_msg" ]] && start_wait_hud "$wait_msg" "${done_msg:-$wait_msg}"
+    # Wait up to 10 s for clean shutdown; never kill -9 so SQLite WALs stay safe.
+    poll 50 0.2 profile_stopped "$profile"
 }
 
 # Wait until target profile has both a PID and an AX-accessible window.
@@ -410,10 +477,12 @@ target_window_ready() {
 }
 
 launch_profile() {
-    local profile="$1" label
+    local profile="$1" wait_msg="${2:-}" done_msg="${3:-}" label
     label=$(profile_label "$profile")
+    [[ -n "$wait_msg" ]] || wait_msg="switching ChatGPT · $label"
+    [[ -n "$done_msg" ]] || done_msg="ChatGPT · $label"
     spawn_profile_app "$profile" 0
-    start_wait_hud "$label"
+    start_wait_hud "$wait_msg" "$done_msg"
 
     LAUNCHED_WID=""
     if poll 60 0.25 target_window_ready "$profile"; then
@@ -425,6 +494,7 @@ launch_profile() {
 
 # ── main dispatch ────────────────────────────────────────────────────────────
 detect_instances
+MODE=$(read_mode)
 
 case "$ACTION" in
     focus)
@@ -446,13 +516,57 @@ case "$ACTION" in
         fi
         ;;
 
+    mode)
+        current=$(detect_current_profile)
+        other=$(other_profile "$current")
+        other_pid=$(pid_for_profile "$other")
+        cur_label=$(profile_label "$current")
+        other_label=$(profile_label "$other")
+
+        if [[ "$MODE" == "concurrent" ]]; then
+            # concurrent → single: keep the focused profile, cleanly quit the other
+            # instance if running, and persist single mode immediately.
+            if [[ -n "$other_pid" ]]; then
+                if ! quit_profile_gracefully "$other" "$other_pid" \
+                    "ChatGPT · single mode (closing $other_label)" \
+                    "ChatGPT · single mode ($cur_label)"; then
+                    echo "chatgpt_switch: $other did not quit cleanly; staying in concurrent mode" >&2
+                    exit 1
+                fi
+                save_mode single
+                chatgpt_save_active "$current"
+                HUD_DONE=1
+            else
+                save_mode single
+                chatgpt_save_active "$current"
+                flash_switch_hud "ChatGPT · single mode ($cur_label)"
+            fi
+        else
+            # single → concurrent: persist concurrent mode and immediately open
+            # (or focus) the second instance so both profiles are live.
+            save_mode concurrent
+            chatgpt_save_active "$other"
+            if [[ -n "$other_pid" ]]; then
+                focus_running_profile "$other" "$other_pid"
+                flash_switch_hud "ChatGPT · concurrent mode ($other_label)"
+            else
+                launch_profile "$other" \
+                    "ChatGPT · concurrent mode (opening $other_label)" \
+                    "ChatGPT · concurrent mode ($other_label)"
+            fi
+        fi
+        ;;
+
     primary|secondary)
         target="$ACTION"
         target_pid=$(pid_for_profile "$target")
+        target_label=$(profile_label "$target")
         chatgpt_save_active "$target"
-        if (( RESTART_MODE )); then
+        if [[ "$MODE" == "single" ]]; then
             if [[ -n "$PRIMARY_PID" || -n "$SECONDARY_PID" ]]; then
-                if ! quit_all_instances_gracefully "$(profile_label "$target")"; then
+                if ! quit_all_instances_gracefully \
+                    "switching ChatGPT · $target_label" \
+                    "ChatGPT · $target_label"; then
                     echo "chatgpt_switch: ChatGPT did not quit cleanly; aborting switch" >&2
                     exit 1
                 fi
@@ -468,35 +582,24 @@ case "$ACTION" in
             fi
         elif [[ -n "$target_pid" ]]; then
             focus_running_profile "$target" "$target_pid"
-            flash_switch_hud "$(profile_label "$target")"
+            flash_switch_hud "ChatGPT · $target_label"
         else
             launch_profile "$target"
         fi
         ;;
 
     switch|toggle)
-        # Determine which profile we are switching AWAY from.
-        front_win=$(yabai -m query --windows --window 2>/dev/null || true)
-        front_app=$(jq -r '.app // empty' <<< "$front_win" 2>/dev/null || true)
-        front_win_pid=$(jq -r '.pid // empty' <<< "$front_win" 2>/dev/null || true)
-
-        if [[ "$front_app" == "ChatGPT" && -n "$front_win_pid" ]]; then
-            current=$(chatgpt_pid_profile "$front_win_pid")
-        elif [[ -n "$PRIMARY_PID" && -z "$SECONDARY_PID" ]]; then
-            current="primary"
-        elif [[ -n "$SECONDARY_PID" && -z "$PRIMARY_PID" ]]; then
-            current="secondary"
-        else
-            current=$(read_active_profile)
-        fi
-
+        current=$(detect_current_profile)
         target=$(other_profile "$current")
         target_pid=$(pid_for_profile "$target")
+        target_label=$(profile_label "$target")
         chatgpt_save_active "$target"
 
-        if (( RESTART_MODE )); then
+        if [[ "$MODE" == "single" ]]; then
             if [[ -n "$PRIMARY_PID" || -n "$SECONDARY_PID" ]]; then
-                if ! quit_all_instances_gracefully "$(profile_label "$target")"; then
+                if ! quit_all_instances_gracefully \
+                    "switching ChatGPT · $target_label" \
+                    "ChatGPT · $target_label"; then
                     echo "chatgpt_switch: ChatGPT did not quit cleanly; aborting switch" >&2
                     exit 1
                 fi
@@ -512,7 +615,7 @@ case "$ACTION" in
             fi
         elif [[ -n "$target_pid" ]]; then
             focus_running_profile "$target" "$target_pid"
-            flash_switch_hud "$(profile_label "$target")"
+            flash_switch_hud "ChatGPT · $target_label"
         else
             launch_profile "$target"
         fi

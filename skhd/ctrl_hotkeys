@@ -163,6 +163,11 @@ ctrl + shift + cmd - s [
     "Finder" : FILE=$(/usr/bin/osascript -e 'tell application "Finder" to get POSIX path of (first item of (get selection as alias list))' 2>/dev/null) && [ -n "$FILE" ] && /usr/bin/open -a Shottr "$FILE"   # open the selected Finder file in Shottr
     * ~
 ]
+# ChatGPT: toggle concurrent ↔ single-instance profile mode
+ctrl + shift + alt - s [
+    "ChatGPT" : ~/bin/chatgpt_switch mode   # toggle ChatGPT concurrent / single mode
+    * ~
+]
 ctrl + shift - d : ~/bin/show_desktop   # holding ctrl on the desktop opens its context menu — that's fine
 # download the front browser tab's video: copy its URL, then yt-clip.sh
     ctrl + shift - y : skhd -k "cmd - l"; sleep 0.1; skhd -k "cmd - c"; sleep 0.1; skhd -k "escape"; sleep 0.2; ~/bin/yt-clip.sh

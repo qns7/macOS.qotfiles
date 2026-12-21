@@ -475,7 +475,7 @@ helpers.
 
 | App | `cmd - d` | `cmd - s` | `cmd - f` | other |
 |---|---|---|---|---|
-| [ChatGPT](https://chatgpt.com/) | | | | `ctrl + shift + cmd - s` switch account profile ([docs](docs/chatgpt_profiles.md)) · `ctrl + alt - q` quit front instance only |
+| [ChatGPT](https://chatgpt.com/) | | | | `ctrl + shift + cmd - s` switch account profile · `ctrl + shift + alt - s` toggle concurrent / single mode ([docs](docs/chatgpt_profiles.md)) · `ctrl + alt - q` quit front instance only |
 | **Finder** | | | | `ctrl + shift + cmd - s` open selected file in Shottr |
 | [DeepL](https://www.deepl.com/) | delete the translated text | switch the languages | | |
 | [foobar2000](https://www.foobar2000.org/mac) | focus the library | | focus the search bar | |
@@ -806,7 +806,7 @@ it does and who calls it.
 | Script | What it does |
 |---|---|
 | `open_or_focus [--cold-start <s>] <app>` | bring an app to the front (and the mouse onto it), or open it |
-| `chatgpt_switch [focus\|switch\|primary\|secondary\|status]` | switch between or focus two isolated ChatGPT/Codex desktop profiles with HUD pill feedback ([docs/chatgpt_profiles.md](docs/chatgpt_profiles.md)) |
+| `chatgpt_switch [focus\|switch\|mode\|primary\|secondary\|status]` | switch between two isolated ChatGPT/Codex desktop profiles, toggle concurrent ↔ single mode, with HUD pill feedback ([docs/chatgpt_profiles.md](docs/chatgpt_profiles.md)) |
 | `win_grid <layout>` | put the focused window on the grid, mouse onto it |
 | `quit_script [--one]` | quit the frontmost app the way that app needs (all ChatGPT instances by default, or `--one` for just the front one), then put focus in order |
 | `close_window` | close the front window, then put mouse and focus back together on the display you were on (like `quit_script`) — unless the window stayed (a tab) or you already moved the mouse |

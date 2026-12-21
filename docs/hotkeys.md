@@ -222,6 +222,8 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl + shift + cmd - s` | in ChatGPT | switch ChatGPT account profile |
 | `ctrl + shift + cmd - s` | in Finder | open the selected Finder file in Shottr |
 | `ctrl + shift + cmd - s` | elsewhere | *passes through* |
+| `ctrl + shift + alt - s` | in ChatGPT | toggle ChatGPT concurrent / single mode |
+| `ctrl + shift + alt - s` | elsewhere | *passes through* |
 | `ctrl + shift - d` |  | holding ctrl on the desktop opens its context menu — that's fine |
 | `ctrl + shift - y` |  | `skhd -k "cmd - l"; sleep 0.1; skhd -k "cmd - c"; sleep 0.1; skhd -k…` |
 | `ctrl + shift - v` |  | paste the clipboard URL shortened |
