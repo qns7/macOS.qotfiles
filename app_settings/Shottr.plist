@@ -13,7 +13,7 @@
 	<key>KeyboardShortcuts_scrolling</key>
 	<string>{"carbonModifiers":6144,"carbonKeyCode":7}</string>
 	<key>Shottr.ObjArrow: arrowType</key>
-	<string>1</string>
+	<string>0</string>
 	<key>Shottr.ObjArrow: size</key>
 	<string>3</string>
 	<key>Shottr.ObjConceal: size</key>

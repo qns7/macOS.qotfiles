@@ -20,12 +20,12 @@
 			<val e="DisableInputViews" v="0"/>
 			<val e="BrightnessCorrection" v="3"/>
 			<val e="OperationMode" v="0"/>
-			<val e="WasRunning" v="1"/>
+			<val e="WasRunning" v="0"/>
 			<val e="NetRemoteEnable" v="0"/>
 			<val e="NetRemotePort" v="0"/>
 			<val e="NetRemoteUserManagement" v="0"/>
 			<val e="DisableMMOverTravel" v="0"/>
-			<val e="SaveOnChanges" v="0"/>
+			<val e="SaveOnChanges" v="1"/>
 			<val e="LoadRoomEQwSnap" v="1"/>
 			<val e="ReadAuxSettings" v="0"/>
 			<val e="LoadGroupswSnap" v="0"/>
