@@ -697,14 +697,37 @@ final class HudController {
     private var message: String
     private let doneMessage: String
     private let dimAlpha: CGFloat
+    private let displayUUID: String?
+    private let currentSpaceOnly: Bool
     private var isDone: Bool
     private var panels: [NSPanel] = []
 
-    init(message: String, doneMessage: String, dimAlpha: CGFloat, initialDone: Bool = false) {
+    init(
+        message: String,
+        doneMessage: String,
+        dimAlpha: CGFloat,
+        initialDone: Bool = false,
+        displayUUID: String? = nil,
+        currentSpaceOnly: Bool = false
+    ) {
         self.message = message
         self.doneMessage = doneMessage
         self.dimAlpha = dimAlpha
+        self.displayUUID = displayUUID
+        self.currentSpaceOnly = currentSpaceOnly
         self.isDone = initialDone
+    }
+
+    private func screenUUID(_ screen: NSScreen) -> String? {
+        guard let num = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else {
+            return nil
+        }
+        let id = CGDirectDisplayID(num.uint32Value)
+        guard let cfUUID = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue(),
+              let cfStr = CFUUIDCreateString(nil, cfUUID) else {
+            return nil
+        }
+        return cfStr as String
     }
 
     func show() {
@@ -748,7 +771,25 @@ final class HudController {
         let dimLevel = NSWindow.Level.screenSaver
         let pillLevel = NSWindow.Level(rawValue: dimLevel.rawValue + 1)
 
-        for screen in NSScreen.screens {
+        let targetScreens: [NSScreen]
+        if let wanted = displayUUID?.uppercased(), !wanted.isEmpty {
+            let matched = NSScreen.screens.filter { screenUUID($0)?.uppercased() == wanted }
+            if !matched.isEmpty {
+                targetScreens = matched
+            } else if let fallback = NSScreen.main ?? NSScreen.screens.first {
+                targetScreens = [fallback]
+            } else {
+                targetScreens = []
+            }
+        } else {
+            targetScreens = NSScreen.screens
+        }
+
+        let behavior: NSWindow.CollectionBehavior = currentSpaceOnly
+            ? [.fullScreenAuxiliary, .stationary, .ignoresCycle]
+            : [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+
+        for screen in targetScreens {
             let sf = screen.frame
 
             // 1. Full-screen 73 % dimmed backdrop (covers menu bar / notch too)
@@ -765,7 +806,7 @@ final class HudController {
                 dimPanel.hasShadow = false
                 dimPanel.ignoresMouseEvents = true
                 dimPanel.hidesOnDeactivate = false
-                dimPanel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+                dimPanel.collectionBehavior = behavior
                 dimPanel.orderFrontRegardless()
                 panels.append(dimPanel)
             }
@@ -788,7 +829,7 @@ final class HudController {
             panel.hasShadow = true
             panel.ignoresMouseEvents = true
             panel.hidesOnDeactivate = false
-            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+            panel.collectionBehavior = behavior
 
             let bg = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: width, height: height))
             bg.material = .hudWindow
@@ -861,7 +902,15 @@ final class HudController {
     }
 }
 
-func runHud(message: String, doneMessage: String, dimAlpha: CGFloat, timeout: TimeInterval, flashDuration: TimeInterval?) -> Never {
+func runHud(
+    message: String,
+    doneMessage: String,
+    dimAlpha: CGFloat,
+    timeout: TimeInterval,
+    flashDuration: TimeInterval?,
+    displayUUID: String?,
+    currentSpaceOnly: Bool
+) -> Never {
     let app = NSApplication.shared
     app.setActivationPolicy(.prohibited)
 
@@ -869,7 +918,9 @@ func runHud(message: String, doneMessage: String, dimAlpha: CGFloat, timeout: Ti
         message: message,
         doneMessage: doneMessage,
         dimAlpha: dimAlpha,
-        initialDone: flashDuration != nil
+        initialDone: flashDuration != nil,
+        displayUUID: displayUUID,
+        currentSpaceOnly: currentSpaceOnly
     )
     hud.show()
 
@@ -913,6 +964,8 @@ func printUsage() {
       --hud-done <message>       brief confirmation text shown on SIGTERM (default: done)
       --hud-dim <0.0-1.0>        background dim opacity for --hud (default: 0.73)
       --hud-flash <sec>          show green pill immediately and auto-exit after <sec>
+      --hud-display <uuid>       show --hud only on the display with this UUID
+      --hud-current-space        show --hud only on the current space (omit all-spaces)
       --hud-timeout <sec>        safety auto-exit for --hud (default: 120)
       --print-displays           print current online displays and exit
       --print-usb                print matching attached USB devices and exit
@@ -940,6 +993,8 @@ var hudMessage = "switching maqOS audio : please wait"
 var hudDoneMessage = "done"
 var hudDimAlpha: CGFloat = 0.73
 var hudFlash: TimeInterval? = nil
+var hudDisplayUUID: String? = nil
+var hudCurrentSpace = false
 var hudTimeout: TimeInterval = 120
 var commandArgs: [String] = []
 
@@ -1012,6 +1067,15 @@ while i < argv.count {
             exit(2)
         }
         hudFlash = v
+    case "--hud-display":
+        i += 1
+        guard i < argv.count, !argv[i].isEmpty else {
+            fputs("display_watcher: missing --hud-display UUID\n", stderr)
+            exit(2)
+        }
+        hudDisplayUUID = argv[i]
+    case "--hud-current-space":
+        hudCurrentSpace = true
     case "--hud-timeout":
         i += 1
         guard i < argv.count, let v = Double(argv[i]), v > 0 else {
@@ -1072,7 +1136,9 @@ if hudMode {
         doneMessage: hudDoneMessage,
         dimAlpha: hudDimAlpha,
         timeout: hudTimeout,
-        flashDuration: hudFlash
+        flashDuration: hudFlash,
+        displayUUID: hudDisplayUUID,
+        currentSpaceOnly: hudCurrentSpace
     )
 }
 

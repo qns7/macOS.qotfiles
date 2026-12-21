@@ -139,6 +139,9 @@ ensure_secondary_profile() {
             cat > "$CHATGPT_SECONDARY_CODEX_HOME/config.toml" <<'EOF'
 # Isolated secondary ChatGPT/Codex profile — tokens stay in macOS Keychain.
 cli_auth_credentials_store = "keyring"
+
+[features]
+secret_auth_storage = true
 EOF
         )
     fi
@@ -238,25 +241,51 @@ trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
 # ── HUD helpers (reuses display_watcher --hud) ───────────────────────────────
+# Show HUD only on the monitor and space where ChatGPT resides, leaving other
+# displays and spaces untouched.
+hud_display_uuid() {
+    local wid="${1:-}" disp="" uuid=""
+    if [[ -n "$wid" ]]; then
+        disp=$(yabai -m query --windows --window "$wid" 2>/dev/null | jq -r '.display // empty')
+    fi
+    if [[ -n "$disp" ]]; then
+        uuid=$(yabai -m query --displays --display "$disp" 2>/dev/null | jq -r '.uuid // empty')
+    fi
+    if [[ -z "$uuid" ]]; then
+        uuid=$(yabai -m query --displays --display 2>/dev/null | jq -r '.uuid // empty')
+    fi
+    echo "$uuid"
+}
+
 start_wait_hud() {
-    local wait_msg="$1" done_msg="${2:-$1}"
+    local wait_msg="$1" done_msg="${2:-$1}" wid="${3:-}" uuid
+    local -a hud_args=(
+        --hud "$wait_msg"
+        --hud-done "$done_msg"
+        --hud-dim 0.73
+        --hud-current-space
+        --hud-timeout 30
+    )
+    uuid=$(hud_display_uuid "$wid")
+    [[ -n "$uuid" ]] && hud_args+=(--hud-display "$uuid")
     if command -v display_watcher >/dev/null 2>&1; then
-        display_watcher \
-            --hud "$wait_msg" \
-            --hud-done "$done_msg" \
-            --hud-dim 0.73 \
-            --hud-timeout 30 &
+        display_watcher "${hud_args[@]}" &
         HUD_PID=$!
     fi
 }
 
 flash_switch_hud() {
-    local msg="$1"
+    local msg="$1" wid="${2:-}" uuid
+    local -a hud_args=(
+        --hud "$msg"
+        --hud-dim 0.0
+        --hud-flash 0.9
+        --hud-current-space
+    )
+    uuid=$(hud_display_uuid "$wid")
+    [[ -n "$uuid" ]] && hud_args+=(--hud-display "$uuid")
     if command -v display_watcher >/dev/null 2>&1; then
-        display_watcher \
-            --hud "$msg" \
-            --hud-dim 0.0 \
-            --hud-flash 0.9 &
+        display_watcher "${hud_args[@]}" &
     fi
 }
 
@@ -365,8 +394,10 @@ find_pid_window() {
         | .[0].id // empty' <<< "$all"
 }
 
+FOCUSED_WID=""
 focus_running_profile() {
     local profile="$1" pid="$2" all cur_space wid min_id no_ax
+    FOCUSED_WID=""
     all=$(yabai -m query --windows 2>/dev/null) || all="[]"
     cur_space=$(yabai -m query --spaces --space 2>/dev/null | jq -r '.index // 0')
 
@@ -376,6 +407,7 @@ focus_running_profile() {
         | .[0].id // empty' <<< "$all")
 
     if [[ -n "$wid" ]]; then
+        FOCUSED_WID="$wid"
         focus_window_id "$wid"
         return 0
     fi
@@ -385,6 +417,7 @@ focus_running_profile() {
         | .[0].id // empty' <<< "$all")
 
     if [[ -n "$min_id" ]]; then
+        FOCUSED_WID="$min_id"
         yabai -m window "$min_id" --deminimize 2>/dev/null
         sleep 0.1
         focus_window_id "$min_id"
@@ -397,6 +430,7 @@ focus_running_profile() {
         | .[0] // empty' <<< "$all")
 
     if [[ -n "$no_ax" ]]; then
+        FOCUSED_WID=$(jq -r '.id // empty' <<< "$no_ax")
         focus_no_ax_window "$no_ax" "$pid"
         return 0
     fi
@@ -407,6 +441,7 @@ focus_running_profile() {
     spawn_profile_app "$profile" 1
     if poll 25 0.2 has_window_for_pid "$pid"; then
         wid=$(find_pid_window "$pid")
+        FOCUSED_WID="$wid"
         [[ -n "$wid" ]] && focus_window_id "$wid"
     fi
 }
@@ -548,7 +583,7 @@ case "$ACTION" in
             chatgpt_save_active "$other"
             if [[ -n "$other_pid" ]]; then
                 focus_running_profile "$other" "$other_pid"
-                flash_switch_hud "ChatGPT · concurrent mode ($other_label)"
+                flash_switch_hud "ChatGPT · concurrent mode ($other_label)" "$FOCUSED_WID"
             else
                 launch_profile "$other" \
                     "ChatGPT · concurrent mode (opening $other_label)" \
@@ -582,7 +617,7 @@ case "$ACTION" in
             fi
         elif [[ -n "$target_pid" ]]; then
             focus_running_profile "$target" "$target_pid"
-            flash_switch_hud "ChatGPT · $target_label"
+            flash_switch_hud "ChatGPT · $target_label" "$FOCUSED_WID"
         else
             launch_profile "$target"
         fi
@@ -615,7 +650,7 @@ case "$ACTION" in
             fi
         elif [[ -n "$target_pid" ]]; then
             focus_running_profile "$target" "$target_pid"
-            flash_switch_hud "ChatGPT · $target_label"
+            flash_switch_hud "ChatGPT · $target_label" "$FOCUSED_WID"
         else
             launch_profile "$target"
         fi

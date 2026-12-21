@@ -38,12 +38,16 @@ State kept outside this public repo (`~/Library/Application Support/Codex-Profil
 - Profile 2's `~/.codex-secondary/config.toml` sets:
   ```toml
   cli_auth_credentials_store = "keyring"
+
+  [features]
+  secret_auth_storage = true
   ```
   This instructs OpenAI's signed `CodexCLI.app` to store Codex OAuth tokens
-  in **Apple's macOS Data Protection Keychain** instead of a plaintext
-  `auth.json`. Because `CodexCLI` SHA-256 hashes `realpath(CODEX_HOME)` to
-  compute the Keychain account ID, Profile 1 and Profile 2 get two completely
-  separate Keychain entries with zero collision.
+  encrypted in `~/.codex-secondary/secrets/codex_auth.age` with its passphrase
+  in **macOS Keychain** (`service = "codex"`, `account = "secrets|<sha256>"`)
+  instead of a plaintext `auth.json`. Because `CodexCLI` SHA-256 hashes
+  `realpath(CODEX_HOME)` to compute the Keychain account ID, Profile 1 and
+  Profile 2 get two completely separate Keychain entries with zero collision.
 - Chromium cookies/storage in each profile's `user-data` directory are
   automatically encrypted with `ChatGPT Safe Storage` in macOS Data
   Protection Keychain.
@@ -91,8 +95,8 @@ primary=Personal
 secondary=Work
 ```
 
-- **Instant switch** (both open): floating green pill only (`--hud-dim 0.0 --hud-flash 0.9`, no screen dimming, never steals focus).
-- **Cold launch** (starting the other profile): 73 % dimmed backdrop + pulsing yellow pill (`switching ChatGPT · <label>`), popping green once the window appears.
+- **Instant switch** (both open): floating green pill only (`--hud-dim 0.0 --hud-flash 0.9`, no screen dimming, never steals focus), shown **only on ChatGPT's monitor and space** (`--hud-display <uuid> --hud-current-space`).
+- **Cold launch / mode switch**: 73 % dimmed backdrop + pulsing yellow pill (`switching ChatGPT · <label>`), popping green once the window appears — also scoped **only to ChatGPT's monitor and space** (other monitors remain undimmed).
 
 ## Marking the two Dock icons (concurrent mode)
 
