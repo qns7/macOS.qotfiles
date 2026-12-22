@@ -64,7 +64,6 @@ HOME = os.path.expanduser("~")
 CACHE_DIR = os.environ.get("AI_BAR_DIR", "/tmp/ai_bar")
 USAGE_FILE = os.path.join(CACHE_DIR, "usage.json")
 SIG_FILE = os.path.join(CACHE_DIR, "last_render.sig")
-NOTIFY_FILE = os.path.join(CACHE_DIR, "notify_state.json")
 LOCK_FILE = os.path.join(CACHE_DIR, "fetch.lock")
 
 PROFILES_DIR = os.environ.get(
@@ -101,7 +100,6 @@ POPUP_REFRESH_TTL = 60   # re-fetch when clicking open if cache > 60 s old
 HOOK_WORK_TTL = 900      # auto-expire stuck working hook after 15 min
 HOOK_WAIT_TTL = 1800     # auto-expire stuck waiting hook after 30 min
 CODEX_WORK_TTL = 600     # auto-expire Codex open turn if log quiet > 10 min
-LONG_RUN_NOTIFY_SEC = 45 # notify via terminal-notifier if work >= 45 s
 ALL_AGENTS = ("cl", "x1", "x2", "ag")
 
 
@@ -1015,12 +1013,13 @@ def bar_color_for(is_open: bool, activity: dict[str, Any], quota: dict[str, Any]
     return COLOR_DIM
 
 
-def bar_line_for(quota: dict[str, Any] | None, now: float) -> tuple[str, str, int]:
+def bar_line_for(quota: dict[str, Any] | None, now: float, glyph_color: str = COLOR_DIM) -> tuple[str, str, int]:
     """Return (drawing, color, y_offset) for the 2 px bar line:
-    strikethrough (y=0) for no_sub, underline (y=-10) for weekly low/depleted limit, else off.
+    strikethrough (y=0, matching the glyph colour) for no_sub,
+    underline (y=-10) for weekly low/depleted limit, else off.
     """
     if is_no_sub(quota):
-        return "on", COLOR_DIM, 0
+        return "on", glyph_color, 0
     tier, tier_color, weekly = quota_status(quota, now)
     if tier >= 1 and weekly and tier_color:
         return "on", tier_color, -10
@@ -1177,84 +1176,6 @@ def build_agent_rows(
     return color, label_color, main, meta, meta_color
 
 
-# ── Notifications (terminal-notifier) ────────────────────────────────────────
-def frontmost_app_name() -> str:
-    try:
-        out = subprocess.run(
-            ["osascript", "-e", 'tell application "System Events" to get name of first process whose frontmost is true'],
-            capture_output=True,
-            text=True,
-            timeout=2,
-            check=False,
-        ).stdout.strip()
-        return out
-    except OSError:
-        return ""
-
-
-def send_notification(agent: str, title: str, message: str) -> None:
-    tn = shutil.which("terminal-notifier") or (
-        "/opt/homebrew/bin/terminal-notifier" if os.path.isfile("/opt/homebrew/bin/terminal-notifier") else None
-    )
-    if not tn:
-        return
-    try:
-        subprocess.Popen(
-            [tn, "-title", title, "-message", message, "-group", f"ai-bar-{agent}"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-    except OSError:
-        pass
-
-
-def check_and_notify(activities: dict[str, dict[str, Any]], labels: dict[str, str], now: float) -> None:
-    prev = read_json(NOTIFY_FILE, {}) or {}
-    if not isinstance(prev, dict):
-        prev = {}
-    app_names = {
-        "cl": ("Claude", {"Claude", "iTerm2", "Ghostty"}),
-        "x1": (f"Codex {labels['primary']}", {"ChatGPT"}),
-        "x2": (f"Codex {labels['secondary']}", {"ChatGPT"}),
-        "ag": ("Antigravity", {"Antigravity", "iTerm2", "Ghostty"}),
-    }
-    front: str | None = None
-    new_prev: dict[str, Any] = {}
-    for key in enabled_agents():
-        cur = activities[key]
-        cur_state = cur.get("state") or "idle"
-        old = prev.get(key) if isinstance(prev.get(key), dict) else {}
-        old_state = old.get("state") or "idle"
-        started_at = cur.get("started_at") or old.get("started_at")
-
-        if cur_state == "waiting" and old_state != "waiting":
-            if front is None:
-                front = frontmost_app_name()
-            nice, quiet_apps = app_names[key]
-            if front not in quiet_apps:
-                proj = f" ({cur['project']})" if cur.get("project") else ""
-                send_notification(key, f"{nice} needs your input", f"Waiting for approval / answer{proj}")
-        elif old_state == "working" and cur_state == "idle" and old.get("started_at"):
-            dur = now - float(old["started_at"])
-            if dur >= LONG_RUN_NOTIFY_SEC:
-                if front is None:
-                    front = frontmost_app_name()
-                nice, quiet_apps = app_names[key]
-                if front not in quiet_apps:
-                    proj = f" · {old['project']}" if old.get("project") else ""
-                    send_notification(key, f"{nice} finished", f"Completed in {format_duration(dur)}{proj}")
-
-        new_prev[key] = {
-            "state": cur_state,
-            "started_at": started_at if cur_state in ("working", "waiting") else None,
-            "project": cur.get("project") or old.get("project") or "",
-        }
-    try:
-        atomic_write_json(NOTIFY_FILE, new_prev)
-    except OSError:
-        pass
-
-
 # ── SketchyBar rendering ─────────────────────────────────────────────────────
 def popup_is_open() -> bool:
     sb = shutil.which("sketchybar") or "/opt/homebrew/bin/sketchybar"
@@ -1283,7 +1204,6 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
     activities = collect_activities(running, now)
     labels = read_codex_labels()
     active_codex = sync_codex_active(codex_pids, persist=True)
-    check_and_notify(activities, labels, now)
 
     agents = enabled_agents()
     titles = agent_titles(labels, active_codex)
@@ -1299,7 +1219,7 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
         color, label_color, main_label, meta_label, meta_color = build_agent_rows(
             key, titles[key], running[key], activities[key], q, now, col1=col1
         )
-        line_draw, line_color, line_y = bar_line_for(q, now)
+        line_draw, line_color, line_y = bar_line_for(q, now, glyph_color=color)
         bar_item = f"ai_{key}"
         pop_item = f"ai.popup.{key}"
         meta_item = f"ai.popup.{key}_meta"
@@ -1849,7 +1769,8 @@ def run_self_test() -> None:
     check(bar_color_for(True, {"state": "idle"}, healthy_q, now) == COLOR_IDLE, "grey for open idle")
     check(bar_color_for(False, {"state": "idle"}, healthy_q, now) == COLOR_DIM, "dark-grey for closed")
 
-    check(bar_line_for(cl_out, now) == ("on", COLOR_DIM, 0), "no_sub strikethrough")
+    check(bar_line_for(cl_out, now, COLOR_DIM) == ("on", COLOR_DIM, 0), "no_sub strikethrough closed")
+    check(bar_line_for(cl_out, now, COLOR_IDLE) == ("on", COLOR_IDLE, 0), "no_sub strikethrough matches open colour")
     check(bar_line_for(codex_zero, now)[0] == "off", "5h red not underlined")
     check(bar_line_for(w5_orange, now)[0] == "off", "5h orange not underlined")
     check(bar_line_for(w5_crit, now)[0] == "off", "5h dark-orange not underlined")
