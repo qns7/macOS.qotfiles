@@ -484,7 +484,9 @@ profile_stopped() {
 
 quit_all_instances_gracefully() {
     local wait_msg="${1:-}" done_msg="${2:-}"
-    osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSRunningApplication.runningApplicationsWithBundleIdentifier("'"$CHATGPT_APP_ID"'").js.forEach(function(a){ a.terminate(); });' >/dev/null 2>&1
+    # JXA invokes 0-arg ObjC methods on property access (`a.terminate`);
+    # `a.terminate()` throws TypeError after the 1st app and aborts the loop.
+    osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSRunningApplication.runningApplicationsWithBundleIdentifier("'"$CHATGPT_APP_ID"'").js.forEach(function(a){ a.terminate; });' >/dev/null 2>&1
     [[ -n "$wait_msg" ]] && start_wait_hud "$wait_msg" "${done_msg:-$wait_msg}"
     # Wait up to 10 s for clean shutdown; never kill -9 so SQLite WALs stay safe.
     poll 50 0.2 all_chatgpt_stopped
@@ -492,7 +494,7 @@ quit_all_instances_gracefully() {
 
 quit_profile_gracefully() {
     local profile="$1" pid="$2" wait_msg="${3:-}" done_msg="${4:-}"
-    osascript -l JavaScript -e 'ObjC.import("AppKit"); var a = $.NSRunningApplication.runningApplicationWithProcessIdentifier('"$pid"'); if (a) a.terminate();' >/dev/null 2>&1
+    osascript -l JavaScript -e 'ObjC.import("AppKit"); var a = $.NSRunningApplication.runningApplicationWithProcessIdentifier('"$pid"'); if (a) a.terminate;' >/dev/null 2>&1
     [[ -n "$wait_msg" ]] && start_wait_hud "$wait_msg" "${done_msg:-$wait_msg}"
     # Wait up to 10 s for clean shutdown; never kill -9 so SQLite WALs stay safe.
     poll 50 0.2 profile_stopped "$profile"

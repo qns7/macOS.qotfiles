@@ -56,7 +56,9 @@ case "$CURRENT_APP_ALT" in
         else
             FRONT_PID=$(jq -r '.pid // empty' <<< "$FRONT_WINDOW")
             [[ -n "$FRONT_PID" ]] && chatgpt_save_active "$(chatgpt_pid_profile "$FRONT_PID")"
-            osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSRunningApplication.runningApplicationsWithBundleIdentifier("'"$CHATGPT_APP_ID"'").js.forEach(function(a){ a.terminate(); });' >/dev/null 2>&1
+            # JXA invokes 0-arg ObjC methods on property access (`a.terminate`);
+            # `a.terminate()` throws TypeError after the 1st app and aborts the loop.
+            osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSRunningApplication.runningApplicationsWithBundleIdentifier("'"$CHATGPT_APP_ID"'").js.forEach(function(a){ a.terminate; });' >/dev/null 2>&1
         fi
         ;;
     "Finder")                                # close the window, Finder stays
