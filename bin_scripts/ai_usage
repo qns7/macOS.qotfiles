@@ -276,30 +276,45 @@ def parse_claude_control_response(resp: dict[str, Any] | None, now: float) -> di
 
 
 def parse_claude_app_history(data: Any, now: float) -> dict[str, Any] | None:
+    version = data.get("version") if isinstance(data, dict) else 1
     samples = data if isinstance(data, list) else (data.get("samples") if isinstance(data, dict) else None)
     if not isinstance(samples, list) or not samples:
         return None
-    latest = samples[-1]
-    if not isinstance(latest, dict):
+    # Pick the newest valid sample by timestamp (supports v1 top-level keys and v2 nested "u")
+    best_ts = -1.0
+    best_vals: dict[str, Any] | None = None
+    for entry in samples:
+        if not isinstance(entry, dict):
+            continue
+        ts = parse_iso_timestamp(entry.get("t") or entry.get("timestamp") or entry.get("date") or entry.get("ts"))
+        if ts is None or ts < best_ts:
+            continue
+        vals = entry.get("u") if version == 2 and isinstance(entry.get("u"), dict) else entry
+        if isinstance(vals, dict):
+            best_ts = ts
+            best_vals = vals
+    if best_vals is None or (now - best_ts) > 86400:
         return None
-    ts = parse_iso_timestamp(latest.get("timestamp") or latest.get("date") or latest.get("ts"))
-    if ts is None or (now - ts) > 86400:
-        return None
-    fh = latest.get("fh", latest.get("five_hour"))
-    sd = latest.get("sd", latest.get("seven_day"))
+    fh = best_vals.get("fh", best_vals.get("five_hour"))
+    sd = best_vals.get("sd", best_vals.get("seven_day"))
     w5 = {"left": clamp_pct(100.0 - float(fh)), "resets_at": None, "mins": 300} if isinstance(fh, (int, float)) else None
     w7 = {"left": clamp_pct(100.0 - float(sd)), "resets_at": None, "mins": 10080} if isinstance(sd, (int, float)) else None
+    extra = []
+    for key, tag in (("so", "Opus"), ("sn", "Sonnet")):
+        v = best_vals.get(key)
+        if isinstance(v, (int, float)):
+            extra.append({"name": tag, "left": clamp_pct(100.0 - float(v)), "resets_at": None, "mins": 10080})
     if w5 is None and w7 is None:
         return None
     return {
         "ok": True,
         "source": "claude-app",
-        "observed_at": ts,
+        "observed_at": best_ts,
         "plan": "",
         "ordinary_allowed": True,
         "w5": w5,
         "w7": w7,
-        "extra_windows": [],
+        "extra_windows": extra,
     }
 
 
@@ -1491,6 +1506,20 @@ def run_self_test() -> None:
     check(cl_in["ok"] and cl_in["w5"]["left"] == 82 and cl_in["w7"]["left"] == 0, "claude signed-in parse")
     check(len(cl_in["extra_windows"]) == 1 and cl_in["extra_windows"][0]["left"] == 60, "claude opus sub-window")
     check(is_limit_reached(cl_in, now), "claude 7d limit reached")
+
+    # 3b. Claude Desktop passive plan-usage-history.json (v2 schema)
+    cl_app_v2 = parse_claude_app_history(
+        {"version": 2, "samples": [{"t": int((now - 120) * 1000), "u": {"fh": 22, "sd": 41, "so": 10}}]},
+        now,
+    )
+    check(
+        cl_app_v2 is not None
+        and cl_app_v2["w5"]["left"] == 78
+        and cl_app_v2["w7"]["left"] == 59
+        and len(cl_app_v2["extra_windows"]) == 1
+        and cl_app_v2["extra_windows"][0]["left"] == 90,
+        "claude desktop v2 history parse",
+    )
 
     # 4. Antigravity parser (Gemini + 3P pool)
     ag_ok = parse_agy_usage(
