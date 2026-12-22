@@ -34,8 +34,10 @@ sketchybar --default "${default[@]}"
 # Custom events, so a change only redraws what it affects (not every item):
 #   space_refresh  a window or space changed (yabai signals, window/space hotkeys)
 #   apps_changed   an app was launched or quit (yabai signals)
+#   ai_status      an AI agent hook reported working / waiting / idle
 sketchybar --add event space_refresh \
-           --add event apps_changed
+           --add event apps_changed \
+           --add event ai_status
 
 # ── left ────────────────────────────────────────────────────────────────────
 source "$ITEM_DIR/space_info.sh"
@@ -73,6 +75,7 @@ source "$ITEM_DIR/bar_right_4.sh"
 source "$ITEM_DIR/logi.sh"
 source "$ITEM_DIR/bar_right_5.sh"
 source "$ITEM_DIR/badge.sh"
+source "$ITEM_DIR/ai.sh"
 # switched off:
 # source "$ITEM_DIR/bar_right_6.sh"
 # source "$ITEM_DIR/radio.sh"

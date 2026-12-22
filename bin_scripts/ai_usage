@@ -1,0 +1,1584 @@
+#!/usr/bin/env python3
+# ─────────────────────────────────────────────────────────────────────────────
+# ai_usage — SketchyBar AI agent status & quota monitor.
+#
+# Tracks Claude, both Codex/ChatGPT accounts (primary + secondary CODEX_HOME),
+# and Gemini Antigravity using only their official local CLIs and hooks (never
+# reading tokens or Keychain secrets directly).
+#
+# Commands:
+#   ai_usage tick                   fast bar update (~10 ms); triggers async
+#                                   quota refresh if cache is stale (> 5 min)
+#   ai_usage fetch [--force] [--no-bar]
+#                                   parallel quota fetch for all 4 accounts
+#   ai_usage render [--force]       redraw bar items + popup from cache/state
+#   ai_usage hook <claude|agy> <working|waiting|idle>
+#                                   hook entrypoint (reads JSON on stdin)
+#   ai_usage click <toggle|refresh|claude|x1|x2|ag|close>
+#                                   handles SketchyBar item / popup clicks
+#   ai_usage status                 print current status + quotas to stdout
+#   ai_usage install-hooks          wire Claude Code + Antigravity hooks
+#   ai_usage uninstall-hooks        cleanly remove our hooks from both configs
+#   ai_usage --self-test            offline unit tests (no network, no bar)
+# ─────────────────────────────────────────────────────────────────────────────
+from __future__ import annotations
+
+import concurrent.futures
+import datetime
+import fcntl
+import glob
+import hashlib
+import json
+import os
+import select
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from typing import Any
+
+# ── Colours (matching lib/common.sh) ─────────────────────────────────────────
+COLOR_TEXT = "0xffc7c7c7"
+COLOR_IDLE = "0xff9a9a9a"
+COLOR_DIM = "0xff4e4e4e"
+COLOR_WORKING = "0xff4da6ff"
+COLOR_WARN = "0xfffdbc40"
+COLOR_ALERT = "0xfffc5753"
+COLOR_WHITE = "0xffffffff"
+
+# ── Paths & constants ────────────────────────────────────────────────────────
+HOME = os.path.expanduser("~")
+CACHE_DIR = os.environ.get("AI_BAR_DIR", "/tmp/ai_bar")
+USAGE_FILE = os.path.join(CACHE_DIR, "usage.json")
+SIG_FILE = os.path.join(CACHE_DIR, "last_render.sig")
+NOTIFY_FILE = os.path.join(CACHE_DIR, "notify_state.json")
+LOCK_FILE = os.path.join(CACHE_DIR, "fetch.lock")
+
+PROFILES_DIR = os.environ.get(
+    "CHATGPT_PROFILES_DIR",
+    os.path.join(HOME, "Library", "Application Support", "Codex-Profiles"),
+)
+PRIMARY_CODEX_HOME = os.environ.get("CHATGPT_PRIMARY_CODEX_HOME", os.path.join(HOME, ".codex"))
+SECONDARY_CODEX_HOME = os.environ.get("CHATGPT_SECONDARY_CODEX_HOME", os.path.join(HOME, ".codex-secondary"))
+SECONDARY_USER_DATA = os.environ.get(
+    "CHATGPT_SECONDARY_USER_DATA",
+    os.path.join(PROFILES_DIR, "secondary", "user-data"),
+)
+CLAUDE_APP_USAGE_FILE = os.path.join(
+    HOME, "Library", "Application Support", "Claude", "plan-usage-history.json"
+)
+CODEX_BIN_CANDIDATES = [
+    "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
+    "/opt/homebrew/bin/codex",
+    "/usr/local/bin/codex",
+]
+CLAUDE_BIN_CANDIDATES = [
+    "/opt/homebrew/bin/claude",
+    os.path.join(HOME, ".local", "bin", "claude"),
+    "/usr/local/bin/claude",
+]
+AGY_BIN_CANDIDATES = [
+    "/opt/homebrew/bin/agy",
+    "/usr/local/bin/agy",
+]
+
+CACHE_TTL = 300          # background quota refresh every 5 min
+POPUP_REFRESH_TTL = 60   # re-fetch when clicking open if cache > 60 s old
+HOOK_WORK_TTL = 900      # auto-expire stuck working hook after 15 min
+HOOK_WAIT_TTL = 1800     # auto-expire stuck waiting hook after 30 min
+CODEX_WORK_TTL = 600     # auto-expire Codex open turn if log quiet > 10 min
+LONG_RUN_NOTIFY_SEC = 45 # notify via terminal-notifier if work >= 45 s
+AGENTS = ("cl", "x1", "x2", "ag")
+
+
+def ensure_cache_dir() -> None:
+    os.makedirs(CACHE_DIR, exist_ok=True)
+
+
+def atomic_write_json(path: str, payload: Any, indent: int | None = None) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".tmp.", dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(payload, f, sort_keys=True, indent=indent)
+            if indent is not None:
+                f.write("\n")
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def read_json(path: str, default: Any = None) -> Any:
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def resolve_bin(name: str, candidates: list[str]) -> str | None:
+    for path in candidates:
+        if os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
+    return shutil.which(name)
+
+
+def parse_iso_timestamp(value: Any) -> float | None:
+    if value is None:
+        return None
+    if isinstance(value, (int, float)):
+        v = float(value)
+        return v / 1000.0 if v > 1e12 else v
+    if not isinstance(value, str) or not value.strip():
+        return None
+    s = value.strip()
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    try:
+        return datetime.datetime.fromisoformat(s).timestamp()
+    except ValueError:
+        return None
+
+
+def clamp_pct(value: float) -> int:
+    return max(0, min(100, int(round(value))))
+
+
+# ── Local labels & active Codex profile (outside git) ────────────────────────
+def read_codex_labels() -> dict[str, str]:
+    labels = {"primary": "primary", "secondary": "secondary"}
+    path = os.path.join(PROFILES_DIR, "labels")
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            for raw in f:
+                line = raw.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                k, v = k.strip(), v.strip()
+                if k in labels and v:
+                    labels[k] = v
+    except OSError:
+        pass
+    return labels
+
+
+def read_codex_active() -> str:
+    try:
+        with open(os.path.join(PROFILES_DIR, "active"), "r", encoding="utf-8") as f:
+            val = f.read().strip()
+            if val in ("primary", "secondary"):
+                return val
+    except OSError:
+        pass
+    return "primary"
+
+
+# ── Quota parsers (pure functions, unit-tested in --self-test) ───────────────
+def parse_codex_ratelimits(resp: dict[str, Any] | None, now: float) -> dict[str, Any]:
+    if not isinstance(resp, dict) or "result" not in resp:
+        err = (resp or {}).get("error", {}) if isinstance(resp, dict) else {}
+        msg = err.get("message") if isinstance(err, dict) else None
+        return {"ok": False, "error": msg or "unreachable", "observed_at": now}
+    res = resp["result"] or {}
+    by_id = res.get("rateLimitsByLimitId") or {}
+    rl = by_id.get("codex") or res.get("rateLimits") or {}
+    if not isinstance(rl, dict) or not rl:
+        return {"ok": False, "error": "no rate limits", "observed_at": now}
+
+    def extract_win(w: Any, default_mins: int) -> dict[str, Any] | None:
+        if not isinstance(w, dict) or w.get("usedPercent") is None:
+            return None
+        used = float(w["usedPercent"])
+        rem = float(w["remainingPercent"]) if w.get("remainingPercent") is not None else (100.0 - used)
+        mins = int(w.get("windowDurationMins") or default_mins)
+        resets_at = parse_iso_timestamp(w.get("resetsAt"))
+        return {"left": clamp_pct(rem), "resets_at": resets_at, "mins": mins}
+
+    w5 = extract_win(rl.get("primary"), 300)
+    w7 = extract_win(rl.get("secondary"), 10080)
+    credits_obj = res.get("rateLimitResetCredits") or {}
+    listed = credits_obj.get("credits") or []
+    avail_dates = []
+    avail_count = 0
+    for c in listed:
+        if not isinstance(c, dict):
+            continue
+        if (c.get("status") or "available") != "available":
+            continue
+        exp = parse_iso_timestamp(c.get("expiresAt"))
+        if exp is not None and exp <= now:
+            continue
+        avail_count += 1
+        if exp is not None:
+            avail_dates.append(exp)
+    banked = max(avail_count, int(credits_obj.get("availableCount") or 0))
+    ordinary_allowed = res.get("ordinaryUsageAllowed")
+    reached_type = rl.get("rateLimitReachedType")
+    return {
+        "ok": True,
+        "source": "app-server",
+        "observed_at": now,
+        "plan": rl.get("planType") or "",
+        "ordinary_allowed": ordinary_allowed if isinstance(ordinary_allowed, bool) else True,
+        "reached_type": reached_type,
+        "w5": w5,
+        "w7": w7,
+        "banked_resets": banked,
+        "banked_next_expiry": min(avail_dates) if avail_dates else None,
+    }
+
+
+def parse_claude_control_response(resp: dict[str, Any] | None, now: float) -> dict[str, Any]:
+    if not isinstance(resp, dict):
+        return {"ok": False, "error": "unreachable", "observed_at": now}
+    inner = resp.get("response") or {}
+    if inner.get("subtype") != "success":
+        err = inner.get("error") or "unreachable"
+        return {"ok": False, "error": str(err), "observed_at": now}
+    body = inner.get("response") or {}
+    if not body.get("rate_limits_available"):
+        return {"ok": False, "error": "not signed in", "observed_at": now}
+    limits = body.get("rate_limits") or {}
+
+    def extract(key: str, mins: int) -> dict[str, Any] | None:
+        w = limits.get(key)
+        if not isinstance(w, dict) or w.get("utilization") is None:
+            return None
+        used = float(w["utilization"])
+        resets_at = parse_iso_timestamp(w.get("resets_at"))
+        return {"left": clamp_pct(100.0 - used), "resets_at": resets_at, "mins": mins}
+
+    w5 = extract("five_hour", 300)
+    w7 = extract("seven_day", 10080)
+    extra = []
+    for key, tag in (("seven_day_opus", "Opus"), ("seven_day_sonnet", "Sonnet")):
+        sub = extract(key, 10080)
+        if sub is not None:
+            extra.append({"name": tag, **sub})
+    if w5 is None and w7 is None:
+        return {"ok": False, "error": "no windows", "observed_at": now}
+    return {
+        "ok": True,
+        "source": "claude-cli",
+        "observed_at": now,
+        "plan": body.get("subscription_type") or "",
+        "ordinary_allowed": True,
+        "w5": w5,
+        "w7": w7,
+        "extra_windows": extra,
+    }
+
+
+def parse_claude_app_history(data: Any, now: float) -> dict[str, Any] | None:
+    samples = data if isinstance(data, list) else (data.get("samples") if isinstance(data, dict) else None)
+    if not isinstance(samples, list) or not samples:
+        return None
+    latest = samples[-1]
+    if not isinstance(latest, dict):
+        return None
+    ts = parse_iso_timestamp(latest.get("timestamp") or latest.get("date") or latest.get("ts"))
+    if ts is None or (now - ts) > 86400:
+        return None
+    fh = latest.get("fh", latest.get("five_hour"))
+    sd = latest.get("sd", latest.get("seven_day"))
+    w5 = {"left": clamp_pct(100.0 - float(fh)), "resets_at": None, "mins": 300} if isinstance(fh, (int, float)) else None
+    w7 = {"left": clamp_pct(100.0 - float(sd)), "resets_at": None, "mins": 10080} if isinstance(sd, (int, float)) else None
+    if w5 is None and w7 is None:
+        return None
+    return {
+        "ok": True,
+        "source": "claude-app",
+        "observed_at": ts,
+        "plan": "",
+        "ordinary_allowed": True,
+        "w5": w5,
+        "w7": w7,
+        "extra_windows": [],
+    }
+
+
+def parse_agy_usage(payload: dict[str, Any] | None, now: float) -> dict[str, Any]:
+    if not isinstance(payload, dict) or payload.get("status") != "SUCCESS":
+        return {"ok": False, "error": "unreachable", "observed_at": now}
+    groups = (((payload.get("command") or {}).get("data") or {}).get("groups")) or []
+    w5 = w7 = p3_5 = p3_7 = None
+    for grp in groups:
+        if not isinstance(grp, dict):
+            continue
+        for b in grp.get("buckets") or []:
+            if not isinstance(b, dict) or b.get("remaining_fraction") is None:
+                continue
+            bid = b.get("id") or ""
+            win = b.get("window") or ""
+            mins = 300 if win == "5h" else 10080
+            item = {
+                "left": clamp_pct(float(b["remaining_fraction"]) * 100.0),
+                "resets_at": parse_iso_timestamp(b.get("reset_time")),
+                "mins": mins,
+            }
+            if bid == "gemini-5h":
+                w5 = item
+            elif bid == "gemini-weekly":
+                w7 = item
+            elif bid == "3p-5h":
+                p3_5 = item
+            elif bid == "3p-weekly":
+                p3_7 = item
+    if w5 is None and w7 is None:
+        return {"ok": False, "error": "no buckets", "observed_at": now}
+    return {
+        "ok": True,
+        "source": "agy-cli",
+        "observed_at": now,
+        "plan": "",
+        "ordinary_allowed": True,
+        "w5": w5,
+        "w7": w7,
+        "third_party": {"w5": p3_5, "w7": p3_7} if (p3_5 or p3_7) else None,
+    }
+
+
+# ── Live network fetchers (each isolated with hard timeout) ──────────────────
+def fetch_codex(codex_home: str) -> dict[str, Any]:
+    now = time.time()
+    exe = resolve_bin("codex", CODEX_BIN_CANDIDATES)
+    if not exe:
+        return {"ok": False, "error": "codex binary not found", "observed_at": now}
+    if not os.path.isdir(codex_home):
+        return {"ok": False, "error": "profile missing", "observed_at": now}
+    env = os.environ.copy()
+    env["CODEX_HOME"] = codex_home
+    p = None
+    try:
+        p = subprocess.Popen(
+            [exe, "-c", "features.plugins=false", "app-server"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            env=env,
+            text=True,
+            bufsize=1,
+        )
+        assert p.stdin and p.stdout
+
+        def send(obj: dict[str, Any]) -> None:
+            p.stdin.write(json.dumps(obj) + "\n")
+            p.stdin.flush()
+
+        def wait_id(req_id: int, timeout: float = 15.0) -> dict[str, Any] | None:
+            deadline = time.time() + timeout
+            while time.time() < deadline:
+                r, _, _ = select.select([p.stdout], [], [], max(0.05, deadline - time.time()))
+                if not r:
+                    continue
+                line = p.stdout.readline()
+                if not line:
+                    break
+                try:
+                    msg = json.loads(line)
+                except ValueError:
+                    continue
+                if msg.get("id") == req_id:
+                    return msg
+            return None
+
+        send(
+            {
+                "id": 1,
+                "method": "initialize",
+                "params": {"clientInfo": {"name": "ai-bar", "version": "1.0"}, "capabilities": None},
+            }
+        )
+        if not wait_id(1, 10.0):
+            return {"ok": False, "error": "init timeout", "observed_at": now}
+        send({"method": "initialized"})
+        send({"id": 2, "method": "account/rateLimits/read", "params": {}})
+        rl_resp = wait_id(2, 12.0)
+        return parse_codex_ratelimits(rl_resp, time.time())
+    except OSError as exc:
+        return {"ok": False, "error": str(exc), "observed_at": now}
+    finally:
+        if p is not None:
+            p.terminate()
+            try:
+                p.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                p.kill()
+
+
+def fetch_claude() -> dict[str, Any]:
+    now = time.time()
+    exe = resolve_bin("claude", CLAUDE_BIN_CANDIDATES)
+    cli_res: dict[str, Any] = {"ok": False, "error": "claude binary not found", "observed_at": now}
+    if exe:
+        env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
+        env["DISABLE_AUTOUPDATER"] = "1"
+        cmd = [
+            exe,
+            "--print",
+            "--input-format",
+            "stream-json",
+            "--output-format",
+            "stream-json",
+            "--verbose",
+            "--no-session-persistence",
+            "--tools",
+            "",
+            "--strict-mcp-config",
+            "--mcp-config",
+            '{"mcpServers":{}}',
+            "--setting-sources",
+            "",
+            "--settings",
+            '{"disableAllHooks":true}',
+        ]
+        p = None
+        try:
+            p = subprocess.Popen(
+                cmd,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                env=env,
+                text=True,
+                bufsize=1,
+            )
+            assert p.stdin and p.stdout
+
+            def send(obj: dict[str, Any]) -> None:
+                p.stdin.write(json.dumps(obj) + "\n")
+                p.stdin.flush()
+
+            def wait_req(req_id: str, timeout: float = 15.0) -> dict[str, Any] | None:
+                deadline = time.time() + timeout
+                while time.time() < deadline:
+                    r, _, _ = select.select([p.stdout], [], [], max(0.05, deadline - time.time()))
+                    if not r:
+                        continue
+                    line = p.stdout.readline()
+                    if not line:
+                        break
+                    try:
+                        msg = json.loads(line)
+                    except ValueError:
+                        continue
+                    if (
+                        msg.get("type") == "control_response"
+                        and isinstance(msg.get("response"), dict)
+                        and msg["response"].get("request_id") == req_id
+                    ):
+                        return msg
+                return None
+
+            send({"type": "control_request", "request_id": "init", "request": {"subtype": "initialize"}})
+            if wait_req("init", 10.0):
+                send(
+                    {
+                        "type": "control_request",
+                        "request_id": "usage",
+                        "request": {"subtype": "get_usage", "skip_behaviors": True},
+                    }
+                )
+                cli_res = parse_claude_control_response(wait_req("usage", 15.0), time.time())
+            else:
+                cli_res = {"ok": False, "error": "init timeout", "observed_at": now}
+        except OSError as exc:
+            cli_res = {"ok": False, "error": str(exc), "observed_at": now}
+        finally:
+            if p is not None:
+                p.terminate()
+                try:
+                    p.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+
+    if cli_res.get("ok"):
+        return cli_res
+
+    # Fallback: Claude Desktop's passive plan-usage-history.json (when menu bar icon enabled)
+    app_data = read_json(CLAUDE_APP_USAGE_FILE)
+    if app_data is not None:
+        parsed = parse_claude_app_history(app_data, time.time())
+        if parsed is not None:
+            return parsed
+    return cli_res
+
+
+def fetch_agy() -> dict[str, Any]:
+    now = time.time()
+    exe = resolve_bin("agy", AGY_BIN_CANDIDATES)
+    if not exe:
+        return {"ok": False, "error": "agy not found", "observed_at": now}
+    try:
+        proc = subprocess.run(
+            [exe, "usage", "--json"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        raw = proc.stdout.strip()
+        if not raw:
+            return {"ok": False, "error": "empty response", "observed_at": now}
+        # agy may emit spinner text before JSON if attached to a tty; grab first '{'
+        idx = raw.find("{")
+        data = json.loads(raw[idx:] if idx >= 0 else raw)
+        return parse_agy_usage(data, time.time())
+    except (OSError, subprocess.TimeoutExpired, ValueError) as exc:
+        return {"ok": False, "error": str(exc), "observed_at": now}
+
+
+def fetch_all(force: bool = False, update_bar: bool = True) -> dict[str, Any]:
+    ensure_cache_dir()
+    lock_fd = open(LOCK_FILE, "w", encoding="utf-8")
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock_fd.close()
+        return read_json(USAGE_FILE, {}) or {}
+
+    try:
+        existing = read_json(USAGE_FILE, {}) or {}
+        now = time.time()
+        if not force and existing.get("fetched_at") and (now - float(existing["fetched_at"])) < CACHE_TTL:
+            return existing
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            futs = {
+                "cl": pool.submit(fetch_claude),
+                "x1": pool.submit(fetch_codex, PRIMARY_CODEX_HOME),
+                "x2": pool.submit(fetch_codex, SECONDARY_CODEX_HOME),
+                "ag": pool.submit(fetch_agy),
+            }
+            agents: dict[str, Any] = {}
+            old_agents = existing.get("agents") or {}
+            for key, fut in futs.items():
+                try:
+                    res = fut.result(timeout=20)
+                except Exception as exc:
+                    res = {"ok": False, "error": str(exc), "observed_at": time.time()}
+                # Keep last good quota data if a transient timeout occurs (mark stale)
+                if not res.get("ok") and isinstance(old_agents.get(key), dict) and old_agents[key].get("ok"):
+                    kept = dict(old_agents[key])
+                    kept["stale_error"] = res.get("error")
+                    agents[key] = kept
+                else:
+                    agents[key] = res
+
+        payload = {"fetched_at": time.time(), "agents": agents}
+        atomic_write_json(USAGE_FILE, payload)
+        if update_bar:
+            render(force=True)
+        return payload
+    finally:
+        try:
+            fcntl.flock(lock_fd, fcntl.LOCK_UN)
+        except OSError:
+            pass
+        lock_fd.close()
+
+
+# ── Local process & live activity detection (fast path, ~5-15 ms) ────────────
+def detect_running_apps() -> dict[str, bool]:
+    running = {k: False for k in AGENTS}
+    try:
+        out = subprocess.run(
+            ["ps", "-axo", "pid=,args="],
+            capture_output=True,
+            text=True,
+            timeout=3,
+            check=False,
+        ).stdout
+    except OSError:
+        return running
+
+    my_pid = str(os.getpid())
+    sec_flag = f"--user-data-dir={SECONDARY_USER_DATA}"
+    for raw in out.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        parts = line.split(None, 1)
+        if len(parts) < 2:
+            continue
+        pid, args = parts
+        if pid == my_pid or "ai_usage" in args:
+            continue
+        # Claude Desktop or interactive Claude Code CLI (exclude our --print get_usage probe)
+        if "/Applications/Claude.app/Contents/MacOS/Claude" in args:
+            running["cl"] = True
+        elif (
+            args.startswith("/opt/homebrew/bin/claude")
+            or args.startswith("claude ")
+            or args == "claude"
+            or "/.local/bin/claude" in args
+        ) and "--no-session-persistence" not in args and "auth login" not in args:
+            running["cl"] = True
+
+        # ChatGPT / Codex primary vs secondary main app process
+        if "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT" in args:
+            if sec_flag in args:
+                running["x2"] = True
+            else:
+                running["x1"] = True
+
+        # Antigravity App or interactive agy CLI (exclude `agy usage`)
+        if "/Applications/Antigravity.app/Contents/MacOS/Antigravity" in args:
+            running["ag"] = True
+        elif (
+            args.startswith("/opt/homebrew/bin/agy")
+            or args.startswith("agy ")
+            or args == "agy"
+        ) and " usage" not in args:
+            running["ag"] = True
+
+    return running
+
+
+def read_hook_activity(agent: str, is_open: bool, now: float) -> dict[str, Any]:
+    path = os.path.join(CACHE_DIR, f"hooks.{agent}.json")
+    data = read_json(path, {}) or {}
+    sessions = data.get("sessions") if isinstance(data, dict) else {}
+    if not isinstance(sessions, dict) or not sessions:
+        return {"state": "idle"}
+
+    # If neither app nor CLI is running, stale hook entries are dead
+    if not is_open:
+        return {"state": "idle"}
+
+    active: list[dict[str, Any]] = []
+    dirty = False
+    kept: dict[str, Any] = {}
+    for sid, info in sessions.items():
+        if not isinstance(info, dict):
+            dirty = True
+            continue
+        st = info.get("state")
+        updated = float(info.get("updated_at") or info.get("started_at") or 0)
+        ttl = HOOK_WAIT_TTL if st == "waiting" else HOOK_WORK_TTL
+        if st in ("working", "waiting") and (now - updated) <= ttl:
+            kept[sid] = info
+            active.append(info)
+        else:
+            dirty = True
+    if dirty:
+        try:
+            atomic_write_json(path, {"sessions": kept})
+        except OSError:
+            pass
+    if not active:
+        return {"state": "idle"}
+
+    # Priority: waiting > working; pick earliest started among top priority
+    waiting = [s for s in active if s.get("state") == "waiting"]
+    chosen_pool = waiting if waiting else active
+    chosen = min(chosen_pool, key=lambda s: float(s.get("started_at") or now))
+    cwd = chosen.get("cwd") or ""
+    return {
+        "state": "waiting" if waiting else "working",
+        "started_at": float(chosen.get("started_at") or now),
+        "project": os.path.basename(cwd.rstrip("/")) if cwd else "",
+        "count": len(active),
+    }
+
+
+def parse_codex_session_tail(lines: list[bytes], mtime: float, now: float) -> dict[str, Any]:
+    state = "idle"
+    started_at: float | None = None
+    project = ""
+    for raw in lines:
+        try:
+            obj = json.loads(raw)
+        except ValueError:
+            continue
+        ts = parse_iso_timestamp(obj.get("timestamp"))
+        otype = obj.get("type")
+        payload = obj.get("payload")
+        if not isinstance(payload, dict):
+            continue
+        if otype in ("session_meta", "turn_context"):
+            cwd = payload.get("cwd")
+            if isinstance(cwd, str) and cwd:
+                project = os.path.basename(cwd.rstrip("/"))
+        elif otype == "event_msg":
+            ptype = payload.get("type")
+            if ptype == "task_started":
+                state = "working"
+                started_at = parse_iso_timestamp(payload.get("started_at")) or ts or mtime
+            elif ptype in ("task_complete", "turn_aborted"):
+                state = "idle"
+                started_at = None
+
+    if state == "working" and (now - mtime) > CODEX_WORK_TTL:
+        state = "idle"
+        started_at = None
+    return {"state": state, "started_at": started_at, "project": project}
+
+
+def read_codex_activity(codex_home: str, is_open: bool, now: float) -> dict[str, Any]:
+    if not is_open:
+        return {"state": "idle"}
+    sess_dir = os.path.join(codex_home, "sessions")
+    if not os.path.isdir(sess_dir):
+        return {"state": "idle"}
+    # Only walk today's and yesterday's YYYY/MM/DD folders for speed (< 1 ms)
+    dt_now = datetime.datetime.now()
+    candidates: list[tuple[float, str]] = []
+    for delta in (0, 1):
+        d = dt_now - datetime.timedelta(days=delta)
+        day_dir = os.path.join(sess_dir, f"{d.year:04d}", f"{d.month:02d}", f"{d.day:02d}")
+        if not os.path.isdir(day_dir):
+            continue
+        for p in glob.glob(os.path.join(day_dir, "*.jsonl")):
+            try:
+                mt = os.path.getmtime(p)
+                if (now - mt) <= 7200:
+                    candidates.append((mt, p))
+            except OSError:
+                continue
+    if not candidates:
+        return {"state": "idle"}
+
+    # Check up to 3 most recently modified rollout files (in case multiple tabs exist)
+    candidates.sort(reverse=True)
+    for mt, path in candidates[:3]:
+        try:
+            size = os.path.getsize(path)
+            with open(path, "rb") as f:
+                if size > 65536:
+                    f.seek(size - 65536)
+                    f.readline()  # discard partial first line
+                lines = f.read().splitlines()
+        except OSError:
+            continue
+        res = parse_codex_session_tail(lines, mt, now)
+        if res["state"] == "working":
+            return res
+    return {"state": "idle"}
+
+
+def collect_activities(running: dict[str, bool], now: float) -> dict[str, dict[str, Any]]:
+    return {
+        "cl": read_hook_activity("claude", running["cl"], now),
+        "x1": read_codex_activity(PRIMARY_CODEX_HOME, running["x1"], now),
+        "x2": read_codex_activity(SECONDARY_CODEX_HOME, running["x2"], now),
+        "ag": read_hook_activity("agy", running["ag"], now),
+    }
+
+
+# ── Formatting, pace & colour logic (pure, unit-tested) ──────────────────────
+def window_active(win: dict[str, Any] | None, now: float) -> bool:
+    if not isinstance(win, dict) or win.get("left") is None:
+        return False
+    resets = win.get("resets_at")
+    return resets is None or float(resets) > now
+
+
+def is_limit_reached(quota: dict[str, Any] | None, now: float) -> bool:
+    if not isinstance(quota, dict) or not quota.get("ok"):
+        return False
+    if quota.get("ordinary_allowed") is False:
+        # Still check if reset time has already passed
+        w5, w7 = quota.get("w5"), quota.get("w7")
+        r5 = w5.get("resets_at") if isinstance(w5, dict) else None
+        r7 = w7.get("resets_at") if isinstance(w7, dict) else None
+        if r5 is not None and float(r5) <= now and (r7 is None or float(r7) <= now):
+            return False
+        return True
+    for k in ("w5", "w7"):
+        w = quota.get(k)
+        if window_active(w, now) and int(w["left"]) <= 0:
+            return True
+    return False
+
+
+def compute_pace_fast(win: dict[str, Any] | None, now: float) -> bool:
+    if not window_active(win, now):
+        return False
+    assert win is not None
+    resets = win.get("resets_at")
+    mins = win.get("mins")
+    if resets is None or not mins:
+        return False
+    total_sec = float(mins) * 60.0
+    remaining_sec = float(resets) - now
+    if remaining_sec <= 0 or remaining_sec >= total_sec:
+        return False
+    used_frac = (100.0 - float(win["left"])) / 100.0
+    if used_frac < 0.25 or int(win["left"]) <= 0:
+        return False
+    elapsed_frac = max(0.05, 1.0 - (remaining_sec / total_sec))
+    return (used_frac / elapsed_frac) >= 1.4
+
+
+def bar_color_for(is_open: bool, activity: dict[str, Any], quota: dict[str, Any] | None, now: float) -> str:
+    # Priority: red (limit reached, overrides even closed) > yellow (waiting) > blue (working) > grey (open idle) > dark-grey (closed)
+    if is_limit_reached(quota, now):
+        return COLOR_ALERT
+    st = activity.get("state") or "idle"
+    if st == "waiting":
+        return COLOR_WARN
+    if st == "working":
+        return COLOR_WORKING
+    if is_open:
+        return COLOR_IDLE
+    return COLOR_DIM
+
+
+def format_reset(resets_at: float | None, now: float) -> str:
+    if resets_at is None:
+        return ""
+    diff = float(resets_at) - now
+    if diff <= 0:
+        return "now"
+    if diff < 60:
+        return "<1m"
+    if diff < 86400:
+        mins = int(diff // 60)
+        h, m = divmod(mins, 60)
+        return f"{h}h{m:02d}m" if h else f"{m}m"
+    dt = datetime.datetime.fromtimestamp(float(resets_at))
+    return dt.strftime("%a %H:%M")
+
+
+def format_duration(seconds: float) -> str:
+    s = max(0, int(seconds))
+    m, sec = divmod(s, 60)
+    h, m = divmod(m, 60)
+    if h:
+        return f"{h}h{m:02d}m"
+    if m:
+        return f"{m}m{sec:02d}s"
+    return f"{sec}s"
+
+
+def format_window(label: str, win: dict[str, Any] | None, now: float) -> str:
+    if not isinstance(win, dict) or win.get("left") is None:
+        return f"{label}  --%"
+    resets = win.get("resets_at")
+    if resets is not None and float(resets) <= now:
+        return f"{label} rst"
+    pct = f"{int(win['left']):3d}%"
+    rst = format_reset(resets, now)
+    return f"{label} {pct} ({rst})" if rst else f"{label} {pct}"
+
+
+def status_tag(is_open: bool, activity: dict[str, Any], quota: dict[str, Any] | None, now: float) -> str:
+    if is_limit_reached(quota, now):
+        return "LIMIT"
+    st = activity.get("state") or "idle"
+    if st == "waiting":
+        return "WAIT "
+    if st == "working":
+        return "WORK "
+    return "IDLE " if is_open else "OFF  "
+
+
+def build_agent_rows(
+    key: str,
+    title: str,
+    is_open: bool,
+    activity: dict[str, Any],
+    quota: dict[str, Any] | None,
+    now: float,
+) -> tuple[str, str, str | None]:
+    color = bar_color_for(is_open, activity, quota, now)
+    tag = status_tag(is_open, activity, quota, now)
+    if isinstance(quota, dict) and quota.get("ok"):
+        w5_str = format_window("5h", quota.get("w5"), now)
+        w7_str = format_window("7d", quota.get("w7"), now)
+        main = f"{title:<14} {tag} · {w5_str:<16} · {w7_str}"
+    else:
+        err = (quota or {}).get("error") if isinstance(quota, dict) else "loading…"
+        if err == "not signed in":
+            err = "sign in: claude auth login"
+        main = f"{title:<14} {tag} · {err}"
+
+    meta_parts: list[str] = []
+    st = activity.get("state") or "idle"
+    if st in ("working", "waiting"):
+        started = activity.get("started_at")
+        dur = f" {format_duration(now - float(started))}" if started else ""
+        proj = f" · {activity['project']}" if activity.get("project") else ""
+        verb = "waiting on you" if st == "waiting" else "working"
+        meta_parts.append(f"{verb}{dur}{proj}")
+
+    if isinstance(quota, dict) and quota.get("ok"):
+        # Pace warnings
+        fast = []
+        if compute_pace_fast(quota.get("w5"), now):
+            fast.append("5h")
+        if compute_pace_fast(quota.get("w7"), now):
+            fast.append("7d")
+        if fast:
+            meta_parts.append(f"pace fast ({'/'.join(fast)})")
+        # Codex banked resets
+        banked = int(quota.get("banked_resets") or 0)
+        if banked > 0:
+            exp = format_reset(quota.get("banked_next_expiry"), now)
+            meta_parts.append(f"resets banked: {banked}" + (f" (exp {exp})" if exp else ""))
+        # Antigravity 3P Claude/GPT pool
+        tp = quota.get("third_party")
+        if isinstance(tp, dict):
+            tp5 = format_window("5h", tp.get("w5"), now)
+            tp7 = format_window("7d", tp.get("w7"), now)
+            meta_parts.append(f"3P Claude/GPT: {tp5} · {tp7}")
+        # Claude Opus/Sonnet weekly sub-limits
+        for sub in quota.get("extra_windows") or []:
+            meta_parts.append(f"{sub['name']} {format_window('7d', sub, now)}")
+        if quota.get("stale_error"):
+            meta_parts.append("cached (refresh failed)")
+
+    meta = "  ↳ " + "  |  ".join(meta_parts) if meta_parts else None
+    return color, main, meta
+
+
+# ── Notifications (terminal-notifier) ────────────────────────────────────────
+def frontmost_app_name() -> str:
+    try:
+        out = subprocess.run(
+            ["osascript", "-e", 'tell application "System Events" to get name of first process whose frontmost is true'],
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        ).stdout.strip()
+        return out
+    except OSError:
+        return ""
+
+
+def send_notification(agent: str, title: str, message: str) -> None:
+    tn = shutil.which("terminal-notifier") or (
+        "/opt/homebrew/bin/terminal-notifier" if os.path.isfile("/opt/homebrew/bin/terminal-notifier") else None
+    )
+    if not tn:
+        return
+    try:
+        subprocess.Popen(
+            [tn, "-title", title, "-message", message, "-group", f"ai-bar-{agent}"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    except OSError:
+        pass
+
+
+def check_and_notify(activities: dict[str, dict[str, Any]], labels: dict[str, str], now: float) -> None:
+    prev = read_json(NOTIFY_FILE, {}) or {}
+    if not isinstance(prev, dict):
+        prev = {}
+    app_names = {
+        "cl": ("Claude", {"Claude", "iTerm2", "Ghostty"}),
+        "x1": (f"Codex {labels['primary']}", {"ChatGPT"}),
+        "x2": (f"Codex {labels['secondary']}", {"ChatGPT"}),
+        "ag": ("Antigravity", {"Antigravity", "iTerm2", "Ghostty"}),
+    }
+    front: str | None = None
+    new_prev: dict[str, Any] = {}
+    for key in AGENTS:
+        cur = activities[key]
+        cur_state = cur.get("state") or "idle"
+        old = prev.get(key) if isinstance(prev.get(key), dict) else {}
+        old_state = old.get("state") or "idle"
+        started_at = cur.get("started_at") or old.get("started_at")
+
+        if cur_state == "waiting" and old_state != "waiting":
+            if front is None:
+                front = frontmost_app_name()
+            nice, quiet_apps = app_names[key]
+            if front not in quiet_apps:
+                proj = f" ({cur['project']})" if cur.get("project") else ""
+                send_notification(key, f"{nice} needs your input", f"Waiting for approval / answer{proj}")
+        elif old_state == "working" and cur_state == "idle" and old.get("started_at"):
+            dur = now - float(old["started_at"])
+            if dur >= LONG_RUN_NOTIFY_SEC:
+                if front is None:
+                    front = frontmost_app_name()
+                nice, quiet_apps = app_names[key]
+                if front not in quiet_apps:
+                    proj = f" · {old['project']}" if old.get("project") else ""
+                    send_notification(key, f"{nice} finished", f"Completed in {format_duration(dur)}{proj}")
+
+        new_prev[key] = {
+            "state": cur_state,
+            "started_at": started_at if cur_state in ("working", "waiting") else None,
+            "project": cur.get("project") or old.get("project") or "",
+        }
+    try:
+        atomic_write_json(NOTIFY_FILE, new_prev)
+    except OSError:
+        pass
+
+
+# ── SketchyBar rendering ─────────────────────────────────────────────────────
+def popup_is_open() -> bool:
+    sb = shutil.which("sketchybar") or "/opt/homebrew/bin/sketchybar"
+    try:
+        out = subprocess.run(
+            [sb, "--query", "ai_x1"],
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        ).stdout
+        data = json.loads(out)
+        return str((data.get("popup") or {}).get("drawing", "off")).lower() in ("on", "true")
+    except (OSError, ValueError):
+        return False
+
+
+def render(force: bool = False, footer_override: str | None = None) -> None:
+    now = time.time()
+    cache = read_json(USAGE_FILE, {}) or {}
+    quotas = cache.get("agents") if isinstance(cache, dict) else {}
+    if not isinstance(quotas, dict):
+        quotas = {}
+
+    running = detect_running_apps()
+    activities = collect_activities(running, now)
+    labels = read_codex_labels()
+    active_codex = read_codex_active()
+    check_and_notify(activities, labels, now)
+
+    titles = {
+        "cl": "  Claude",
+        "x1": ("▸ " if active_codex == "primary" else "  ") + f"Codex {labels['primary']}",
+        "x2": ("▸ " if active_codex == "secondary" else "  ") + f"Codex {labels['secondary']}",
+        "ag": "  Antigravity",
+    }
+
+    sb_args: list[str] = []
+    sig_parts: list[str] = []
+
+    for key in AGENTS:
+        color, main_label, meta_label = build_agent_rows(
+            key, titles[key], running[key], activities[key], quotas.get(key), now
+        )
+        bar_item = f"ai_{key}"
+        pop_item = f"ai.popup.{key}"
+        meta_item = f"ai.popup.{key}_meta"
+        sb_args.extend(["--set", bar_item, f"icon.color={color}"])
+        sb_args.extend(["--set", pop_item, "icon=●", f"icon.color={color}", f"label={main_label}"])
+        if meta_label:
+            sb_args.extend(["--set", meta_item, "drawing=on", f"label={meta_label}"])
+        else:
+            sb_args.extend(["--set", meta_item, "drawing=off"])
+        sig_parts.extend([key, color, main_label, meta_label or ""])
+
+    fetched_at = cache.get("fetched_at")
+    if footer_override:
+        footer = footer_override
+    elif fetched_at:
+        age = max(0, int(now - float(fetched_at)))
+        age_str = "just now" if age < 60 else f"{age // 60}m ago"
+        footer = f"↻ Refresh  ·  updated {age_str}"
+    else:
+        footer = "↻ Refresh  ·  fetching…"
+
+    sb_args.extend(["--set", "ai.popup.footer", f"label={footer}"])
+
+    # Skip redundant sketchybar IPC if nothing visible changed while popup is closed
+    if not force:
+        sig = hashlib.sha1("\x1f".join(sig_parts).encode("utf-8")).hexdigest()
+        old_sig = ""
+        try:
+            with open(SIG_FILE, "r", encoding="utf-8") as f:
+                old_sig = f.read().strip()
+        except OSError:
+            pass
+        if sig == old_sig and not popup_is_open():
+            return
+        ensure_cache_dir()
+        try:
+            with open(SIG_FILE, "w", encoding="utf-8") as f:
+                f.write(sig)
+        except OSError:
+            pass
+
+    sb = shutil.which("sketchybar") or "/opt/homebrew/bin/sketchybar"
+    subprocess.run([sb, *sb_args], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def spawn_background_fetch(force: bool = False) -> None:
+    cmd = [sys.executable, os.path.abspath(__file__), "fetch"]
+    if force:
+        cmd.append("--force")
+    subprocess.Popen(
+        cmd,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+
+
+def needs_refresh(cache: dict[str, Any], ttl: int, now: float) -> bool:
+    fetched = cache.get("fetched_at")
+    if not fetched or (now - float(fetched)) >= ttl:
+        return True
+    # Also refresh promptly if any cached window just crossed its reset time
+    agents = cache.get("agents") or {}
+    if isinstance(agents, dict):
+        for q in agents.values():
+            if not isinstance(q, dict) or not q.get("ok"):
+                continue
+            for wk in ("w5", "w7"):
+                w = q.get(wk)
+                if isinstance(w, dict) and w.get("resets_at") is not None:
+                    if float(w["resets_at"]) <= now and float(fetched) < float(w["resets_at"]):
+                        return True
+    return False
+
+
+def cmd_tick() -> None:
+    now = time.time()
+    cache = read_json(USAGE_FILE, {}) or {}
+    if needs_refresh(cache, CACHE_TTL, now):
+        spawn_background_fetch(force=False)
+    render(force=False)
+
+
+def cmd_hook(agent: str, state: str) -> None:
+    if agent not in ("claude", "agy") or state not in ("working", "waiting", "idle"):
+        return
+    now = time.time()
+    payload: dict[str, Any] = {}
+    try:
+        if not sys.stdin.isatty():
+            raw = sys.stdin.read().strip()
+            if raw:
+                payload = json.loads(raw)
+    except Exception:
+        payload = {}
+
+    sid = str(
+        payload.get("rootConversationId")
+        or payload.get("conversationId")
+        or payload.get("session_id")
+        or "default"
+    )
+    cwd = str(payload.get("cwd") or "")
+    if not cwd and isinstance(payload.get("workspacePaths"), list) and payload["workspacePaths"]:
+        cwd = str(payload["workspacePaths"][0])
+
+    path = os.path.join(CACHE_DIR, f"hooks.{agent}.json")
+    data = read_json(path, {}) or {}
+    sessions = data.get("sessions") if isinstance(data, dict) and isinstance(data.get("sessions"), dict) else {}
+
+    if state == "idle":
+        sessions.pop(sid, None)
+    else:
+        existing = sessions.get(sid) if isinstance(sessions.get(sid), dict) else {}
+        sessions[sid] = {
+            "state": state,
+            "started_at": float(existing.get("started_at") or now),
+            "updated_at": now,
+            "cwd": cwd or existing.get("cwd") or "",
+        }
+
+    try:
+        atomic_write_json(path, {"sessions": sessions})
+    except OSError:
+        return
+
+    # If a turn just finished, trigger an immediate bar update (+ quota refresh if > 30 s old)
+    sb = shutil.which("sketchybar") or "/opt/homebrew/bin/sketchybar"
+    try:
+        subprocess.Popen(
+            [sb, "--trigger", "ai_status"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except OSError:
+        pass
+    if state == "idle":
+        cache = read_json(USAGE_FILE, {}) or {}
+        if needs_refresh(cache, 30, now):
+            spawn_background_fetch(force=True)
+
+
+def cmd_click(action: str) -> None:
+    sb = shutil.which("sketchybar") or "/opt/homebrew/bin/sketchybar"
+    if action == "close":
+        if popup_is_open():
+            subprocess.run([sb, "--set", "ai_x1", "popup.drawing=off"], check=False)
+        return
+
+    if action == "toggle":
+        was_open = popup_is_open()
+        if was_open:
+            subprocess.run([sb, "--set", "ai_x1", "popup.drawing=off"], check=False)
+        else:
+            render(force=True)
+            subprocess.run([sb, "--set", "ai_x1", "popup.drawing=on"], check=False)
+            cache = read_json(USAGE_FILE, {}) or {}
+            if needs_refresh(cache, POPUP_REFRESH_TTL, time.time()):
+                spawn_background_fetch(force=True)
+        return
+
+    if action == "refresh":
+        render(force=True, footer_override="↻ Refreshing…")
+        spawn_background_fetch(force=True)
+        return
+
+    # Row actions: close popup first, then focus / switch
+    subprocess.run([sb, "--set", "ai_x1", "popup.drawing=off"], check=False)
+    if action == "claude":
+        subprocess.Popen([os.path.join(HOME, "bin", "open_or_focus"), "Claude"], start_new_session=True)
+    elif action == "ag":
+        subprocess.Popen([os.path.join(HOME, "bin", "open_or_focus"), "Antigravity"], start_new_session=True)
+    elif action == "x1":
+        subprocess.Popen([os.path.join(HOME, "bin", "chatgpt_switch"), "primary"], start_new_session=True)
+    elif action == "x2":
+        subprocess.Popen([os.path.join(HOME, "bin", "chatgpt_switch"), "secondary"], start_new_session=True)
+
+
+def cmd_status() -> None:
+    now = time.time()
+    cache = read_json(USAGE_FILE, {}) or {}
+    quotas = cache.get("agents") if isinstance(cache, dict) else {}
+    if not isinstance(quotas, dict):
+        quotas = {}
+    running = detect_running_apps()
+    activities = collect_activities(running, now)
+    labels = read_codex_labels()
+    active_codex = read_codex_active()
+    titles = {
+        "cl": "  Claude",
+        "x1": ("▸ " if active_codex == "primary" else "  ") + f"Codex {labels['primary']}",
+        "x2": ("▸ " if active_codex == "secondary" else "  ") + f"Codex {labels['secondary']}",
+        "ag": "  Antigravity",
+    }
+    color_names = {
+        COLOR_ALERT: "RED",
+        COLOR_WARN: "YELLOW",
+        COLOR_WORKING: "BLUE",
+        COLOR_IDLE: "GREY",
+        COLOR_DIM: "DARK",
+    }
+    for key in AGENTS:
+        color, main, meta = build_agent_rows(key, titles[key], running[key], activities[key], quotas.get(key), now)
+        print(f"[{color_names.get(color, color):<6}] {main}")
+        if meta:
+            print(f"         {meta}")
+    fetched = cache.get("fetched_at")
+    if fetched:
+        print(f"cache age: {int(now - float(fetched))}s ({USAGE_FILE})")
+    else:
+        print("cache: empty (run `ai_usage fetch --force --no-bar`)")
+
+
+# ── Hook installer / uninstaller (idempotent, preserves existing hooks) ──────
+def is_our_hook_command(cmd: Any) -> bool:
+    s = str(cmd or "")
+    return "/bin/ai_usage" in s and " hook " in s
+
+
+def install_hooks() -> None:
+    bin_path = os.path.join(HOME, "bin", "ai_usage")
+
+    # 1. Antigravity global hooks (~/.gemini/config/hooks.json)
+    ag_path = os.path.join(HOME, ".gemini", "config", "hooks.json")
+    os.makedirs(os.path.dirname(ag_path), exist_ok=True)
+    ag_data = read_json(ag_path, {})
+    if not isinstance(ag_data, dict):
+        ag_data = {}
+    ag_data["ai-bar"] = {
+        "PreInvocation": [
+            {"type": "command", "command": f"{bin_path} hook agy working", "timeout": 5}
+        ],
+        "PreToolUse": [
+            {
+                "matcher": "ask_question",
+                "hooks": [{"type": "command", "command": f"{bin_path} hook agy waiting", "timeout": 5}],
+            }
+        ],
+        "PostToolUse": [
+            {
+                "matcher": ".*",
+                "hooks": [{"type": "command", "command": f"{bin_path} hook agy working", "timeout": 5}],
+            }
+        ],
+        "Stop": [
+            {"type": "command", "command": f"{bin_path} hook agy idle", "timeout": 5}
+        ],
+    }
+    atomic_write_json(ag_path, ag_data, indent=2)
+    print(f"updated {ag_path}")
+
+    # 2. Claude Code hooks (~/.claude/settings.json — append without touching existing hooks)
+    cl_path = os.path.join(HOME, ".claude", "settings.json")
+    os.makedirs(os.path.dirname(cl_path), exist_ok=True)
+    cl_data = read_json(cl_path, {})
+    if not isinstance(cl_data, dict):
+        cl_data = {}
+    hooks = cl_data.setdefault("hooks", {})
+    if not isinstance(hooks, dict):
+        hooks = {}
+        cl_data["hooks"] = hooks
+
+    mapping = {
+        "UserPromptSubmit": "working",
+        "PostToolUse": "working",
+        "PermissionRequest": "waiting",
+        "Notification": "waiting",
+        "Stop": "idle",
+        "StopFailure": "idle",
+        "SessionEnd": "idle",
+    }
+    for event, state in mapping.items():
+        entries = hooks.setdefault(event, [])
+        if not isinstance(entries, list):
+            entries = []
+            hooks[event] = entries
+        # Remove any previous ai_usage entry first for idempotency
+        entries[:] = [
+            e
+            for e in entries
+            if not (
+                isinstance(e, dict)
+                and any(
+                    isinstance(h, dict) and is_our_hook_command(h.get("command"))
+                    for h in (e.get("hooks") or [])
+                )
+            )
+        ]
+        entries.append(
+            {"hooks": [{"type": "command", "command": f'"{bin_path}" hook claude {state}', "timeout": 5}]}
+        )
+    atomic_write_json(cl_path, cl_data, indent=2)
+    print(f"updated {cl_path}")
+
+
+def uninstall_hooks() -> None:
+    # 1. Antigravity
+    ag_path = os.path.join(HOME, ".gemini", "config", "hooks.json")
+    ag_data = read_json(ag_path)
+    if isinstance(ag_data, dict) and "ai-bar" in ag_data:
+        ag_data.pop("ai-bar", None)
+        if ag_data:
+            atomic_write_json(ag_path, ag_data, indent=2)
+            print(f"removed ai-bar from {ag_path}")
+        else:
+            os.unlink(ag_path)
+            print(f"removed empty {ag_path}")
+
+    # 2. Claude Code
+    cl_path = os.path.join(HOME, ".claude", "settings.json")
+    cl_data = read_json(cl_path)
+    if isinstance(cl_data, dict) and isinstance(cl_data.get("hooks"), dict):
+        changed = False
+        for event in list(cl_data["hooks"].keys()):
+            entries = cl_data["hooks"][event]
+            if not isinstance(entries, list):
+                continue
+            filtered = [
+                e
+                for e in entries
+                if not (
+                    isinstance(e, dict)
+                    and any(
+                        isinstance(h, dict) and is_our_hook_command(h.get("command"))
+                        for h in (e.get("hooks") or [])
+                    )
+                )
+            ]
+            if len(filtered) != len(entries):
+                cl_data["hooks"][event] = filtered
+                changed = True
+        if changed:
+            atomic_write_json(cl_path, cl_data, indent=2)
+            print(f"removed ai_usage hooks from {cl_path}")
+
+
+# ── Offline unit tests (--self-test) ─────────────────────────────────────────
+def run_self_test() -> None:
+    now = 1_800_000_000.0
+    passed = 0
+
+    def check(cond: bool, msg: str) -> None:
+        nonlocal passed
+        if not cond:
+            raise AssertionError(f"FAIL: {msg}")
+        passed += 1
+
+    # 1. Codex parser (healthy + depleted)
+    codex_ok = parse_codex_ratelimits(
+        {
+            "id": 2,
+            "result": {
+                "ordinaryUsageAllowed": True,
+                "rateLimits": {
+                    "primary": {"usedPercent": 0, "windowDurationMins": 300, "resetsAt": int(now + 7200)},
+                    "secondary": {"usedPercent": 99, "windowDurationMins": 10080, "resetsAt": int(now + 172800)},
+                    "planType": "team",
+                },
+                "rateLimitResetCredits": {"availableCount": 2, "credits": []},
+            },
+        },
+        now,
+    )
+    check(codex_ok["ok"] and codex_ok["w5"]["left"] == 100 and codex_ok["w7"]["left"] == 1, "codex primary parse")
+    check(codex_ok["banked_resets"] == 2, "codex banked resets")
+    check(not is_limit_reached(codex_ok, now), "codex primary not depleted")
+
+    codex_zero = parse_codex_ratelimits(
+        {
+            "id": 2,
+            "result": {
+                "ordinaryUsageAllowed": False,
+                "rateLimits": {
+                    "primary": {"usedPercent": 100, "windowDurationMins": 300, "resetsAt": int(now + 3600)},
+                    "secondary": {"usedPercent": 31, "windowDurationMins": 10080, "resetsAt": int(now + 400000)},
+                },
+            },
+        },
+        now,
+    )
+    check(codex_zero["ok"] and codex_zero["w5"]["left"] == 0 and codex_zero["w7"]["left"] == 69, "codex secondary parse")
+    check(is_limit_reached(codex_zero, now), "codex secondary limit reached")
+
+    # 2. Expired reset window should not stay falsely red
+    codex_expired = parse_codex_ratelimits(
+        {
+            "id": 2,
+            "result": {
+                "ordinaryUsageAllowed": False,
+                "rateLimits": {
+                    "primary": {"usedPercent": 100, "windowDurationMins": 300, "resetsAt": int(now - 60)},
+                    "secondary": {"usedPercent": 31, "windowDurationMins": 10080, "resetsAt": int(now - 10)},
+                },
+            },
+        },
+        now,
+    )
+    check(not is_limit_reached(codex_expired, now), "expired window clears red")
+
+    # 3. Claude parser (signed out vs signed in + Opus sub-window)
+    cl_out = parse_claude_control_response(
+        {"type": "control_response", "response": {"subtype": "success", "response": {"rate_limits_available": False}}},
+        now,
+    )
+    check(not cl_out["ok"] and cl_out["error"] == "not signed in", "claude signed-out parse")
+
+    cl_in = parse_claude_control_response(
+        {
+            "type": "control_response",
+            "response": {
+                "subtype": "success",
+                "response": {
+                    "rate_limits_available": True,
+                    "subscription_type": "max",
+                    "rate_limits": {
+                        "five_hour": {"utilization": 18.4, "resets_at": "2027-01-16T00:00:00Z"},
+                        "seven_day": {"utilization": 100.0, "resets_at": "2027-01-20T00:00:00Z"},
+                        "seven_day_opus": {"utilization": 40.0, "resets_at": "2027-01-20T00:00:00Z"},
+                    },
+                },
+            },
+        },
+        now,
+    )
+    check(cl_in["ok"] and cl_in["w5"]["left"] == 82 and cl_in["w7"]["left"] == 0, "claude signed-in parse")
+    check(len(cl_in["extra_windows"]) == 1 and cl_in["extra_windows"][0]["left"] == 60, "claude opus sub-window")
+    check(is_limit_reached(cl_in, now), "claude 7d limit reached")
+
+    # 4. Antigravity parser (Gemini + 3P pool)
+    ag_ok = parse_agy_usage(
+        {
+            "status": "SUCCESS",
+            "command": {
+                "data": {
+                    "groups": [
+                        {
+                            "name": "Gemini Models",
+                            "buckets": [
+                                {"id": "gemini-weekly", "window": "weekly", "remaining_fraction": 0.948, "reset_time": "2027-01-20T00:00:00Z"},
+                                {"id": "gemini-5h", "window": "5h", "remaining_fraction": 0.816, "reset_time": "2027-01-15T12:00:00Z"},
+                            ],
+                        },
+                        {
+                            "name": "Claude and GPT models",
+                            "buckets": [
+                                {"id": "3p-weekly", "window": "weekly", "remaining_fraction": 1.0},
+                                {"id": "3p-5h", "window": "5h", "remaining_fraction": 0.75},
+                            ],
+                        },
+                    ]
+                }
+            },
+        },
+        now,
+    )
+    check(ag_ok["ok"] and ag_ok["w5"]["left"] == 82 and ag_ok["w7"]["left"] == 95, "agy gemini parse")
+    check(ag_ok["third_party"]["w5"]["left"] == 75 and ag_ok["third_party"]["w7"]["left"] == 100, "agy 3p parse")
+
+    # 5. Colour priority (red overrides closed; yellow > blue > grey > dark-grey)
+    check(bar_color_for(False, {"state": "idle"}, codex_zero, now) == COLOR_ALERT, "red overrides closed")
+    check(bar_color_for(True, {"state": "working"}, codex_zero, now) == COLOR_ALERT, "red overrides working")
+    check(bar_color_for(True, {"state": "waiting"}, codex_ok, now) == COLOR_WARN, "yellow for waiting")
+    check(bar_color_for(True, {"state": "working"}, codex_ok, now) == COLOR_WORKING, "blue for working")
+    check(bar_color_for(True, {"state": "idle"}, codex_ok, now) == COLOR_IDLE, "grey for open idle")
+    check(bar_color_for(False, {"state": "idle"}, codex_ok, now) == COLOR_DIM, "dark-grey for closed")
+
+    # 6. Pace warning
+    fast_win = {"left": 50, "resets_at": now + 14400, "mins": 300}  # 50% used in 20% of 5h window (2.5x)
+    slow_win = {"left": 85, "resets_at": now + 10800, "mins": 300}  # 15% used in 40% of 5h window
+    check(compute_pace_fast(fast_win, now), "pace detects fast burn")
+    check(not compute_pace_fast(slow_win, now), "pace ignores slow burn")
+
+    # 7. Codex JSONL tail turn tracking
+    sample_open = [
+        json.dumps({"type": "session_meta", "payload": {"cwd": "/Users/q/.config"}}).encode(),
+        json.dumps({"timestamp": now - 30, "type": "event_msg", "payload": {"type": "task_started"}}).encode(),
+    ]
+    sample_done = sample_open + [
+        json.dumps({"timestamp": now - 5, "type": "event_msg", "payload": {"type": "task_complete"}}).encode(),
+    ]
+    r_open = parse_codex_session_tail(sample_open, now - 10, now)
+    r_done = parse_codex_session_tail(sample_done, now - 5, now)
+    r_stale = parse_codex_session_tail(sample_open, now - 900, now)
+    check(r_open["state"] == "working" and r_open["project"] == ".config", "codex tail open turn")
+    check(r_done["state"] == "idle", "codex tail completed turn")
+    check(r_stale["state"] == "idle", "codex tail stale guard")
+
+    print(f"ai_usage self-test: {passed}/{passed} passed")
+
+
+def main() -> None:
+    args = sys.argv[1:]
+    if not args or args[0] == "tick":
+        cmd_tick()
+    elif args[0] == "wake":
+        spawn_background_fetch(force=True)
+    elif args[0] == "fetch":
+        fetch_all(force="--force" in args, update_bar="--no-bar" not in args)
+    elif args[0] == "render":
+        render(force="--force" in args)
+    elif args[0] == "hook" and len(args) >= 3:
+        cmd_hook(args[1], args[2])
+    elif args[0] == "click" and len(args) >= 2:
+        cmd_click(args[1])
+    elif args[0] == "status":
+        cmd_status()
+    elif args[0] == "install-hooks":
+        install_hooks()
+    elif args[0] == "uninstall-hooks":
+        uninstall_hooks()
+    elif args[0] == "--self-test":
+        run_self_test()
+    else:
+        sys.exit("usage: ai_usage tick|fetch|render|hook|click|status|install-hooks|uninstall-hooks|--self-test")
+
+
+if __name__ == "__main__":
+    main()
