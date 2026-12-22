@@ -46,7 +46,9 @@ COLOR_IDLE = "0xff9a9a9a"
 COLOR_DIM = "0xff4e4e4e"
 COLOR_WORKING = "0xff4da6ff"
 COLOR_WARN = "0xfffdbc40"
-COLOR_ALERT = "0xfffc5753"
+COLOR_LOW = "0xffff9500"   # 5% < left <= 10% (orange)
+COLOR_CRIT = "0xffd45500"  # 0% < left <= 5% (dark-orange)
+COLOR_ALERT = "0xfffc5753" # 0% limit reached (red)
 COLOR_WHITE = "0xffffffff"
 
 # Popup geometry (Chivo Mono 16.0 = 9.60 px/char, 13.5 = 8.10 px/char)
@@ -885,18 +887,74 @@ def compute_pace_fast(win: dict[str, Any] | None, now: float) -> bool:
     return (used_frac / elapsed_frac) >= 1.4
 
 
+def window_tier(win: dict[str, Any] | None, now: float) -> int:
+    """Return quota severity tier for an active window:
+    3 = 0% (red), 2 = 0% < left <= 5% (dark-orange), 1 = 5% < left <= 10% (orange), 0 = healthy.
+    """
+    if not window_active(win, now):
+        return 0
+    assert win is not None
+    left = int(win["left"])
+    if left <= 0:
+        return 3
+    if left <= 5:
+        return 2
+    if left <= 10:
+        return 1
+    return 0
+
+
+def quota_status(quota: dict[str, Any] | None, now: float) -> tuple[int, str | None, bool]:
+    """Return (tier, tier_color, weekly_underline) for an agent's quota.
+    weekly_underline is True when the weekly (7d) window is at the worst active tier (>= 1).
+    """
+    if not isinstance(quota, dict) or not quota.get("ok"):
+        return 0, None, False
+    t5 = window_tier(quota.get("w5"), now)
+    t7 = window_tier(quota.get("w7"), now)
+    if is_limit_reached(quota, now) and max(t5, t7) < 3:
+        w5, w7 = quota.get("w5"), quota.get("w7")
+        w7_act = window_active(w7, now)
+        w5_act = window_active(w5, now)
+        if w7_act and (not w5_act or int(w7["left"]) <= int(w5["left"])):
+            t7 = 3
+        else:
+            t5 = 3
+    worst = max(t5, t7)
+    if worst == 0:
+        return 0, None, False
+    colors = {3: COLOR_ALERT, 2: COLOR_CRIT, 1: COLOR_LOW}
+    return worst, colors[worst], (t7 == worst)
+
+
 def bar_color_for(is_open: bool, activity: dict[str, Any], quota: dict[str, Any] | None, now: float) -> str:
-    # Priority: red (limit reached, overrides even closed) > yellow (waiting) > blue (working) > grey (open idle) > dark-grey (closed)
-    if is_limit_reached(quota, now):
-        return COLOR_ALERT
+    # Priority: red (0%, overrides all) > yellow (waiting) > blue (working)
+    #         > dark-orange (0%<X<=5%) > orange (5%<X<=10%) > grey (open idle) > dark-grey (closed)
+    tier, tier_color, _weekly = quota_status(quota, now)
+    if tier == 3 and tier_color:
+        return tier_color
     st = activity.get("state") or "idle"
     if st == "waiting":
         return COLOR_WARN
     if st == "working":
         return COLOR_WORKING
+    if tier in (1, 2) and tier_color:
+        return tier_color
     if is_open:
         return COLOR_IDLE
     return COLOR_DIM
+
+
+def bar_line_for(quota: dict[str, Any] | None, now: float) -> tuple[str, str, int]:
+    """Return (drawing, color, y_offset) for the 2 px bar line:
+    strikethrough (y=0) for no_sub, underline (y=-10) for weekly low/depleted limit, else off.
+    """
+    if is_no_sub(quota):
+        return "on", COLOR_DIM, 0
+    tier, tier_color, weekly = quota_status(quota, now)
+    if tier >= 1 and weekly and tier_color:
+        return "on", tier_color, -10
+    return "off", COLOR_DIM, 0
 
 
 def format_reset(resets_at: float | None, now: float) -> str:
@@ -1153,7 +1211,7 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
         color, label_color, main_label, meta_label, meta_color = build_agent_rows(
             key, titles[key], running[key], activities[key], q, now, col1=col1
         )
-        strike = is_no_sub(q)
+        line_draw, line_color, line_y = bar_line_for(q, now)
         bar_item = f"ai_{key}"
         pop_item = f"ai.popup.{key}"
         meta_item = f"ai.popup.{key}_meta"
@@ -1162,7 +1220,9 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
                 "--set",
                 bar_item,
                 f"icon.color={color}",
-                f"background.drawing={'on' if strike else 'off'}",
+                f"background.drawing={line_draw}",
+                f"background.color={line_color}",
+                f"background.y_offset={line_y}",
             ]
         )
         sb_args.extend(
@@ -1189,7 +1249,9 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
             max_right_px = max(max_right_px, POPUP_TEXT_X + len(meta_label) * POPUP_META_CHAR_PX)
         else:
             sb_args.extend(["--set", meta_item, "drawing=off"])
-        sig_parts.extend([key, color, label_color, "S" if strike else "", main_label, meta_label or "", meta_color])
+        sig_parts.extend(
+            [key, color, label_color, f"{line_draw}:{line_color}:{line_y}", main_label, meta_label or "", meta_color]
+        )
 
     fetched_at = cache.get("fetched_at")
     if footer_override:
@@ -1391,6 +1453,8 @@ def cmd_status() -> None:
     col1 = popup_col1_width(titles, agents)
     color_names = {
         COLOR_ALERT: "RED",
+        COLOR_CRIT: "D-ORNG",
+        COLOR_LOW: "ORANGE",
         COLOR_WARN: "YELLOW",
         COLOR_WORKING: "BLUE",
         COLOR_IDLE: "GREY",
@@ -1402,8 +1466,14 @@ def cmd_status() -> None:
         color, _lc, main, meta, _mc = build_agent_rows(
             key, titles[key], running[key], activities[key], q, now, col1=col1
         )
-        strike = " STRK" if is_no_sub(q) else "     "
-        print(f"[{color_names.get(color, color):<6}{strike}] {main}")
+        line_draw, _lcol, line_y = bar_line_for(q, now)
+        if line_draw == "on" and line_y == 0:
+            deco = " STRK"
+        elif line_draw == "on" and line_y < 0:
+            deco = " UNDL"
+        else:
+            deco = "     "
+        print(f"[{color_names.get(color, color):<6}{deco}] {main}")
         if meta:
             print(f"              {meta}")
     fetched = cache.get("fetched_at")
@@ -1672,13 +1742,38 @@ def run_self_test() -> None:
     check(ag_ok["ok"] and ag_ok["w5"]["left"] == 82 and ag_ok["w7"]["left"] == 95, "agy gemini parse")
     check(ag_ok["third_party"]["w5"]["left"] == 75 and ag_ok["third_party"]["w7"]["left"] == 100, "agy 3p parse")
 
-    # 5. Colour priority (red overrides closed; yellow > blue > grey > dark-grey)
+    # 5. Colour priority & weekly underline
+    healthy_q = {"ok": True, "w5": {"left": 80, "resets_at": now + 3600}, "w7": {"left": 50, "resets_at": now + 86400}}
+    w5_orange = {"ok": True, "w5": {"left": 10, "resets_at": now + 3600}, "w7": {"left": 50, "resets_at": now + 86400}}
+    w5_crit = {"ok": True, "w5": {"left": 5, "resets_at": now + 3600}, "w7": {"left": 50, "resets_at": now + 86400}}
+    w7_orange = {"ok": True, "w5": {"left": 100, "resets_at": now + 3600}, "w7": {"left": 6, "resets_at": now + 86400}}
+    w7_crit = {"ok": True, "w5": {"left": 100, "resets_at": now + 3600}, "w7": {"left": 1, "resets_at": now + 86400}}
+    w7_zero = {"ok": True, "w5": {"left": 100, "resets_at": now + 3600}, "w7": {"left": 0, "resets_at": now + 86400}}
+    both_zero = {"ok": True, "w5": {"left": 0, "resets_at": now + 3600}, "w7": {"left": 0, "resets_at": now + 86400}}
+    w5_zero_w7_crit = {"ok": True, "w5": {"left": 0, "resets_at": now + 3600}, "w7": {"left": 3, "resets_at": now + 86400}}
+
     check(bar_color_for(False, {"state": "idle"}, codex_zero, now) == COLOR_ALERT, "red overrides closed")
     check(bar_color_for(True, {"state": "working"}, codex_zero, now) == COLOR_ALERT, "red overrides working")
-    check(bar_color_for(True, {"state": "waiting"}, codex_ok, now) == COLOR_WARN, "yellow for waiting")
-    check(bar_color_for(True, {"state": "working"}, codex_ok, now) == COLOR_WORKING, "blue for working")
-    check(bar_color_for(True, {"state": "idle"}, codex_ok, now) == COLOR_IDLE, "grey for open idle")
-    check(bar_color_for(False, {"state": "idle"}, codex_ok, now) == COLOR_DIM, "dark-grey for closed")
+    check(bar_color_for(True, {"state": "waiting"}, healthy_q, now) == COLOR_WARN, "yellow for waiting")
+    check(bar_color_for(True, {"state": "working"}, healthy_q, now) == COLOR_WORKING, "blue for working")
+    check(bar_color_for(True, {"state": "working"}, w7_crit, now) == COLOR_WORKING, "working stays blue above 0%")
+    check(bar_color_for(False, {"state": "idle"}, w7_crit, now) == COLOR_CRIT, "dark-orange for 0%<X<=5% even closed")
+    check(bar_color_for(True, {"state": "idle"}, w5_crit, now) == COLOR_CRIT, "dark-orange boundary 5%")
+    check(bar_color_for(False, {"state": "idle"}, w5_orange, now) == COLOR_LOW, "orange boundary 10%")
+    check(bar_color_for(True, {"state": "idle"}, w7_orange, now) == COLOR_LOW, "orange boundary 6%")
+    check(bar_color_for(True, {"state": "idle"}, healthy_q, now) == COLOR_IDLE, "grey for open idle")
+    check(bar_color_for(False, {"state": "idle"}, healthy_q, now) == COLOR_DIM, "dark-grey for closed")
+
+    check(bar_line_for(cl_out, now) == ("on", COLOR_DIM, 0), "no_sub strikethrough")
+    check(bar_line_for(codex_zero, now)[0] == "off", "5h red not underlined")
+    check(bar_line_for(w5_orange, now)[0] == "off", "5h orange not underlined")
+    check(bar_line_for(w5_crit, now)[0] == "off", "5h dark-orange not underlined")
+    check(bar_line_for(w7_orange, now) == ("on", COLOR_LOW, -10), "7d orange underlined")
+    check(bar_line_for(w7_crit, now) == ("on", COLOR_CRIT, -10), "7d dark-orange underlined")
+    check(bar_line_for(w7_zero, now) == ("on", COLOR_ALERT, -10), "7d red underlined")
+    check(bar_line_for(both_zero, now) == ("on", COLOR_ALERT, -10), "both 0% underlined (weekly hit)")
+    check(bar_line_for(w5_zero_w7_crit, now)[0] == "off", "5h red outranks 7d crit -> not underlined")
+    check(bar_line_for(healthy_q, now)[0] == "off", "healthy has no line")
 
     # 6. Pace warning
     fast_win = {"left": 50, "resets_at": now + 14400, "mins": 300}  # 50% used in 20% of 5h window (2.5x)

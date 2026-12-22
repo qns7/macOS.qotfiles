@@ -83,7 +83,8 @@ COLOR_TEXT=0xffc7c7c7     # normal text / "on"
 COLOR_IDLE=0xff9a9a9a     # open and idle / done (softer than COLOR_TEXT, brighter than COLOR_DIM)
 COLOR_DIM=0xff4e4e4e      # off, inactive, separators
 COLOR_WORKING=0xff4da6ff  # AI agent actively working (blue)
-COLOR_ACTIVE=0xffff9500   # running, highlighted (orange)
+COLOR_ACTIVE=0xffff9500   # running, highlighted (orange; also AI 5%<left<=10%)
+COLOR_CRIT=0xffd45500     # AI low-quota critical (dark-orange, 0%<left<=5%)
 COLOR_WARN=0xfffdbc40     # warning / waiting on input (Apple yellow)
 COLOR_ALERT=0xfffc5753    # alert / usage limit reached (Apple red)
 COLOR_WHITE=0xffffffff    # emphasis

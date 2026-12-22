@@ -8,13 +8,16 @@
 #   C:1:2:G _ ✉
 #
 # Colours (independent per agent):
-#   blue      working
-#   yellow    waiting on your input / approval
-#   mid-grey  app open, idle / done
-#   dark-grey app closed
-#   red       5h and/or 7d limit reached (overrides even closed)
-# Strikethrough (2 px line like VPN) appears automatically when an account has
-# no active CLI subscription and clears on its own if signed in later.
+#   red          5h and/or 7d limit reached (0%, overrides even working/closed)
+#   yellow       waiting on your input / approval
+#   blue         working
+#   dark-orange  0% < left <= 5% (overrides idle/closed)
+#   orange       5% < left <= 10% (overrides idle/closed)
+#   mid-grey     app open, idle / done
+#   dark-grey    app closed
+# Line decoration (2 px bar):
+#   underline (y_offset=-10)      weekly (7d) window is the low / depleted limit
+#   strikethrough (y_offset=0)    account has no active CLI subscription (like VPN)
 
 # shellcheck disable=SC2206  # intentional word split of space-separated AI_BAR_AGENTS
 _AI_AGENTS=(${AI_BAR_AGENTS:-cl x1 x2 ag})
