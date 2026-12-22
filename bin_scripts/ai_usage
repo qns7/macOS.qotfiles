@@ -1013,9 +1013,11 @@ def bar_color_for(is_open: bool, activity: dict[str, Any], quota: dict[str, Any]
     return COLOR_DIM
 
 
-def bar_font_style_for(quota: dict[str, Any] | None) -> str:
-    """Bold for accounts with an active sub/quota, Regular for free / no sub."""
-    return "Regular" if is_no_sub(quota) else "Bold"
+def bar_font_style_for(is_open: bool, quota: dict[str, Any] | None) -> str:
+    """Bold when the app is open with an active sub/quota; Regular when closed or free/no-sub."""
+    if not is_open or is_no_sub(quota):
+        return "Regular"
+    return "Bold"
 
 
 def bar_line_for(quota: dict[str, Any] | None, now: float) -> tuple[str, str, int]:
@@ -1225,7 +1227,7 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
         color, label_color, main_label, meta_label, meta_color = build_agent_rows(
             key, titles[key], running[key], activities[key], q, now, col1=col1
         )
-        font_style = bar_font_style_for(q)
+        font_style = bar_font_style_for(running[key], q)
         line_draw, line_color, line_y = bar_line_for(q, now)
         bar_item = f"ai_{key}"
         pop_item = f"ai.popup.{key}"
@@ -1478,11 +1480,12 @@ def cmd_status() -> None:
         color, _lc, main, meta, _mc = build_agent_rows(
             key, titles[key], running[key], activities[key], q, now, col1=col1
         )
+        font_style = bar_font_style_for(running[key], q)
         line_draw, _lcol, line_y = bar_line_for(q, now)
-        if is_no_sub(q):
-            deco = " REG "
-        elif line_draw == "on" and line_y < 0:
+        if line_draw == "on" and line_y < 0:
             deco = " UNDL"
+        elif font_style == "Regular":
+            deco = " REG "
         else:
             deco = "     "
         print(f"[{color_names.get(color, color):<6}{deco}] {main}")
@@ -1776,9 +1779,13 @@ def run_self_test() -> None:
     check(bar_color_for(True, {"state": "idle"}, healthy_q, now) == COLOR_IDLE, "grey for open idle")
     check(bar_color_for(False, {"state": "idle"}, healthy_q, now) == COLOR_DIM, "dark-grey for closed")
 
-    check(bar_font_style_for(cl_out) == "Regular", "no_sub uses Regular weight")
-    check(bar_font_style_for(healthy_q) == "Bold", "active sub uses Bold weight")
-    check(bar_font_style_for(None) == "Bold", "unknown quota keeps Bold weight")
+    check(bar_font_style_for(True, cl_out) == "Regular", "open no_sub uses Regular weight")
+    check(bar_font_style_for(False, cl_out) == "Regular", "closed no_sub uses Regular weight")
+    check(bar_font_style_for(True, healthy_q) == "Bold", "open active sub uses Bold weight")
+    check(bar_font_style_for(False, healthy_q) == "Regular", "closed active sub defaults to Regular weight")
+    check(bar_font_style_for(False, codex_zero) == "Regular", "closed depleted defaults to Regular weight")
+    check(bar_font_style_for(True, None) == "Bold", "open unknown quota keeps Bold weight")
+    check(bar_font_style_for(False, None) == "Regular", "closed unknown quota uses Regular weight")
     check(bar_line_for(cl_out, now)[0] == "off", "no_sub has no bar line")
     check(bar_line_for(codex_zero, now)[0] == "off", "5h red not underlined")
     check(bar_line_for(w5_orange, now)[0] == "off", "5h orange not underlined")

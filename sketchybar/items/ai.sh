@@ -16,8 +16,8 @@
 #   mid-grey     app open, idle / done
 #   dark-grey    app closed
 # Weight & line decoration:
-#   Bold                         account has an active sub / quota
-#   Regular                      account has no active CLI sub (free / no sub)
+#   Bold                         app open with an active sub / quota
+#   Regular                      app closed, or free / no active CLI sub
 #   underline (2 px, y=-10)      weekly (7d) window is the low / depleted limit
 
 # shellcheck disable=SC2206  # intentional word split of space-separated AI_BAR_AGENTS
@@ -56,7 +56,7 @@ for (( _i = _AI_COUNT - 1; _i >= 0; _i-- )); do
         icon="$_glyph"
         icon.color="$COLOR_DIM"
         icon.font.family="SF Mono"
-        icon.font.style="Bold"
+        icon.font.style="Regular"
         icon.width=12
         icon.y_offset=0
         background.drawing=off

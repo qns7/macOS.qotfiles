@@ -71,9 +71,8 @@ chatgpt_save_active() {
 
 # ── AI bar agents (sketchybar/items/ai.sh, bin_scripts/ai_usage) ─────────────
 # Space-separated order shown left-to-right on the bar: cl x1 x2 ag
-# Accounts with an active sub/quota render Bold; free / no-sub accounts render
-# Regular and switch to Bold automatically if signed in later. Remove a token
-# to hide an agent completely.
+# Open accounts with an active sub/quota render Bold; closed or free/no-sub
+# accounts render Regular. Remove a token to hide an agent completely.
 : "${AI_BAR_AGENTS:=cl x1 x2 ag}"
 export AI_BAR_AGENTS
 
