@@ -105,14 +105,13 @@ done
 # popup.height=0 + transparent per-item background.height gives exact vertical
 # rhythm per row (compact meta sub-lines, crisp 1 px dividers, no 39 px gaps).
 # Labels never start with leading spaces (SketchyBar/CoreText clips right edges
-# when leading spaces sit inside a dynamically sized label); alignment uses
-# explicit icon.width and label.padding_left instead (16 + 14 + 8 = 38 px).
+# when leading spaces sit inside a dynamically sized label).
+# Fixed icon.width=30 (centered) on rows & footer puts every icon at x=15 and
+# every label (header, agent, meta, footer) flush at x=30.
 AI_POPUP_ROW=(
     icon.font="SF Mono:Medium:13.0"
-    icon.width=14
+    icon.width=30
     icon.align=center
-    icon.padding_left=16
-    icon.padding_right=8
     icon.y_offset=0
     label.font="Chivo Mono:Regular:16.0"
     label.color="$COLOR_TEXT"
@@ -130,7 +129,7 @@ AI_POPUP_META=(
     icon.drawing=off
     label.font="Chivo Mono:Regular:13.5"
     label.color=0xff8a8a8a
-    label.padding_left=38
+    label.padding_left=30
     label.padding_right=20
     label.y_offset=3
     y_offset=0
@@ -154,13 +153,13 @@ AI_POPUP_SPACER=(
 AI_POPUP_DIV=(
     icon.drawing=off
     label.drawing=off
-    padding_left=16
-    padding_right=20
-    width=470
+    width=501
     y_offset=0
     background.drawing=on
     background.color=0xff2e2e2e
     background.height=1
+    background.padding_left=12
+    background.padding_right=12
     updates=off
 )
 
@@ -171,7 +170,7 @@ sketchybar --add item ai.popup.pad_top "popup.${_AI_ANCHOR}" \
                                  label="AGENT          5H LEFT         7D LEFT" \
                                  label.font="Chivo Mono:Medium:16.0" \
                                  label.color=0xff737373 \
-                                 label.padding_left=38 \
+                                 label.padding_left=30 \
                                  label.padding_right=20 \
                                  label.y_offset=0 \
                                  y_offset=0 \
@@ -209,12 +208,10 @@ sketchybar --add item ai.popup.div_bot_gap "popup.${_AI_ANCHOR}" \
            --set ai.popup.footer icon="↻" \
                                  icon.font="SF Pro Text:Medium:15.0" \
                                  icon.color=0xff7a7a7a \
-                                 icon.width=14 \
+                                 icon.width=30 \
                                  icon.align=center \
-                                 icon.padding_left=16 \
-                                 icon.padding_right=8 \
                                  icon.y_offset=0 \
-                                 label="Refresh  ·  fetching…" \
+                                 label="Refresh · fetching…" \
                                  label.font="Chivo Mono:Regular:13.5" \
                                  label.color=0xff7a7a7a \
                                  label.padding_left=0 \
@@ -223,7 +220,7 @@ sketchybar --add item ai.popup.div_bot_gap "popup.${_AI_ANCHOR}" \
                                  y_offset=0 \
                                  background.drawing=on \
                                  background.color=0x00000000 \
-                                 background.height=30 \
+                                 background.height=32 \
                                  click_script="$PLUGIN_DIR/click_ai.sh refresh" \
                                  updates=off \
            --add item ai.popup.pad_bottom "popup.${_AI_ANCHOR}" \

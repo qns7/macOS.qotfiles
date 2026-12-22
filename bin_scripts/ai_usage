@@ -55,8 +55,8 @@ COLOR_WHITE = "0xffffffff"
 POPUP_COL2_WIDTH = 16
 POPUP_MAIN_CHAR_PX = 9.6
 POPUP_META_CHAR_PX = 8.1
-POPUP_TEXT_X = 38   # icon.padding_left (16) + icon.width (14) + icon.padding_right (8)
-POPUP_EDGE_LEFT = 16
+POPUP_TEXT_X = 30   # matches fixed icon.width=30 on rows/footer and label.padding_left=30 on header/meta
+POPUP_RIGHT_PAD = 20
 
 # ── Paths & constants ────────────────────────────────────────────────────────
 HOME = os.path.expanduser("~")
@@ -957,6 +957,23 @@ def bar_line_for(quota: dict[str, Any] | None, now: float) -> tuple[str, str, in
     return "off", COLOR_DIM, 0
 
 
+def bar_item_set_args(bar_item: str, color: str, line_draw: str, line_color: str, line_y: int) -> list[str]:
+    """Build SketchyBar --set args for a bar glyph.
+    Note: setting background.color in SketchyBar implicitly turns background.drawing=on,
+    so when line_draw == 'off' we must omit background.color (or set drawing=off last).
+    """
+    if line_draw == "on":
+        return [
+            "--set",
+            bar_item,
+            f"icon.color={color}",
+            f"background.color={line_color}",
+            f"background.y_offset={line_y}",
+            "background.drawing=on",
+        ]
+    return ["--set", bar_item, f"icon.color={color}", "background.drawing=off"]
+
+
 def format_reset(resets_at: float | None, now: float) -> str:
     if resets_at is None:
         return ""
@@ -1215,16 +1232,7 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
         bar_item = f"ai_{key}"
         pop_item = f"ai.popup.{key}"
         meta_item = f"ai.popup.{key}_meta"
-        sb_args.extend(
-            [
-                "--set",
-                bar_item,
-                f"icon.color={color}",
-                f"background.drawing={line_draw}",
-                f"background.color={line_color}",
-                f"background.y_offset={line_y}",
-            ]
-        )
+        sb_args.extend(bar_item_set_args(bar_item, color, line_draw, line_color, line_y))
         sb_args.extend(
             [
                 "--set",
@@ -1259,12 +1267,12 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
     elif fetched_at:
         age = max(0, int(now - float(fetched_at)))
         age_str = "just now" if age < 60 else f"{age // 60}m ago"
-        footer = f"Refresh  ·  updated {age_str}"
+        footer = f"Refresh · updated {age_str}"
     else:
-        footer = "Refresh  ·  fetching…"
+        footer = "Refresh · fetching…"
 
     max_right_px = max(max_right_px, POPUP_TEXT_X + len(footer) * POPUP_META_CHAR_PX)
-    div_width = int(round(max_right_px - POPUP_EDGE_LEFT))
+    div_width = int(round(max_right_px + POPUP_RIGHT_PAD))
     sb_args.extend(
         [
             "--set",
@@ -1774,6 +1782,10 @@ def run_self_test() -> None:
     check(bar_line_for(both_zero, now) == ("on", COLOR_ALERT, -10), "both 0% underlined (weekly hit)")
     check(bar_line_for(w5_zero_w7_crit, now)[0] == "off", "5h red outranks 7d crit -> not underlined")
     check(bar_line_for(healthy_q, now)[0] == "off", "healthy has no line")
+    off_args = bar_item_set_args("ai_x2", COLOR_ALERT, "off", COLOR_DIM, 0)
+    check(off_args[-1] == "background.drawing=off" and not any(a.startswith("background.color=") for a in off_args), "off line never sets background.color")
+    on_args = bar_item_set_args("ai_x1", COLOR_CRIT, "on", COLOR_CRIT, -10)
+    check(on_args[-1] == "background.drawing=on" and "background.y_offset=-10" in on_args, "on line sets drawing=on last")
 
     # 6. Pace warning
     fast_win = {"left": 50, "resets_at": now + 14400, "mins": 300}  # 50% used in 20% of 5h window (2.5x)
