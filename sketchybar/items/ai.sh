@@ -1,11 +1,11 @@
 #!/bin/bash
-# ai — AI agent status (default: CL:X1:X2:AG) left of the mail envelope, with a
+# ai — AI agent status (default: C:1:2:G) left of the mail envelope, with a
 # shared dropdown popup showing 5h / 7d remaining quotas, reset times, live
 # activity, pace warnings, Antigravity 3P pool, and Codex banked resets.
 #
 # Which agents appear (left-to-right) is controlled by AI_BAR_AGENTS in
 # lib/common.sh (default: "cl x1 x2 ag"). Right items are added right-to-left:
-#   CL:X1:X2:AG _ ✉
+#   C:1:2:G _ ✉
 #
 # Colours (independent per agent):
 #   blue      working
@@ -40,10 +40,10 @@ for (( _i = _AI_COUNT - 1; _i >= 0; _i-- )); do
     _key="${_AI_AGENTS[_i]}"
     _item="ai_${_key}"
     case "$_key" in
-        cl) _glyph="CL" ;;
-        x1) _glyph="X1" ;;
-        x2) _glyph="X2" ;;
-        ag) _glyph="AG" ;;
+        cl) _glyph="C" ;;
+        x1) _glyph="1" ;;
+        x2) _glyph="2" ;;
+        ag) _glyph="G" ;;
         *)  continue ;;
     esac
 
@@ -53,7 +53,7 @@ for (( _i = _AI_COUNT - 1; _i >= 0; _i-- )); do
         icon.color="$COLOR_DIM"
         icon.font.family="SF Mono"
         icon.font.style="Medium"
-        icon.width=25
+        icon.width=14
         icon.align=center
         icon.y_offset=0
         background.drawing=off
@@ -64,11 +64,13 @@ for (( _i = _AI_COUNT - 1; _i >= 0; _i-- )); do
     if [[ "$_item" == "$_AI_ANCHOR" ]]; then
         _extra+=(
             popup.align=center
+            popup.height=0
             popup.y_offset=6
-            popup.background.color=0xf2111111
-            popup.background.border_color=0xff333333
+            popup.blur_radius=24
+            popup.background.color=0xe8111111
+            popup.background.border_color=0xff3a3a3a
             popup.background.border_width=1
-            popup.background.corner_radius=10
+            popup.background.corner_radius=12
             popup.background.drawing=on
         )
     fi
@@ -89,58 +91,102 @@ for (( _i = _AI_COUNT - 1; _i >= 0; _i-- )); do
         sketchybar --add item "ai_sep_${_i}" right \
                    --set "ai_sep_${_i}" icon=":" \
                                         icon.color="$COLOR_DIM" \
-                                        icon.width=10 \
+                                        icon.width=8 \
+                                        icon.align=center \
                                         icon.y_offset=0 \
                                         updates=off
     fi
 done
 
 # ── shared popup rows (anchored on popup.$_AI_ANCHOR) ────────────────────────
+# popup.height=0 + transparent per-item background.height gives exact vertical
+# rhythm per row (compact meta sub-lines, crisp 1 px dividers, no 39 px gaps).
+# Labels never start with leading spaces (SketchyBar/CoreText clips right edges
+# when leading spaces sit inside a dynamically sized label); alignment uses
+# explicit icon.width and label.padding_left instead (16 + 14 + 8 = 38 px).
 AI_POPUP_ROW=(
     icon.font="SF Mono:Medium:13.0"
-    icon.padding_left=12
+    icon.width=14
+    icon.align=center
+    icon.padding_left=16
     icon.padding_right=8
     icon.y_offset=0
-    label.font="SF Mono:Regular:13.0"
+    label.font="Chivo Mono:Regular:16.0"
     label.color="$COLOR_TEXT"
-    label.padding_right=14
+    label.padding_left=0
+    label.padding_right=20
+    label.y_offset=0
     y_offset=0
-    background.height=26
+    background.drawing=on
+    background.color=0x00000000
+    background.height=30
     updates=off
 )
 
 AI_POPUP_META=(
     icon.drawing=off
-    label.font="SF Mono:Regular:11.5"
-    label.color="$COLOR_IDLE"
-    label.padding_left=26
-    label.padding_right=14
+    label.font="Chivo Mono:Regular:13.5"
+    label.color=0xff8a8a8a
+    label.padding_left=38
+    label.padding_right=20
+    label.y_offset=3
     y_offset=0
-    background.height=20
+    background.drawing=on
+    background.color=0x00000000
+    background.height=22
     drawing=off
     updates=off
 )
 
-sketchybar --add item ai.popup.header "popup.${_AI_ANCHOR}" \
-           --set ai.popup.header icon=" " \
-                                 icon.font="SF Mono:Medium:13.0" \
-                                 icon.padding_left=12 \
-                                 icon.padding_right=8 \
-                                 icon.y_offset=0 \
-                                 label="  AGENT        STATE   5h left            7d left" \
-                                 label.font="SF Mono:Medium:13.0" \
-                                 label.color="$COLOR_DIM" \
-                                 label.padding_right=14 \
+AI_POPUP_SPACER=(
+    icon.drawing=off
+    label.drawing=off
+    width=1
+    y_offset=0
+    background.drawing=on
+    background.color=0x00000000
+    updates=off
+)
+
+AI_POPUP_DIV=(
+    icon.drawing=off
+    label.drawing=off
+    padding_left=16
+    padding_right=20
+    width=470
+    y_offset=0
+    background.drawing=on
+    background.color=0xff2e2e2e
+    background.height=1
+    updates=off
+)
+
+sketchybar --add item ai.popup.pad_top "popup.${_AI_ANCHOR}" \
+           --set ai.popup.pad_top "${AI_POPUP_SPACER[@]}" background.height=8 \
+           --add item ai.popup.header "popup.${_AI_ANCHOR}" \
+           --set ai.popup.header icon.drawing=off \
+                                 label="AGENT          5H LEFT         7D LEFT" \
+                                 label.font="Chivo Mono:Medium:16.0" \
+                                 label.color=0xff737373 \
+                                 label.padding_left=38 \
+                                 label.padding_right=20 \
+                                 label.y_offset=0 \
                                  y_offset=0 \
-                                 background.height=24 \
-                                 updates=off
+                                 background.drawing=on \
+                                 background.color=0x00000000 \
+                                 background.height=28 \
+                                 updates=off \
+           --add item ai.popup.div_top "popup.${_AI_ANCHOR}" \
+           --set ai.popup.div_top "${AI_POPUP_DIV[@]}" \
+           --add item ai.popup.div_top_gap "popup.${_AI_ANCHOR}" \
+           --set ai.popup.div_top_gap "${AI_POPUP_SPACER[@]}" background.height=6
 
 for _key in "${_AI_AGENTS[@]}"; do
     case "$_key" in
-        cl) _click="claude"; _init="  Claude        OFF   · loading…" ;;
-        x1) _click="x1";     _init="▸ Codex 1       OFF   · loading…" ;;
-        x2) _click="x2";     _init="  Codex 2       OFF   · loading…" ;;
-        ag) _click="ag";     _init="  Antigravity   OFF   · loading…" ;;
+        cl) _click="claude"; _init="Claude         loading…" ;;
+        x1) _click="x1";     _init="Codex 1        loading…" ;;
+        x2) _click="x2";     _init="Codex 2        loading…" ;;
+        ag) _click="ag";     _init="Antigravity    loading…" ;;
         *)  continue ;;
     esac
     sketchybar --add item "ai.popup.${_key}" "popup.${_AI_ANCHOR}" \
@@ -152,16 +198,33 @@ for _key in "${_AI_AGENTS[@]}"; do
                --set "ai.popup.${_key}_meta" "${AI_POPUP_META[@]}"
 done
 
-sketchybar --add item ai.popup.footer "popup.${_AI_ANCHOR}" \
-           --set ai.popup.footer icon.drawing=off \
-                                 label="↻ Refresh  ·  fetching…" \
-                                 label.font="SF Mono:Regular:11.5" \
-                                 label.color="$COLOR_DIM" \
-                                 label.padding_left=12 \
-                                 label.padding_right=14 \
+sketchybar --add item ai.popup.div_bot_gap "popup.${_AI_ANCHOR}" \
+           --set ai.popup.div_bot_gap "${AI_POPUP_SPACER[@]}" background.height=6 \
+           --add item ai.popup.div_bot "popup.${_AI_ANCHOR}" \
+           --set ai.popup.div_bot "${AI_POPUP_DIV[@]}" \
+           --add item ai.popup.footer "popup.${_AI_ANCHOR}" \
+           --set ai.popup.footer icon="↻" \
+                                 icon.font="SF Pro Text:Medium:15.0" \
+                                 icon.color=0xff7a7a7a \
+                                 icon.width=14 \
+                                 icon.align=center \
+                                 icon.padding_left=16 \
+                                 icon.padding_right=8 \
+                                 icon.y_offset=0 \
+                                 label="Refresh  ·  fetching…" \
+                                 label.font="Chivo Mono:Regular:13.5" \
+                                 label.color=0xff7a7a7a \
+                                 label.padding_left=0 \
+                                 label.padding_right=20 \
+                                 label.y_offset=0 \
                                  y_offset=0 \
-                                 background.height=24 \
+                                 background.drawing=on \
+                                 background.color=0x00000000 \
+                                 background.height=30 \
                                  click_script="$PLUGIN_DIR/click_ai.sh refresh" \
-                                 updates=off
+                                 updates=off \
+           --add item ai.popup.pad_bottom "popup.${_AI_ANCHOR}" \
+           --set ai.popup.pad_bottom "${AI_POPUP_SPACER[@]}" background.height=6
 
 unset _AI_AGENTS _AI_COUNT _AI_ANCHOR _AI_CTRL _i _key _item _glyph _extra _click _init
+unset AI_POPUP_ROW AI_POPUP_META AI_POPUP_SPACER AI_POPUP_DIV

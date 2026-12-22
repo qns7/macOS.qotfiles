@@ -40,12 +40,21 @@ from typing import Any
 
 # ── Colours (matching lib/common.sh) ─────────────────────────────────────────
 COLOR_TEXT = "0xffc7c7c7"
+COLOR_MUTED = "0xff777777"
+COLOR_META = "0xff8a8a8a"
 COLOR_IDLE = "0xff9a9a9a"
 COLOR_DIM = "0xff4e4e4e"
 COLOR_WORKING = "0xff4da6ff"
 COLOR_WARN = "0xfffdbc40"
 COLOR_ALERT = "0xfffc5753"
 COLOR_WHITE = "0xffffffff"
+
+# Popup geometry (Chivo Mono 16.0 = 9.60 px/char, 13.5 = 8.10 px/char)
+POPUP_COL2_WIDTH = 16
+POPUP_MAIN_CHAR_PX = 9.6
+POPUP_META_CHAR_PX = 8.1
+POPUP_TEXT_X = 38   # icon.padding_left (16) + icon.width (14) + icon.padding_right (8)
+POPUP_EDGE_LEFT = 16
 
 # ── Paths & constants ────────────────────────────────────────────────────────
 HOME = os.path.expanduser("~")
@@ -917,26 +926,35 @@ def format_duration(seconds: float) -> str:
     return f"{sec}s"
 
 
-def format_window(label: str, win: dict[str, Any] | None, now: float) -> str:
+def format_window(win: dict[str, Any] | None, now: float, prefix: str = "", pad: bool = True) -> str:
+    pfx = f"{prefix} " if prefix else ""
     if not isinstance(win, dict) or win.get("left") is None:
-        return f"{label}  --%"
+        return f"{pfx} --%" if pad else f"{pfx}--%"
     resets = win.get("resets_at")
     if resets is not None and float(resets) <= now:
-        return f"{label} rst"
-    pct = f"{int(win['left']):3d}%"
+        return f"{pfx} rst" if pad else f"{pfx}rst"
+    left = int(win["left"])
+    pct = f"{left:3d}%" if pad else f"{left}%"
     rst = format_reset(resets, now)
-    return f"{label} {pct} ({rst})" if rst else f"{label} {pct}"
+    return f"{pfx}{pct} ({rst})" if rst else f"{pfx}{pct}"
 
 
-def status_tag(is_open: bool, activity: dict[str, Any], quota: dict[str, Any] | None, now: float) -> str:
-    if is_limit_reached(quota, now):
-        return "LIMIT"
-    st = activity.get("state") or "idle"
-    if st == "waiting":
-        return "WAIT "
-    if st == "working":
-        return "WORK "
-    return "IDLE " if is_open else "OFF  "
+def agent_titles(labels: dict[str, str], active_codex: str) -> dict[str, str]:
+    return {
+        "cl": "Claude",
+        "x1": f"Codex {labels['primary']}" + (" *" if active_codex == "primary" else ""),
+        "x2": f"Codex {labels['secondary']}" + (" *" if active_codex == "secondary" else ""),
+        "ag": "Antigravity",
+    }
+
+
+def popup_col1_width(titles: dict[str, str], agents: tuple[str, ...]) -> int:
+    longest = max((len(titles[k]) for k in agents if k in titles), default=12)
+    return max(15, longest + 3)
+
+
+def popup_header_text(col1: int) -> str:
+    return f"{'AGENT':<{col1}}{'5H LEFT':<{POPUP_COL2_WIDTH}}7D LEFT"
 
 
 def build_agent_rows(
@@ -946,25 +964,33 @@ def build_agent_rows(
     activity: dict[str, Any],
     quota: dict[str, Any] | None,
     now: float,
-) -> tuple[str, str, str | None]:
+    col1: int = 15,
+) -> tuple[str, str, str, str | None, str]:
     color = bar_color_for(is_open, activity, quota, now)
-    tag = status_tag(is_open, activity, quota, now)
-    if isinstance(quota, dict) and quota.get("ok"):
-        w5_str = format_window("5h", quota.get("w5"), now)
-        w7_str = format_window("7d", quota.get("w7"), now)
-        main = f"{title:<14} {tag} · {w5_str:<16} · {w7_str}"
+    st = activity.get("state") or "idle"
+    if st in ("working", "waiting"):
+        label_color = COLOR_WHITE
     elif is_no_sub(quota):
-        main = f"{title:<14} {tag} · free / no sub"
+        label_color = COLOR_MUTED
+    else:
+        label_color = COLOR_TEXT
+
+    if isinstance(quota, dict) and quota.get("ok"):
+        w5_str = format_window(quota.get("w5"), now)
+        w7_str = format_window(quota.get("w7"), now)
+        w5_pad = f"{w5_str:<{POPUP_COL2_WIDTH}}" if len(w5_str) + 2 <= POPUP_COL2_WIDTH else f"{w5_str}  "
+        main = f"{title:<{col1}}{w5_pad}{w7_str}"
+    elif is_no_sub(quota):
+        main = f"{title:<{col1}}free / no sub"
     else:
         err = (quota or {}).get("error") if isinstance(quota, dict) else "loading…"
-        main = f"{title:<14} {tag} · {err}"
+        main = f"{title:<{col1}}{err}"
 
     meta_parts: list[str] = []
-    st = activity.get("state") or "idle"
     if st in ("working", "waiting"):
         started = activity.get("started_at")
         dur = f" {format_duration(now - float(started))}" if started else ""
-        proj = f" · {activity['project']}" if activity.get("project") else ""
+        proj = f" ({activity['project']})" if activity.get("project") else ""
         verb = "waiting on you" if st == "waiting" else "working"
         meta_parts.append(f"{verb}{dur}{proj}")
 
@@ -985,17 +1011,24 @@ def build_agent_rows(
         # Antigravity 3P Claude/GPT pool
         tp = quota.get("third_party")
         if isinstance(tp, dict):
-            tp5 = format_window("5h", tp.get("w5"), now)
-            tp7 = format_window("7d", tp.get("w7"), now)
+            tp5 = format_window(tp.get("w5"), now, prefix="5h", pad=False)
+            tp7 = format_window(tp.get("w7"), now, prefix="7d", pad=False)
             meta_parts.append(f"3P Claude/GPT: {tp5} · {tp7}")
         # Claude Opus/Sonnet weekly sub-limits
         for sub in quota.get("extra_windows") or []:
-            meta_parts.append(f"{sub['name']} {format_window('7d', sub, now)}")
+            meta_parts.append(f"{sub['name']} {format_window(sub, now, prefix='7d', pad=False)}")
         if quota.get("stale_error"):
             meta_parts.append("cached (refresh failed)")
 
-    meta = "  ↳ " + "  |  ".join(meta_parts) if meta_parts else None
-    return color, main, meta
+    if st == "waiting":
+        meta_color = COLOR_WARN
+    elif st == "working":
+        meta_color = COLOR_WORKING
+    else:
+        meta_color = COLOR_META
+
+    meta = "↳ " + "  |  ".join(meta_parts) if meta_parts else None
+    return color, label_color, main, meta, meta_color
 
 
 # ── Notifications (terminal-notifier) ────────────────────────────────────────
@@ -1106,20 +1139,19 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
     active_codex = read_codex_active()
     check_and_notify(activities, labels, now)
 
-    titles = {
-        "cl": "  Claude",
-        "x1": ("▸ " if active_codex == "primary" else "  ") + f"Codex {labels['primary']}",
-        "x2": ("▸ " if active_codex == "secondary" else "  ") + f"Codex {labels['secondary']}",
-        "ag": "  Antigravity",
-    }
+    agents = enabled_agents()
+    titles = agent_titles(labels, active_codex)
+    col1 = popup_col1_width(titles, agents)
+    header = popup_header_text(col1)
 
-    sb_args: list[str] = []
-    sig_parts: list[str] = []
+    sb_args: list[str] = ["--set", "ai.popup.header", f"label={header}"]
+    sig_parts: list[str] = [header]
+    max_right_px = POPUP_TEXT_X + len(header) * POPUP_MAIN_CHAR_PX
 
-    for key in enabled_agents():
+    for key in agents:
         q = quotas.get(key)
-        color, main_label, meta_label = build_agent_rows(
-            key, titles[key], running[key], activities[key], q, now
+        color, label_color, main_label, meta_label, meta_color = build_agent_rows(
+            key, titles[key], running[key], activities[key], q, now, col1=col1
         )
         strike = is_no_sub(q)
         bar_item = f"ai_{key}"
@@ -1133,12 +1165,31 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
                 f"background.drawing={'on' if strike else 'off'}",
             ]
         )
-        sb_args.extend(["--set", pop_item, "icon=●", f"icon.color={color}", f"label={main_label}"])
+        sb_args.extend(
+            [
+                "--set",
+                pop_item,
+                "icon=●",
+                f"icon.color={color}",
+                f"label={main_label}",
+                f"label.color={label_color}",
+            ]
+        )
+        max_right_px = max(max_right_px, POPUP_TEXT_X + len(main_label) * POPUP_MAIN_CHAR_PX)
         if meta_label:
-            sb_args.extend(["--set", meta_item, "drawing=on", f"label={meta_label}"])
+            sb_args.extend(
+                [
+                    "--set",
+                    meta_item,
+                    "drawing=on",
+                    f"label={meta_label}",
+                    f"label.color={meta_color}",
+                ]
+            )
+            max_right_px = max(max_right_px, POPUP_TEXT_X + len(meta_label) * POPUP_META_CHAR_PX)
         else:
             sb_args.extend(["--set", meta_item, "drawing=off"])
-        sig_parts.extend([key, color, "S" if strike else "", main_label, meta_label or ""])
+        sig_parts.extend([key, color, label_color, "S" if strike else "", main_label, meta_label or "", meta_color])
 
     fetched_at = cache.get("fetched_at")
     if footer_override:
@@ -1146,11 +1197,25 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
     elif fetched_at:
         age = max(0, int(now - float(fetched_at)))
         age_str = "just now" if age < 60 else f"{age // 60}m ago"
-        footer = f"↻ Refresh  ·  updated {age_str}"
+        footer = f"Refresh  ·  updated {age_str}"
     else:
-        footer = "↻ Refresh  ·  fetching…"
+        footer = "Refresh  ·  fetching…"
 
-    sb_args.extend(["--set", "ai.popup.footer", f"label={footer}"])
+    max_right_px = max(max_right_px, POPUP_TEXT_X + len(footer) * POPUP_META_CHAR_PX)
+    div_width = int(round(max_right_px - POPUP_EDGE_LEFT))
+    sb_args.extend(
+        [
+            "--set",
+            "ai.popup.div_top",
+            f"width={div_width}",
+            "--set",
+            "ai.popup.div_bot",
+            f"width={div_width}",
+            "--set",
+            "ai.popup.footer",
+            f"label={footer}",
+        ]
+    )
 
     # Skip redundant sketchybar IPC if nothing visible changed while popup is closed
     if not force:
@@ -1295,7 +1360,7 @@ def cmd_click(action: str) -> None:
         return
 
     if action == "refresh":
-        render(force=True, footer_override="↻ Refreshing…")
+        render(force=True, footer_override="Refreshing…")
         spawn_background_fetch(force=True)
         return
 
@@ -1321,12 +1386,9 @@ def cmd_status() -> None:
     activities = collect_activities(running, now)
     labels = read_codex_labels()
     active_codex = read_codex_active()
-    titles = {
-        "cl": "  Claude",
-        "x1": ("▸ " if active_codex == "primary" else "  ") + f"Codex {labels['primary']}",
-        "x2": ("▸ " if active_codex == "secondary" else "  ") + f"Codex {labels['secondary']}",
-        "ag": "  Antigravity",
-    }
+    agents = enabled_agents()
+    titles = agent_titles(labels, active_codex)
+    col1 = popup_col1_width(titles, agents)
     color_names = {
         COLOR_ALERT: "RED",
         COLOR_WARN: "YELLOW",
@@ -1334,13 +1396,16 @@ def cmd_status() -> None:
         COLOR_IDLE: "GREY",
         COLOR_DIM: "DARK",
     }
-    for key in enabled_agents():
+    print(f"              {popup_header_text(col1)}")
+    for key in agents:
         q = quotas.get(key)
-        color, main, meta = build_agent_rows(key, titles[key], running[key], activities[key], q, now)
-        strike = " STRK" if is_no_sub(q) else ""
+        color, _lc, main, meta, _mc = build_agent_rows(
+            key, titles[key], running[key], activities[key], q, now, col1=col1
+        )
+        strike = " STRK" if is_no_sub(q) else "     "
         print(f"[{color_names.get(color, color):<6}{strike}] {main}")
         if meta:
-            print(f"         {meta}")
+            print(f"              {meta}")
     fetched = cache.get("fetched_at")
     if fetched:
         print(f"cache age: {int(now - float(fetched))}s ({USAGE_FILE})")
@@ -1635,6 +1700,15 @@ def run_self_test() -> None:
     check(r_open["state"] == "working" and r_open["project"] == ".config", "codex tail open turn")
     check(r_done["state"] == "idle", "codex tail completed turn")
     check(r_stale["state"] == "idle", "codex tail stale guard")
+
+    # 8. Popup formatting: zero leading spaces (avoids CoreText clipping) + clean column alignment
+    c_row, lc_row, m_row, meta_row, mc_row = build_agent_rows(
+        "x2", "Codex @web *", True, {"state": "working", "started_at": now - 95, "project": ".config"}, codex_ok, now, col1=15
+    )
+    check(c_row == COLOR_WORKING and lc_row == COLOR_WHITE and mc_row == COLOR_WORKING, "working row highlights")
+    check(not m_row.startswith(" ") and meta_row is not None and not meta_row.startswith(" "), "no leading spaces in popup labels")
+    check(m_row.index("100%") == popup_header_text(15).index("5H LEFT"), "5h column aligns with header")
+    check(m_row.index("1%") - 2 == popup_header_text(15).index("7D LEFT"), "7d column aligns with header")
 
     print(f"ai_usage self-test: {passed}/{passed} passed")
 

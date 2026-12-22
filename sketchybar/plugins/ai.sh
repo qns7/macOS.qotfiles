@@ -1,6 +1,6 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────────────────────────
-# ai — updates CL:X1:X2:AG colours and popup rows via ~/bin/ai_usage.
+# ai — updates C:1:2:G colours and popup rows via ~/bin/ai_usage.
 #
 # Runs every 10 s (fast local check) plus on apps_changed, ai_status (pushed by
 # Claude Code / Antigravity hooks), system_woke, and front_app_switched (auto-

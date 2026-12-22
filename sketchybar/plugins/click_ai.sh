@@ -1,6 +1,6 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────────────────────────
-# click_ai — handles clicks on CL:X1:X2:AG and its popup rows.
+# click_ai — handles clicks on C:1:2:G and its popup rows.
 #
 #   toggle (default)  open/close the dropdown popup (and refresh if > 60 s old)
 #   refresh           force a live quota re-fetch immediately
