@@ -17,7 +17,7 @@
 #   dark-grey    app closed
 # Line decoration (2 px bar):
 #   underline (y_offset=-10)      weekly (7d) window is the low / depleted limit
-#   strikethrough (y_offset=0)    account has no active CLI subscription (like VPN)
+#   overline (y_offset=9)         account has no active CLI subscription
 
 # shellcheck disable=SC2206  # intentional word split of space-separated AI_BAR_AGENTS
 _AI_AGENTS=(${AI_BAR_AGENTS:-cl x1 x2 ag})

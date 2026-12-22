@@ -1015,11 +1015,11 @@ def bar_color_for(is_open: bool, activity: dict[str, Any], quota: dict[str, Any]
 
 def bar_line_for(quota: dict[str, Any] | None, now: float, glyph_color: str = COLOR_DIM) -> tuple[str, str, int]:
     """Return (drawing, color, y_offset) for the 2 px bar line:
-    strikethrough (y=0, matching the glyph colour) for no_sub,
+    overline (y=9, matching the glyph colour) for no_sub,
     underline (y=-10) for weekly low/depleted limit, else off.
     """
     if is_no_sub(quota):
-        return "on", glyph_color, 0
+        return "on", glyph_color, 9
     tier, tier_color, weekly = quota_status(quota, now)
     if tier >= 1 and weekly and tier_color:
         return "on", tier_color, -10
@@ -1471,9 +1471,9 @@ def cmd_status() -> None:
         color, _lc, main, meta, _mc = build_agent_rows(
             key, titles[key], running[key], activities[key], q, now, col1=col1
         )
-        line_draw, _lcol, line_y = bar_line_for(q, now)
-        if line_draw == "on" and line_y == 0:
-            deco = " STRK"
+        line_draw, _lcol, line_y = bar_line_for(q, now, glyph_color=color)
+        if line_draw == "on" and line_y > 0:
+            deco = " OVRL"
         elif line_draw == "on" and line_y < 0:
             deco = " UNDL"
         else:
@@ -1769,8 +1769,8 @@ def run_self_test() -> None:
     check(bar_color_for(True, {"state": "idle"}, healthy_q, now) == COLOR_IDLE, "grey for open idle")
     check(bar_color_for(False, {"state": "idle"}, healthy_q, now) == COLOR_DIM, "dark-grey for closed")
 
-    check(bar_line_for(cl_out, now, COLOR_DIM) == ("on", COLOR_DIM, 0), "no_sub strikethrough closed")
-    check(bar_line_for(cl_out, now, COLOR_IDLE) == ("on", COLOR_IDLE, 0), "no_sub strikethrough matches open colour")
+    check(bar_line_for(cl_out, now, COLOR_DIM) == ("on", COLOR_DIM, 9), "no_sub overline closed")
+    check(bar_line_for(cl_out, now, COLOR_IDLE) == ("on", COLOR_IDLE, 9), "no_sub overline matches open colour")
     check(bar_line_for(codex_zero, now)[0] == "off", "5h red not underlined")
     check(bar_line_for(w5_orange, now)[0] == "off", "5h orange not underlined")
     check(bar_line_for(w5_crit, now)[0] == "off", "5h dark-orange not underlined")
