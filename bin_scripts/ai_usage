@@ -84,12 +84,33 @@ AGY_BIN_CANDIDATES = [
 ]
 
 CACHE_TTL = 300          # background quota refresh every 5 min
+NO_SUB_TTL = 1800        # unsubscribed / signed-out accounts back off to 30 min
 POPUP_REFRESH_TTL = 60   # re-fetch when clicking open if cache > 60 s old
 HOOK_WORK_TTL = 900      # auto-expire stuck working hook after 15 min
 HOOK_WAIT_TTL = 1800     # auto-expire stuck waiting hook after 30 min
 CODEX_WORK_TTL = 600     # auto-expire Codex open turn if log quiet > 10 min
 LONG_RUN_NOTIFY_SEC = 45 # notify via terminal-notifier if work >= 45 s
-AGENTS = ("cl", "x1", "x2", "ag")
+ALL_AGENTS = ("cl", "x1", "x2", "ag")
+
+
+def enabled_agents() -> tuple[str, ...]:
+    raw = os.environ.get("AI_BAR_AGENTS", "cl x1 x2 ag").split()
+    picked = tuple(a for a in raw if a in ALL_AGENTS)
+    return picked if picked else ALL_AGENTS
+
+
+def popup_anchor_item(agents: tuple[str, ...] | None = None) -> str:
+    ags = agents if agents is not None else enabled_agents()
+    return f"ai_{ags[1] if len(ags) >= 2 else ags[0]}"
+
+
+def is_no_sub(quota: dict[str, Any] | None) -> bool:
+    if not isinstance(quota, dict) or quota.get("ok"):
+        return False
+    if quota.get("no_sub"):
+        return True
+    err = str(quota.get("error") or "").lower()
+    return any(tok in err for tok in ("not signed in", "no rate limits", "needs sign", "authentication", "not logged in"))
 
 
 def ensure_cache_dir() -> None:
@@ -184,12 +205,14 @@ def parse_codex_ratelimits(resp: dict[str, Any] | None, now: float) -> dict[str,
     if not isinstance(resp, dict) or "result" not in resp:
         err = (resp or {}).get("error", {}) if isinstance(resp, dict) else {}
         msg = err.get("message") if isinstance(err, dict) else None
-        return {"ok": False, "error": msg or "unreachable", "observed_at": now}
+        low = str(msg or "").lower()
+        no_sub = any(t in low for t in ("authentication", "not logged in", "sign in"))
+        return {"ok": False, "no_sub": no_sub, "error": "free / no sub" if no_sub else (msg or "unreachable"), "observed_at": now}
     res = resp["result"] or {}
     by_id = res.get("rateLimitsByLimitId") or {}
     rl = by_id.get("codex") or res.get("rateLimits") or {}
     if not isinstance(rl, dict) or not rl:
-        return {"ok": False, "error": "no rate limits", "observed_at": now}
+        return {"ok": False, "no_sub": True, "error": "free / no sub", "observed_at": now}
 
     def extract_win(w: Any, default_mins: int) -> dict[str, Any] | None:
         if not isinstance(w, dict) or w.get("usedPercent") is None:
@@ -243,7 +266,7 @@ def parse_claude_control_response(resp: dict[str, Any] | None, now: float) -> di
         return {"ok": False, "error": str(err), "observed_at": now}
     body = inner.get("response") or {}
     if not body.get("rate_limits_available"):
-        return {"ok": False, "error": "not signed in", "observed_at": now}
+        return {"ok": False, "no_sub": True, "error": "free / no sub", "observed_at": now}
     limits = body.get("rate_limits") or {}
 
     def extract(key: str, mins: int) -> dict[str, Any] | None:
@@ -564,22 +587,43 @@ def fetch_all(force: bool = False, update_bar: bool = True) -> dict[str, Any]:
         if not force and existing.get("fetched_at") and (now - float(existing["fetched_at"])) < CACHE_TTL:
             return existing
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-            futs = {
-                "cl": pool.submit(fetch_claude),
-                "x1": pool.submit(fetch_codex, PRIMARY_CODEX_HOME),
-                "x2": pool.submit(fetch_codex, SECONDARY_CODEX_HOME),
-                "ag": pool.submit(fetch_agy),
-            }
-            agents: dict[str, Any] = {}
-            old_agents = existing.get("agents") or {}
+        old_agents = existing.get("agents") or {}
+        active_agents = enabled_agents()
+        fetchers = {
+            "cl": (fetch_claude, ()),
+            "x1": (fetch_codex, (PRIMARY_CODEX_HOME,)),
+            "x2": (fetch_codex, (SECONDARY_CODEX_HOME,)),
+            "ag": (fetch_agy, ()),
+        }
+        agents: dict[str, Any] = dict(old_agents) if isinstance(old_agents, dict) else {}
+        to_run: dict[str, tuple[Any, tuple[Any, ...]]] = {}
+        for key in active_agents:
+            prev = old_agents.get(key) if isinstance(old_agents, dict) else None
+            # Back off unsubscribed / signed-out accounts to 30 min unless --force
+            if (
+                not force
+                and isinstance(prev, dict)
+                and is_no_sub(prev)
+                and prev.get("observed_at")
+                and (now - float(prev["observed_at"])) < NO_SUB_TTL
+            ):
+                continue
+            to_run[key] = fetchers[key]
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, len(to_run))) as pool:
+            futs = {key: pool.submit(fn, *fargs) for key, (fn, fargs) in to_run.items()}
             for key, fut in futs.items():
                 try:
                     res = fut.result(timeout=20)
                 except Exception as exc:
                     res = {"ok": False, "error": str(exc), "observed_at": time.time()}
                 # Keep last good quota data if a transient timeout occurs (mark stale)
-                if not res.get("ok") and isinstance(old_agents.get(key), dict) and old_agents[key].get("ok"):
+                if (
+                    not res.get("ok")
+                    and not is_no_sub(res)
+                    and isinstance(old_agents.get(key), dict)
+                    and old_agents[key].get("ok")
+                ):
                     kept = dict(old_agents[key])
                     kept["stale_error"] = res.get("error")
                     agents[key] = kept
@@ -601,7 +645,7 @@ def fetch_all(force: bool = False, update_bar: bool = True) -> dict[str, Any]:
 
 # ── Local process & live activity detection (fast path, ~5-15 ms) ────────────
 def detect_running_apps() -> dict[str, bool]:
-    running = {k: False for k in AGENTS}
+    running = {k: False for k in ALL_AGENTS}
     try:
         out = subprocess.run(
             ["ps", "-axo", "pid=,args="],
@@ -909,10 +953,10 @@ def build_agent_rows(
         w5_str = format_window("5h", quota.get("w5"), now)
         w7_str = format_window("7d", quota.get("w7"), now)
         main = f"{title:<14} {tag} · {w5_str:<16} · {w7_str}"
+    elif is_no_sub(quota):
+        main = f"{title:<14} {tag} · free / no sub"
     else:
         err = (quota or {}).get("error") if isinstance(quota, dict) else "loading…"
-        if err == "not signed in":
-            err = "sign in: claude auth login"
         main = f"{title:<14} {tag} · {err}"
 
     meta_parts: list[str] = []
@@ -997,7 +1041,7 @@ def check_and_notify(activities: dict[str, dict[str, Any]], labels: dict[str, st
     }
     front: str | None = None
     new_prev: dict[str, Any] = {}
-    for key in AGENTS:
+    for key in enabled_agents():
         cur = activities[key]
         cur_state = cur.get("state") or "idle"
         old = prev.get(key) if isinstance(prev.get(key), dict) else {}
@@ -1037,7 +1081,7 @@ def popup_is_open() -> bool:
     sb = shutil.which("sketchybar") or "/opt/homebrew/bin/sketchybar"
     try:
         out = subprocess.run(
-            [sb, "--query", "ai_x1"],
+            [sb, "--query", popup_anchor_item()],
             capture_output=True,
             text=True,
             timeout=2,
@@ -1072,20 +1116,29 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
     sb_args: list[str] = []
     sig_parts: list[str] = []
 
-    for key in AGENTS:
+    for key in enabled_agents():
+        q = quotas.get(key)
         color, main_label, meta_label = build_agent_rows(
-            key, titles[key], running[key], activities[key], quotas.get(key), now
+            key, titles[key], running[key], activities[key], q, now
         )
+        strike = is_no_sub(q)
         bar_item = f"ai_{key}"
         pop_item = f"ai.popup.{key}"
         meta_item = f"ai.popup.{key}_meta"
-        sb_args.extend(["--set", bar_item, f"icon.color={color}"])
+        sb_args.extend(
+            [
+                "--set",
+                bar_item,
+                f"icon.color={color}",
+                f"background.drawing={'on' if strike else 'off'}",
+            ]
+        )
         sb_args.extend(["--set", pop_item, "icon=●", f"icon.color={color}", f"label={main_label}"])
         if meta_label:
             sb_args.extend(["--set", meta_item, "drawing=on", f"label={meta_label}"])
         else:
             sb_args.extend(["--set", meta_item, "drawing=off"])
-        sig_parts.extend([key, color, main_label, meta_label or ""])
+        sig_parts.extend([key, color, "S" if strike else "", main_label, meta_label or ""])
 
     fetched_at = cache.get("fetched_at")
     if footer_override:
@@ -1223,18 +1276,19 @@ def cmd_hook(agent: str, state: str) -> None:
 
 def cmd_click(action: str) -> None:
     sb = shutil.which("sketchybar") or "/opt/homebrew/bin/sketchybar"
+    anchor = popup_anchor_item()
     if action == "close":
         if popup_is_open():
-            subprocess.run([sb, "--set", "ai_x1", "popup.drawing=off"], check=False)
+            subprocess.run([sb, "--set", anchor, "popup.drawing=off"], check=False)
         return
 
     if action == "toggle":
         was_open = popup_is_open()
         if was_open:
-            subprocess.run([sb, "--set", "ai_x1", "popup.drawing=off"], check=False)
+            subprocess.run([sb, "--set", anchor, "popup.drawing=off"], check=False)
         else:
             render(force=True)
-            subprocess.run([sb, "--set", "ai_x1", "popup.drawing=on"], check=False)
+            subprocess.run([sb, "--set", anchor, "popup.drawing=on"], check=False)
             cache = read_json(USAGE_FILE, {}) or {}
             if needs_refresh(cache, POPUP_REFRESH_TTL, time.time()):
                 spawn_background_fetch(force=True)
@@ -1246,7 +1300,7 @@ def cmd_click(action: str) -> None:
         return
 
     # Row actions: close popup first, then focus / switch
-    subprocess.run([sb, "--set", "ai_x1", "popup.drawing=off"], check=False)
+    subprocess.run([sb, "--set", anchor, "popup.drawing=off"], check=False)
     if action == "claude":
         subprocess.Popen([os.path.join(HOME, "bin", "open_or_focus"), "Claude"], start_new_session=True)
     elif action == "ag":
@@ -1280,9 +1334,11 @@ def cmd_status() -> None:
         COLOR_IDLE: "GREY",
         COLOR_DIM: "DARK",
     }
-    for key in AGENTS:
-        color, main, meta = build_agent_rows(key, titles[key], running[key], activities[key], quotas.get(key), now)
-        print(f"[{color_names.get(color, color):<6}] {main}")
+    for key in enabled_agents():
+        q = quotas.get(key)
+        color, main, meta = build_agent_rows(key, titles[key], running[key], activities[key], q, now)
+        strike = " STRK" if is_no_sub(q) else ""
+        print(f"[{color_names.get(color, color):<6}{strike}] {main}")
         if meta:
             print(f"         {meta}")
     fetched = cache.get("fetched_at")
@@ -1483,7 +1539,7 @@ def run_self_test() -> None:
         {"type": "control_response", "response": {"subtype": "success", "response": {"rate_limits_available": False}}},
         now,
     )
-    check(not cl_out["ok"] and cl_out["error"] == "not signed in", "claude signed-out parse")
+    check(not cl_out["ok"] and is_no_sub(cl_out) and cl_out["error"] == "free / no sub", "claude signed-out no_sub parse")
 
     cl_in = parse_claude_control_response(
         {

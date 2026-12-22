@@ -69,6 +69,13 @@ chatgpt_save_active() {
     esac
 }
 
+# ── AI bar agents (sketchybar/items/ai.sh, bin_scripts/ai_usage) ─────────────
+# Space-separated order shown left-to-right on the bar: cl x1 x2 ag
+# Accounts without an active CLI sub stay visible with a strikethrough (like VPN)
+# and automatically clear it if signed in later; remove a token to hide it completely.
+: "${AI_BAR_AGENTS:=cl x1 x2 ag}"
+export AI_BAR_AGENTS
+
 # ── colours (sketchybar format 0xAARRGGBB) ───────────────────────────────────
 # Lower-case on purpose: `sketchybar --query` returns them like this, so they
 # can be compared directly.
