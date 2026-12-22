@@ -30,6 +30,7 @@ import glob
 import hashlib
 import json
 import os
+import re
 import select
 import shutil
 import subprocess
@@ -209,6 +210,67 @@ def read_codex_active() -> str:
     except OSError:
         pass
     return "primary"
+
+
+def save_codex_active(profile: str) -> None:
+    if profile not in ("primary", "secondary"):
+        return
+    try:
+        os.makedirs(PROFILES_DIR, exist_ok=True)
+        path = os.path.join(PROFILES_DIR, "active")
+        fd, tmp = tempfile.mkstemp(prefix=".active.", dir=PROFILES_DIR)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(f"{profile}\n")
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def frontmost_pid() -> str | None:
+    try:
+        asn = subprocess.run(
+            ["lsappinfo", "front"],
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        ).stdout.strip()
+        if not asn:
+            return None
+        info = subprocess.run(
+            ["lsappinfo", "info", "-only", "pid", asn],
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        ).stdout
+        m = re.search(r'"pid"=(\d+)', info)
+        return m.group(1) if m else None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def resolve_codex_active(
+    front_pid: str | None,
+    codex_pids: dict[str, set[str]],
+    saved: str,
+) -> str:
+    if front_pid:
+        if front_pid in codex_pids.get("primary", ()):
+            return "primary"
+        if front_pid in codex_pids.get("secondary", ()):
+            return "secondary"
+    return saved if saved in ("primary", "secondary") else "primary"
+
+
+def sync_codex_active(codex_pids: dict[str, set[str]], persist: bool = True) -> str:
+    saved = read_codex_active()
+    if not (codex_pids.get("primary") or codex_pids.get("secondary")):
+        return saved
+    resolved = resolve_codex_active(frontmost_pid(), codex_pids, saved)
+    if persist and resolved != saved and not os.path.exists("/tmp/chatgpt_switch.lock"):
+        save_codex_active(resolved)
+    return resolved
 
 
 # ── Quota parsers (pure functions, unit-tested in --self-test) ───────────────
@@ -655,8 +717,9 @@ def fetch_all(force: bool = False, update_bar: bool = True) -> dict[str, Any]:
 
 
 # ── Local process & live activity detection (fast path, ~5-15 ms) ────────────
-def detect_running_apps() -> dict[str, bool]:
+def detect_running_state() -> tuple[dict[str, bool], dict[str, set[str]]]:
     running = {k: False for k in ALL_AGENTS}
+    codex_pids: dict[str, set[str]] = {"primary": set(), "secondary": set()}
     try:
         out = subprocess.run(
             ["ps", "-axo", "pid=,args="],
@@ -666,7 +729,7 @@ def detect_running_apps() -> dict[str, bool]:
             check=False,
         ).stdout
     except OSError:
-        return running
+        return running, codex_pids
 
     my_pid = str(os.getpid())
     sec_flag = f"--user-data-dir={SECONDARY_USER_DATA}"
@@ -695,8 +758,10 @@ def detect_running_apps() -> dict[str, bool]:
         if "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT" in args:
             if sec_flag in args:
                 running["x2"] = True
+                codex_pids["secondary"].add(pid)
             else:
                 running["x1"] = True
+                codex_pids["primary"].add(pid)
 
         # Antigravity App or interactive agy CLI (exclude `agy usage`)
         if "/Applications/Antigravity.app/Contents/MacOS/Antigravity" in args:
@@ -708,6 +773,11 @@ def detect_running_apps() -> dict[str, bool]:
         ) and " usage" not in args:
             running["ag"] = True
 
+    return running, codex_pids
+
+
+def detect_running_apps() -> dict[str, bool]:
+    running, _pids = detect_running_state()
     return running
 
 
@@ -1083,13 +1153,13 @@ def build_agent_rows(
         if banked > 0:
             exp = format_reset(quota.get("banked_next_expiry"), now)
             meta_parts.append(f"resets banked: {banked}" + (f" (exp {exp})" if exp else ""))
-        # Antigravity 3P Claude/GPT pool
-        tp = quota.get("third_party")
-        if isinstance(tp, dict):
-            tp5 = format_window(tp.get("w5"), now, prefix="5h", pad=False)
-            tp7 = format_window(tp.get("w7"), now, prefix="7d", pad=False)
-            tp_lbl = "3P" if meta_parts else "3P Claude/GPT"
-            meta_parts.append(f"{tp_lbl}: {tp5} · {tp7}")
+        # Antigravity 3P Claude/GPT pool (disabled — uncomment to show in dropdown)
+        # tp = quota.get("third_party")
+        # if isinstance(tp, dict):
+        #     tp5 = format_window(tp.get("w5"), now, prefix="5h", pad=False)
+        #     tp7 = format_window(tp.get("w7"), now, prefix="7d", pad=False)
+        #     tp_lbl = "3P" if meta_parts else "3P Claude/GPT"
+        #     meta_parts.append(f"{tp_lbl}: {tp5} · {tp7}")
         # Claude Opus/Sonnet weekly sub-limits
         for sub in quota.get("extra_windows") or []:
             meta_parts.append(f"{sub['name']} {format_window(sub, now, prefix='7d', pad=False)}")
@@ -1209,10 +1279,10 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
     if not isinstance(quotas, dict):
         quotas = {}
 
-    running = detect_running_apps()
+    running, codex_pids = detect_running_state()
     activities = collect_activities(running, now)
     labels = read_codex_labels()
-    active_codex = read_codex_active()
+    active_codex = sync_codex_active(codex_pids, persist=True)
     check_and_notify(activities, labels, now)
 
     agents = enabled_agents()
@@ -1418,6 +1488,10 @@ def cmd_click(action: str) -> None:
     if action == "close":
         if popup_is_open():
             subprocess.run([sb, "--set", anchor, "popup.drawing=off"], check=False)
+        # Track last-used Codex profile when switching via AltTab / Dock / click
+        if os.environ.get("INFO") == "ChatGPT":
+            _running, codex_pids = detect_running_state()
+            sync_codex_active(codex_pids, persist=True)
         return
 
     if action == "toggle":
@@ -1455,10 +1529,10 @@ def cmd_status() -> None:
     quotas = cache.get("agents") if isinstance(cache, dict) else {}
     if not isinstance(quotas, dict):
         quotas = {}
-    running = detect_running_apps()
+    running, codex_pids = detect_running_state()
     activities = collect_activities(running, now)
     labels = read_codex_labels()
-    active_codex = read_codex_active()
+    active_codex = sync_codex_active(codex_pids, persist=False)
     agents = enabled_agents()
     titles = agent_titles(labels, active_codex)
     col1 = popup_col1_width(titles, agents)
@@ -1819,6 +1893,17 @@ def run_self_test() -> None:
     check(not m_row.startswith(" ") and meta_row is not None and not meta_row.startswith(" "), "no leading spaces in popup labels")
     check(m_row.index("100%") == popup_header_text(15).index("5H LEFT"), "5h column aligns with header")
     check(m_row.index("1%") - 2 == popup_header_text(15).index("7D LEFT"), "7d column aligns with header")
+    _c_ag, _lc_ag, _m_ag, meta_ag, _mc_ag = build_agent_rows(
+        "ag", "Antigravity", True, {"state": "idle"}, ag_ok, now, col1=15
+    )
+    check(meta_ag is None, "agy 3P sub-line stays hidden while commented out")
+
+    # 9. Active Codex resolution (AltTab / Dock / click tracking)
+    pids = {"primary": {"101"}, "secondary": {"202"}}
+    check(resolve_codex_active("101", pids, "secondary") == "primary", "front primary overrides saved secondary")
+    check(resolve_codex_active("202", pids, "primary") == "secondary", "front secondary overrides saved primary")
+    check(resolve_codex_active("999", pids, "secondary") == "secondary", "non-ChatGPT front keeps last-used Codex")
+    check(resolve_codex_active(None, pids, "primary") == "primary", "unknown front keeps last-used Codex")
 
     print(f"ai_usage self-test: {passed}/{passed} passed")
 
