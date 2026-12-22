@@ -1829,7 +1829,7 @@ def run_self_test() -> None:
 
     # 8. Popup formatting: zero leading spaces (avoids CoreText clipping) + clean column alignment
     c_row, lc_row, m_row, meta_row, mc_row = build_agent_rows(
-        "x2", "Codex @web *", True, {"state": "working", "started_at": now - 95, "project": ".config"}, codex_ok, now, col1=15
+        "x2", "Codex two *", True, {"state": "working", "started_at": now - 95, "project": ".config"}, codex_ok, now, col1=15
     )
     check(c_row == COLOR_WORKING and lc_row == COLOR_WHITE and mc_row == COLOR_WORKING, "working row highlights")
     check(not m_row.startswith(" ") and meta_row is not None and not meta_row.startswith(" "), "no leading spaces in popup labels")

@@ -611,6 +611,12 @@ two are hidden by the notch) ·
 
 **Right side**
 
+- **C:1:2:G**: AI agents — Claude, Codex primary, Codex secondary, Gemini
+  Antigravity (blue working, yellow waiting, orange / dark-orange / red for
+  `≤ 10 %` / `≤ 5 %` / `0 %` remaining, underlined when weekly, Bold when open
+  with an active sub, Regular when closed or free) [click: dropdown with `5h` /
+  `7d` remaining quotas, reset times, pace warnings, clickable rows, and
+  `Refresh` (`ai_usage`)]
 - **_Envelope_ / XX**: new mail / [Thunderbird](https://www.thunderbird.net/)
   not running [click: open Thunderbird]
 - **CAM**: [Logi Tune](https://www.logitech.com/en-us/video-collaboration/software/logi-tune-software.html) [click: open / focus]
@@ -807,6 +813,7 @@ it does and who calls it.
 |---|---|
 | `open_or_focus [--cold-start <s>] <app>` | bring an app to the front (and the mouse onto it), or open it |
 | `chatgpt_switch [focus\|switch\|mode\|primary\|secondary\|status]` | switch between two isolated ChatGPT/Codex desktop profiles, toggle concurrent ↔ single mode, with HUD pill feedback ([docs/chatgpt_profiles.md](docs/chatgpt_profiles.md)) |
+| `ai_usage [tick\|fetch\|render\|hook\|click\|status\|install-hooks\|uninstall-hooks]` | power the `C:1:2:G` SketchyBar AI monitor and dropdown (5h/7d remaining quotas, Claude Code / Antigravity hooks, Codex active-profile tracking) |
 | `win_grid <layout>` | put the focused window on the grid, mouse onto it |
 | `quit_script [--one]` | quit the frontmost app the way that app needs (all ChatGPT instances by default, or `--one` for just the front one), then put focus in order |
 | `close_window` | close the front window, then put mouse and focus back together on the display you were on (like `quit_script`) — unless the window stayed (a tab) or you already moved the mouse |
