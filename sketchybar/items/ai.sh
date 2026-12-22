@@ -56,8 +56,7 @@ for (( _i = _AI_COUNT - 1; _i >= 0; _i-- )); do
         icon.color="$COLOR_DIM"
         icon.font.family="SF Mono"
         icon.font.style="Medium"
-        icon.width=14
-        icon.align=center
+        icon.width=12
         icon.y_offset=0
         background.drawing=off
         background.color="$COLOR_DIM"
@@ -94,8 +93,7 @@ for (( _i = _AI_COUNT - 1; _i >= 0; _i-- )); do
         sketchybar --add item "ai_sep_${_i}" right \
                    --set "ai_sep_${_i}" icon=":" \
                                         icon.color="$COLOR_DIM" \
-                                        icon.width=8 \
-                                        icon.align=center \
+                                        icon.width=10 \
                                         icon.y_offset=0 \
                                         updates=off
     fi
@@ -106,17 +104,20 @@ done
 # rhythm per row (compact meta sub-lines, crisp 1 px dividers, no 39 px gaps).
 # Labels never start with leading spaces (SketchyBar/CoreText clips right edges
 # when leading spaces sit inside a dynamically sized label).
-# Fixed icon.width=30 (centered) on rows & footer puts every icon at x=15 and
-# every label (header, agent, meta, footer) flush at x=30.
+# Do NOT set icon.width on popup rows: SketchyBar places labels after the
+# icon's actual glyph width + icon.padding_right, ignoring icon.width.
+# Horizontal grid: ● (8.5 pt) at padding_left=12, padding_right=10 -> text at
+# 30.5 pt; ↻ (10.5 pt) at padding_left=11, padding_right=9 -> centered with ●
+# and text at 30.5 pt; header & meta use label.padding_left=31.
 AI_POPUP_ROW=(
     icon.font="SF Mono:Medium:13.0"
-    icon.width=30
-    icon.align=center
+    icon.padding_left=12
+    icon.padding_right=10
     icon.y_offset=0
     label.font="Chivo Mono:Regular:16.0"
     label.color="$COLOR_TEXT"
     label.padding_left=0
-    label.padding_right=20
+    label.padding_right=16
     label.y_offset=0
     y_offset=0
     background.drawing=on
@@ -129,8 +130,8 @@ AI_POPUP_META=(
     icon.drawing=off
     label.font="Chivo Mono:Regular:13.5"
     label.color=0xff8a8a8a
-    label.padding_left=30
-    label.padding_right=20
+    label.padding_left=31
+    label.padding_right=16
     label.y_offset=3
     y_offset=0
     background.drawing=on
@@ -153,7 +154,7 @@ AI_POPUP_SPACER=(
 AI_POPUP_DIV=(
     icon.drawing=off
     label.drawing=off
-    width=501
+    width=470
     y_offset=0
     background.drawing=on
     background.color=0xff2e2e2e
@@ -170,8 +171,8 @@ sketchybar --add item ai.popup.pad_top "popup.${_AI_ANCHOR}" \
                                  label="AGENT          5H LEFT         7D LEFT" \
                                  label.font="Chivo Mono:Medium:16.0" \
                                  label.color=0xff737373 \
-                                 label.padding_left=30 \
-                                 label.padding_right=20 \
+                                 label.padding_left=31 \
+                                 label.padding_right=16 \
                                  label.y_offset=0 \
                                  y_offset=0 \
                                  background.drawing=on \
@@ -208,14 +209,14 @@ sketchybar --add item ai.popup.div_bot_gap "popup.${_AI_ANCHOR}" \
            --set ai.popup.footer icon="↻" \
                                  icon.font="SF Pro Text:Medium:15.0" \
                                  icon.color=0xff7a7a7a \
-                                 icon.width=30 \
-                                 icon.align=center \
+                                 icon.padding_left=11 \
+                                 icon.padding_right=9 \
                                  icon.y_offset=0 \
                                  label="Refresh · fetching…" \
                                  label.font="Chivo Mono:Regular:13.5" \
                                  label.color=0xff7a7a7a \
                                  label.padding_left=0 \
-                                 label.padding_right=20 \
+                                 label.padding_right=16 \
                                  label.y_offset=0 \
                                  y_offset=0 \
                                  background.drawing=on \

@@ -55,8 +55,8 @@ COLOR_WHITE = "0xffffffff"
 POPUP_COL2_WIDTH = 16
 POPUP_MAIN_CHAR_PX = 9.6
 POPUP_META_CHAR_PX = 8.1
-POPUP_TEXT_X = 30   # matches fixed icon.width=30 on rows/footer and label.padding_left=30 on header/meta
-POPUP_RIGHT_PAD = 20
+POPUP_TEXT_X = 31     # icon.padding_left (12) + ● (8.5) + icon.padding_right (10) ≈ 31
+POPUP_DIV_INSET = 12  # matches background.padding_left/right=12 on ai.popup.div_*
 
 # ── Paths & constants ────────────────────────────────────────────────────────
 HOME = os.path.expanduser("~")
@@ -1088,7 +1088,8 @@ def build_agent_rows(
         if isinstance(tp, dict):
             tp5 = format_window(tp.get("w5"), now, prefix="5h", pad=False)
             tp7 = format_window(tp.get("w7"), now, prefix="7d", pad=False)
-            meta_parts.append(f"3P Claude/GPT: {tp5} · {tp7}")
+            tp_lbl = "3P" if meta_parts else "3P Claude/GPT"
+            meta_parts.append(f"{tp_lbl}: {tp5} · {tp7}")
         # Claude Opus/Sonnet weekly sub-limits
         for sub in quota.get("extra_windows") or []:
             meta_parts.append(f"{sub['name']} {format_window(sub, now, prefix='7d', pad=False)}")
@@ -1272,7 +1273,9 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
         footer = "Refresh · fetching…"
 
     max_right_px = max(max_right_px, POPUP_TEXT_X + len(footer) * POPUP_META_CHAR_PX)
-    div_width = int(round(max_right_px + POPUP_RIGHT_PAD))
+    # background.padding_left/right=12 on div_* already add 12 pt on each side, so
+    # width = max_right_px - 12 spans cleanly from x=12 (●) to max_right_px (right edge of text).
+    div_width = int(round(max_right_px - POPUP_DIV_INSET))
     sb_args.extend(
         [
             "--set",
