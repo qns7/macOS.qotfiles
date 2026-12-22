@@ -1013,34 +1013,40 @@ def bar_color_for(is_open: bool, activity: dict[str, Any], quota: dict[str, Any]
     return COLOR_DIM
 
 
-def bar_line_for(quota: dict[str, Any] | None, now: float, glyph_color: str = COLOR_DIM) -> tuple[str, str, int]:
-    """Return (drawing, color, y_offset) for the 2 px bar line:
-    overline (y=9, matching the glyph colour) for no_sub,
-    underline (y=-10) for weekly low/depleted limit, else off.
-    """
-    if is_no_sub(quota):
-        return "on", glyph_color, 9
+def bar_font_style_for(quota: dict[str, Any] | None) -> str:
+    """Bold for accounts with an active sub/quota, Regular for free / no sub."""
+    return "Regular" if is_no_sub(quota) else "Bold"
+
+
+def bar_line_for(quota: dict[str, Any] | None, now: float) -> tuple[str, str, int]:
+    """Return (drawing, color, y_offset) for the 2 px weekly underline (y=-10), else off."""
     tier, tier_color, weekly = quota_status(quota, now)
     if tier >= 1 and weekly and tier_color:
         return "on", tier_color, -10
     return "off", COLOR_DIM, 0
 
 
-def bar_item_set_args(bar_item: str, color: str, line_draw: str, line_color: str, line_y: int) -> list[str]:
+def bar_item_set_args(
+    bar_item: str,
+    color: str,
+    font_style: str,
+    line_draw: str,
+    line_color: str,
+    line_y: int,
+) -> list[str]:
     """Build SketchyBar --set args for a bar glyph.
     Note: setting background.color in SketchyBar implicitly turns background.drawing=on,
     so when line_draw == 'off' we must omit background.color (or set drawing=off last).
     """
+    base = ["--set", bar_item, f"icon.color={color}", f"icon.font.style={font_style}"]
     if line_draw == "on":
         return [
-            "--set",
-            bar_item,
-            f"icon.color={color}",
+            *base,
             f"background.color={line_color}",
             f"background.y_offset={line_y}",
             "background.drawing=on",
         ]
-    return ["--set", bar_item, f"icon.color={color}", "background.drawing=off"]
+    return [*base, "background.drawing=off"]
 
 
 def format_reset(resets_at: float | None, now: float) -> str:
@@ -1219,11 +1225,12 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
         color, label_color, main_label, meta_label, meta_color = build_agent_rows(
             key, titles[key], running[key], activities[key], q, now, col1=col1
         )
-        line_draw, line_color, line_y = bar_line_for(q, now, glyph_color=color)
+        font_style = bar_font_style_for(q)
+        line_draw, line_color, line_y = bar_line_for(q, now)
         bar_item = f"ai_{key}"
         pop_item = f"ai.popup.{key}"
         meta_item = f"ai.popup.{key}_meta"
-        sb_args.extend(bar_item_set_args(bar_item, color, line_draw, line_color, line_y))
+        sb_args.extend(bar_item_set_args(bar_item, color, font_style, line_draw, line_color, line_y))
         sb_args.extend(
             [
                 "--set",
@@ -1249,7 +1256,7 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
         else:
             sb_args.extend(["--set", meta_item, "drawing=off"])
         sig_parts.extend(
-            [key, color, label_color, f"{line_draw}:{line_color}:{line_y}", main_label, meta_label or "", meta_color]
+            [key, color, font_style, label_color, f"{line_draw}:{line_color}:{line_y}", main_label, meta_label or "", meta_color]
         )
 
     fetched_at = cache.get("fetched_at")
@@ -1471,9 +1478,9 @@ def cmd_status() -> None:
         color, _lc, main, meta, _mc = build_agent_rows(
             key, titles[key], running[key], activities[key], q, now, col1=col1
         )
-        line_draw, _lcol, line_y = bar_line_for(q, now, glyph_color=color)
-        if line_draw == "on" and line_y > 0:
-            deco = " OVRL"
+        line_draw, _lcol, line_y = bar_line_for(q, now)
+        if is_no_sub(q):
+            deco = " REG "
         elif line_draw == "on" and line_y < 0:
             deco = " UNDL"
         else:
@@ -1769,8 +1776,10 @@ def run_self_test() -> None:
     check(bar_color_for(True, {"state": "idle"}, healthy_q, now) == COLOR_IDLE, "grey for open idle")
     check(bar_color_for(False, {"state": "idle"}, healthy_q, now) == COLOR_DIM, "dark-grey for closed")
 
-    check(bar_line_for(cl_out, now, COLOR_DIM) == ("on", COLOR_DIM, 9), "no_sub overline closed")
-    check(bar_line_for(cl_out, now, COLOR_IDLE) == ("on", COLOR_IDLE, 9), "no_sub overline matches open colour")
+    check(bar_font_style_for(cl_out) == "Regular", "no_sub uses Regular weight")
+    check(bar_font_style_for(healthy_q) == "Bold", "active sub uses Bold weight")
+    check(bar_font_style_for(None) == "Bold", "unknown quota keeps Bold weight")
+    check(bar_line_for(cl_out, now)[0] == "off", "no_sub has no bar line")
     check(bar_line_for(codex_zero, now)[0] == "off", "5h red not underlined")
     check(bar_line_for(w5_orange, now)[0] == "off", "5h orange not underlined")
     check(bar_line_for(w5_crit, now)[0] == "off", "5h dark-orange not underlined")
@@ -1780,9 +1789,14 @@ def run_self_test() -> None:
     check(bar_line_for(both_zero, now) == ("on", COLOR_ALERT, -10), "both 0% underlined (weekly hit)")
     check(bar_line_for(w5_zero_w7_crit, now)[0] == "off", "5h red outranks 7d crit -> not underlined")
     check(bar_line_for(healthy_q, now)[0] == "off", "healthy has no line")
-    off_args = bar_item_set_args("ai_x2", COLOR_ALERT, "off", COLOR_DIM, 0)
-    check(off_args[-1] == "background.drawing=off" and not any(a.startswith("background.color=") for a in off_args), "off line never sets background.color")
-    on_args = bar_item_set_args("ai_x1", COLOR_CRIT, "on", COLOR_CRIT, -10)
+    off_args = bar_item_set_args("ai_x2", COLOR_ALERT, "Bold", "off", COLOR_DIM, 0)
+    check(
+        off_args[-1] == "background.drawing=off"
+        and "icon.font.style=Bold" in off_args
+        and not any(a.startswith("background.color=") for a in off_args),
+        "off line never sets background.color",
+    )
+    on_args = bar_item_set_args("ai_x1", COLOR_CRIT, "Bold", "on", COLOR_CRIT, -10)
     check(on_args[-1] == "background.drawing=on" and "background.y_offset=-10" in on_args, "on line sets drawing=on last")
 
     # 6. Pace warning
