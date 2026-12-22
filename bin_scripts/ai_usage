@@ -826,10 +826,18 @@ def read_hook_activity(agent: str, is_open: bool, now: float) -> dict[str, Any]:
     }
 
 
+CODEX_IN_TURN_RESPONSE_TYPES = frozenset(
+    ("reasoning", "function_call", "function_call_output", "custom_tool_call", "custom_tool_call_output")
+)
+CODEX_TAIL_SIZES = (65_536, 524_288, 2_097_152, 8_388_608)
+
+
 def parse_codex_session_tail(lines: list[bytes], mtime: float, now: float) -> dict[str, Any]:
     state = "idle"
     started_at: float | None = None
     project = ""
+    has_lifecycle = False
+    has_in_turn = False
     for raw in lines:
         try:
             obj = json.loads(raw)
@@ -847,16 +855,26 @@ def parse_codex_session_tail(lines: list[bytes], mtime: float, now: float) -> di
         elif otype == "event_msg":
             ptype = payload.get("type")
             if ptype == "task_started":
+                has_lifecycle = True
                 state = "working"
                 started_at = parse_iso_timestamp(payload.get("started_at")) or ts or mtime
             elif ptype in ("task_complete", "turn_aborted"):
+                has_lifecycle = True
+                has_in_turn = False
                 state = "idle"
                 started_at = None
+            elif ptype == "item_completed":
+                has_in_turn = True
+        elif otype == "response_item":
+            if payload.get("type") in CODEX_IN_TURN_RESPONSE_TYPES:
+                has_in_turn = True
 
+    if not has_lifecycle and has_in_turn:
+        state = "working"
     if state == "working" and (now - mtime) > CODEX_WORK_TTL:
         state = "idle"
         started_at = None
-    return {"state": state, "started_at": started_at, "project": project}
+    return {"state": state, "started_at": started_at, "project": project, "has_lifecycle": has_lifecycle}
 
 
 def read_codex_activity(codex_home: str, is_open: bool, now: float) -> dict[str, Any]:
@@ -883,19 +901,28 @@ def read_codex_activity(codex_home: str, is_open: bool, now: float) -> dict[str,
     if not candidates:
         return {"state": "idle"}
 
-    # Check up to 3 most recently modified rollout files (in case multiple tabs exist)
+    # Check up to 3 most recently modified rollout files (in case multiple tabs exist).
+    # Expand the tail read (64 KB -> 512 KB -> 2 MB -> 8 MB) only if a long turn
+    # pushed task_started beyond the initial 64 KB window.
     candidates.sort(reverse=True)
     for mt, path in candidates[:3]:
         try:
             size = os.path.getsize(path)
-            with open(path, "rb") as f:
-                if size > 65536:
-                    f.seek(size - 65536)
-                    f.readline()  # discard partial first line
-                lines = f.read().splitlines()
         except OSError:
             continue
-        res = parse_codex_session_tail(lines, mt, now)
+        res: dict[str, Any] = {"state": "idle"}
+        for tail_bytes in CODEX_TAIL_SIZES:
+            try:
+                with open(path, "rb") as f:
+                    if size > tail_bytes:
+                        f.seek(size - tail_bytes)
+                        f.readline()  # discard partial first line
+                    lines = f.read().splitlines()
+            except OSError:
+                break
+            res = parse_codex_session_tail(lines, mt, now)
+            if res.get("has_lifecycle") or size <= tail_bytes:
+                break
         if res["state"] == "working":
             return res
     return {"state": "idle"}
@@ -921,18 +948,22 @@ def window_active(win: dict[str, Any] | None, now: float) -> bool:
 def is_limit_reached(quota: dict[str, Any] | None, now: float) -> bool:
     if not isinstance(quota, dict) or not quota.get("ok"):
         return False
-    if quota.get("ordinary_allowed") is False:
-        # Still check if reset time has already passed
-        w5, w7 = quota.get("w5"), quota.get("w7")
-        r5 = w5.get("resets_at") if isinstance(w5, dict) else None
-        r7 = w7.get("resets_at") if isinstance(w7, dict) else None
-        if r5 is not None and float(r5) <= now and (r7 is None or float(r7) <= now):
-            return False
-        return True
+    any_depleted_recorded = False
     for k in ("w5", "w7"):
         w = quota.get(k)
-        if window_active(w, now) and int(w["left"]) <= 0:
-            return True
+        if isinstance(w, dict) and w.get("left") is not None and int(w["left"]) <= 0:
+            any_depleted_recorded = True
+            if window_active(w, now):
+                return True
+    # Only fall back to ordinary_allowed=False when no window itself reported 0%
+    # (otherwise an expired 5h=0% window would falsely stay red via an unexpired 7d>0% window).
+    if quota.get("ordinary_allowed") is False and not any_depleted_recorded:
+        resets = [
+            float(quota[k]["resets_at"])
+            for k in ("w5", "w7")
+            if isinstance(quota.get(k), dict) and quota[k].get("resets_at") is not None
+        ]
+        return not resets or min(resets) > now
     return False
 
 
@@ -1795,6 +1826,16 @@ def run_self_test() -> None:
     check(bar_line_for(w7_zero, now) == ("on", COLOR_ALERT, -10), "7d red underlined")
     check(bar_line_for(both_zero, now) == ("on", COLOR_ALERT, -10), "both 0% underlined (weekly hit)")
     check(bar_line_for(w5_zero_w7_crit, now)[0] == "off", "5h red outranks 7d crit -> not underlined")
+    # 5h depleted window just expired while 7d is still healthy (>0%): must clear red immediately, never flash 7d underline
+    w5_expired_w7_ok = {
+        "ok": True,
+        "ordinary_allowed": False,
+        "w5": {"left": 0, "resets_at": now - 5},
+        "w7": {"left": 69, "resets_at": now + 400000},
+    }
+    check(not is_limit_reached(w5_expired_w7_ok, now), "expired 5h clears ordinary_allowed even with active 7d")
+    check(bar_line_for(w5_expired_w7_ok, now)[0] == "off", "expired 5h never flashes 7d underline")
+    check(bar_color_for(True, {"state": "idle"}, w5_expired_w7_ok, now) == COLOR_IDLE, "expired 5h returns to idle grey")
     check(bar_line_for(healthy_q, now)[0] == "off", "healthy has no line")
     off_args = bar_item_set_args("ai_x2", COLOR_ALERT, "Bold", "off", COLOR_DIM, 0)
     check(
@@ -1820,12 +1861,25 @@ def run_self_test() -> None:
     sample_done = sample_open + [
         json.dumps({"timestamp": now - 5, "type": "event_msg", "payload": {"type": "task_complete"}}).encode(),
     ]
+    sample_in_turn = [
+        json.dumps({"timestamp": now - 4, "type": "response_item", "payload": {"type": "custom_tool_call"}}).encode(),
+        json.dumps({"timestamp": now - 2, "type": "event_msg", "payload": {"type": "item_completed"}}).encode(),
+    ]
+    sample_compaction_only = [
+        json.dumps({"timestamp": now - 4, "type": "session_meta", "payload": {"cwd": "/Users/q/.config"}}).encode(),
+        json.dumps({"timestamp": now - 3, "type": "response_item", "payload": {"type": "compaction"}}).encode(),
+        json.dumps({"timestamp": now - 2, "type": "event_msg", "payload": {"type": "thread_settings_applied"}}).encode(),
+    ]
     r_open = parse_codex_session_tail(sample_open, now - 10, now)
     r_done = parse_codex_session_tail(sample_done, now - 5, now)
     r_stale = parse_codex_session_tail(sample_open, now - 900, now)
-    check(r_open["state"] == "working" and r_open["project"] == ".config", "codex tail open turn")
-    check(r_done["state"] == "idle", "codex tail completed turn")
+    r_mid = parse_codex_session_tail(sample_in_turn, now - 2, now)
+    r_compact = parse_codex_session_tail(sample_compaction_only, now - 2, now)
+    check(r_open["state"] == "working" and r_open["project"] == ".config" and r_open["has_lifecycle"], "codex tail open turn")
+    check(r_done["state"] == "idle" and r_done["has_lifecycle"], "codex tail completed turn")
     check(r_stale["state"] == "idle", "codex tail stale guard")
+    check(r_mid["state"] == "working" and not r_mid["has_lifecycle"], "codex tail detects in-turn activity past 64KB")
+    check(r_compact["state"] == "idle", "codex tail ignores compaction-only thread")
 
     # 8. Popup formatting: zero leading spaces (avoids CoreText clipping) + clean column alignment
     c_row, lc_row, m_row, meta_row, mc_row = build_agent_rows(
