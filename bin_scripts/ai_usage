@@ -11,11 +11,11 @@
 #                                   quota refresh if cache is stale (> 5 min)
 #   ai_usage fetch [--force] [--no-bar]
 #                                   parallel quota fetch for all 4 accounts
-#   ai_usage render [--force]       redraw bar items + popup from cache/state
+#   ai_usage render [--force]       redraw bar items + open ai_panel from cache
 #   ai_usage hook <claude|agy> <working|waiting|idle>
 #                                   hook entrypoint (reads JSON on stdin)
 #   ai_usage click <toggle|refresh|claude|x1|x2|ag|close>
-#                                   handles SketchyBar item / popup clicks
+#                                   handles C:1:2:G and ai_panel dropdown clicks
 #   ai_usage status                 print current status + quotas to stdout
 #   ai_usage install-hooks          wire Claude Code + Antigravity hooks
 #   ai_usage uninstall-hooks        cleanly remove our hooks from both configs
@@ -33,6 +33,7 @@ import os
 import re
 import select
 import shutil
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -43,6 +44,8 @@ from typing import Any
 
 # ── Colours (matching lib/common.sh) ─────────────────────────────────────────
 COLOR_TEXT = "0xffc7c7c7"
+COLOR_HEADER = "0xff737373"
+COLOR_FOOTER = "0xff7a7a7a"
 COLOR_MUTED = "0xff777777"
 COLOR_META = "0xff8a8a8a"
 COLOR_IDLE = "0xff9a9a9a"
@@ -54,15 +57,10 @@ COLOR_CRIT = "0xffd45500"  # 0% < left <= 5% (dark-orange)
 COLOR_ALERT = "0xfffc5753" # 0% limit reached (red)
 COLOR_WHITE = "0xffffffff"
 
-# Popup geometry (Chivo Mono 16.0 = 9.60 px/char, 14.5 = 8.70 px/char, 13.5 = 8.10 px/char)
+# Dropdown column geometry
 POPUP_COL2_WIDTH = 16
-POPUP_MAIN_CHAR_PX = 9.6
-POPUP_PROJ_CHAR_PX = 8.7
-POPUP_META_CHAR_PX = 8.1
-POPUP_TEXT_X = 31     # icon.padding_left (12) + ● (8.5) + icon.padding_right (10) ≈ 31
-POPUP_CACHE_X = 48    # nested indent for Claude / Gemini / Codex cache rows
-POPUP_DIV_INSET = 12  # matches background.padding_left/right=12 on ai.popup.div_*
-PROJ_SLOTS = 8        # pre-registered ai.popup.proj_0..7 rows
+PROJ_SLOTS = 8        # project rows per page in STORAGE section
+AGENT_CLICK_ACTION = {"cl": "claude", "x1": "x1", "x2": "x2", "ag": "ag"}
 
 # ── Paths & constants ────────────────────────────────────────────────────────
 HOME = os.path.expanduser("~")
@@ -74,9 +72,16 @@ STATE_DIR = os.environ.get(
 USAGE_FILE = os.path.join(CACHE_DIR, "usage.json")
 STORAGE_FILE = os.path.join(CACHE_DIR, "storage.json")
 UI_STATE_FILE = os.path.join(CACHE_DIR, "ui_state.json")
+PANEL_DATA_FILE = os.path.join(CACHE_DIR, "panel.json")
+PANEL_PID_FILE = os.path.join(CACHE_DIR, "panel.pid")
 SIG_FILE = os.path.join(CACHE_DIR, "last_render.sig")
 LOCK_FILE = os.path.join(CACHE_DIR, "fetch.lock")
 LAST_SUB_FILE = os.path.join(STATE_DIR, "last_sub.json")
+
+AI_PANEL_CANDIDATES = [
+    os.path.join(HOME, "bin", "ai_panel"),
+    os.path.join(HOME, "Developer", "APPS", "ai_panel", "ai_panel"),
+]
 
 PROFILES_DIR = os.environ.get(
     "CHATGPT_PROFILES_DIR",
@@ -120,11 +125,6 @@ def enabled_agents() -> tuple[str, ...]:
     raw = os.environ.get("AI_BAR_AGENTS", "cl x1 x2 ag").split()
     picked = tuple(a for a in raw if a in ALL_AGENTS)
     return picked if picked else ALL_AGENTS
-
-
-def popup_anchor_item(agents: tuple[str, ...] | None = None) -> str:
-    ags = agents if agents is not None else enabled_agents()
-    return f"ai_{ags[1] if len(ags) >= 2 else ags[0]}"
 
 
 def is_no_sub(quota: dict[str, Any] | None) -> bool:
@@ -1713,24 +1713,276 @@ def build_agent_rows(
     return color, label_color, main, meta, meta_color
 
 
-# ── SketchyBar rendering ─────────────────────────────────────────────────────
-def popup_is_open() -> bool:
-    sb = shutil.which("sketchybar") or "/opt/homebrew/bin/sketchybar"
+# ── Floating ai_panel lifecycle & SketchyBar bar rendering ───────────────────
+def panel_pid() -> int | None:
+    try:
+        with open(PANEL_PID_FILE, "r", encoding="utf-8") as f:
+            pid = int(f.read().strip())
+    except (OSError, ValueError):
+        return None
+    if pid <= 1:
+        return None
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        try:
+            os.unlink(PANEL_PID_FILE)
+        except OSError:
+            pass
+        return None
+    # Verify the PID still belongs to ai_panel (guards against recycled PIDs)
+    try:
+        comm = subprocess.run(
+            ["/bin/ps", "-p", str(pid), "-o", "comm="],
+            capture_output=True,
+            text=True,
+            timeout=1,
+            check=False,
+        ).stdout.strip()
+        if comm and os.path.basename(comm) != "ai_panel":
+            try:
+                os.unlink(PANEL_PID_FILE)
+            except OSError:
+                pass
+            return None
+    except OSError:
+        pass
+    return pid
+
+
+def panel_is_open() -> bool:
+    return panel_pid() is not None
+
+
+def close_panel() -> bool:
+    pid = panel_pid()
+    if pid is None:
+        return False
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except OSError:
+        pass
+    try:
+        os.unlink(PANEL_PID_FILE)
+    except OSError:
+        pass
+    return True
+
+
+def signal_panel() -> bool:
+    pid = panel_pid()
+    if pid is None:
+        return False
+    try:
+        os.kill(pid, signal.SIGUSR1)
+        return True
+    except OSError:
+        return False
+
+
+def _query_item_rect(sb: str, item: str) -> tuple[float, float, float, float] | None:
     try:
         out = subprocess.run(
-            [sb, "--query", popup_anchor_item()],
+            [sb, "--query", item],
             capture_output=True,
             text=True,
             timeout=2,
             check=False,
         ).stdout
         data = json.loads(out)
-        return str((data.get("popup") or {}).get("drawing", "off")).lower() in ("on", "true")
-    except (OSError, ValueError):
-        return False
+        rects = data.get("bounding_rects") or {}
+        for r in rects.values():
+            if not isinstance(r, dict):
+                continue
+            orig = r.get("origin") or []
+            sz = r.get("size") or []
+            if len(orig) == 2 and len(sz) == 2 and orig[0] > -9000 and orig[1] > -9000:
+                return float(orig[0]), float(orig[1]), float(sz[0]), float(sz[1])
+    except (OSError, ValueError, TypeError):
+        pass
+    return None
 
 
-def render(force: bool = False, footer_override: str | None = None) -> None:
+def query_bar_anchor(agents: tuple[str, ...]) -> dict[str, float] | None:
+    sb = shutil.which("sketchybar") or "/opt/homebrew/bin/sketchybar"
+    first_item = f"ai_{agents[0]}"
+    last_item = f"ai_{agents[-1]}"
+    r_first = _query_item_rect(sb, first_item)
+    r_last = _query_item_rect(sb, last_item) if last_item != first_item else r_first
+    rects = [r for r in (r_first, r_last) if r is not None]
+    if not rects:
+        return None
+    bar_left = min(r[0] for r in rects)
+    bar_right = max(r[0] + r[2] for r in rects)
+    bar_top = min(r[1] for r in rects)
+    bar_bottom = max(r[1] + r[3] for r in rects)
+    return {
+        "x": (bar_left + bar_right) / 2.0,
+        "y": bar_bottom + 6.0,
+        "bar_left": bar_left,
+        "bar_right": bar_right,
+        "bar_top": bar_top,
+        "bar_bottom": bar_bottom,
+    }
+
+
+def build_panel_rows(
+    agents: tuple[str, ...],
+    header: str,
+    agent_entries: list[tuple[str, str, str, str, str | None, str]],
+    storage: dict[str, Any],
+    ui: dict[str, Any],
+    footer: str,
+) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = [
+        {"kind": "spacer", "height": 8},
+        {"kind": "header", "text": header, "color": COLOR_HEADER, "height": 28},
+        {"kind": "divider", "height": 1},
+        {"kind": "spacer", "height": 6},
+    ]
+
+    for key, color, label_color, main_label, meta_label, meta_color in agent_entries:
+        rows.append(
+            {
+                "kind": "agent",
+                "icon": "●",
+                "icon_color": color,
+                "text": main_label,
+                "color": label_color,
+                "action": AGENT_CLICK_ACTION.get(key, key),
+                "closes": True,
+                "height": 30,
+            }
+        )
+        if meta_label:
+            rows.append(
+                {
+                    "kind": "meta",
+                    "text": meta_label,
+                    "color": meta_color,
+                    "height": 22,
+                }
+            )
+
+    rows.extend(
+        [
+            {"kind": "spacer", "height": 4},
+            {"kind": "divider", "height": 1},
+            {"kind": "spacer", "height": 4},
+        ]
+    )
+
+    storage_open = bool(ui.get("storage_open", True))
+    caches_open = bool(ui.get("caches_open", False))
+    if storage.get("scanned_at"):
+        grand_str = format_bytes(storage.get("grand_total") or 0)
+        projects = storage.get("projects") if isinstance(storage.get("projects"), list) else []
+        caches = storage.get("caches") if isinstance(storage.get("caches"), dict) else {}
+        caches_total = int(storage.get("caches_total") or 0)
+    else:
+        grand_str = "scanning…"
+        projects = []
+        caches = {}
+        caches_total = 0
+
+    rows.append(
+        {
+            "kind": "storage_hdr",
+            "icon": "▾" if storage_open else "▸",
+            "icon_color": COLOR_HEADER,
+            "left": "STORAGE",
+            "right": grand_str,
+            "color": COLOR_HEADER,
+            "action": "storage",
+            "closes": False,
+            "height": 28,
+        }
+    )
+
+    if storage_open and storage.get("scanned_at"):
+        total_pages = max(1, (len(projects) + PROJ_SLOTS - 1) // PROJ_SLOTS) if projects else 1
+        page = int(ui.get("proj_page", 0)) % total_pages
+        page_items = projects[page * PROJ_SLOTS : (page + 1) * PROJ_SLOTS]
+
+        for idx, p in enumerate(page_items):
+            rows.append(
+                {
+                    "kind": "proj",
+                    "left": str(p.get("name") or "?"),
+                    "right": format_bytes(p.get("bytes") or 0),
+                    "color": COLOR_TEXT,
+                    "action": f"proj_{idx}",
+                    "closes": True,
+                    "height": 24,
+                }
+            )
+
+        if len(projects) > PROJ_SLOTS:
+            other_cnt = len(projects) - len(page_items)
+            other_bytes = sum(int(p.get("bytes") or 0) for p in projects) - sum(
+                int(p.get("bytes") or 0) for p in page_items
+            )
+            rows.append(
+                {
+                    "kind": "proj_more",
+                    "text": f"↳ {other_cnt} more ({format_bytes(other_bytes)}) · page {page + 1}/{total_pages}",
+                    "color": COLOR_META,
+                    "action": "proj_page",
+                    "closes": False,
+                    "height": 22,
+                }
+            )
+
+        rows.append(
+            {
+                "kind": "caches_hdr",
+                "icon": "▾" if caches_open else "▸",
+                "icon_color": COLOR_META,
+                "left": "Agent data",
+                "right": format_bytes(caches_total),
+                "color": COLOR_IDLE,
+                "action": "caches",
+                "closes": False,
+                "height": 24,
+            }
+        )
+
+        if caches_open:
+            for pkey, pname, _tokens in AGENT_CACHE_PROVIDERS:
+                cinfo = caches.get(pkey) if isinstance(caches.get(pkey), dict) else {}
+                rows.append(
+                    {
+                        "kind": "cache",
+                        "left": pname,
+                        "right": format_bytes(cinfo.get("bytes") or 0),
+                        "color": COLOR_META,
+                        "action": f"cache_{pkey}",
+                        "closes": True,
+                        "height": 22,
+                    }
+                )
+
+    rows.extend(
+        [
+            {"kind": "spacer", "height": 6},
+            {"kind": "divider", "height": 1},
+            {
+                "kind": "footer",
+                "icon": "↻",
+                "icon_color": COLOR_FOOTER,
+                "text": footer,
+                "color": COLOR_FOOTER,
+                "action": "refresh",
+                "closes": False,
+                "height": 32,
+            },
+            {"kind": "spacer", "height": 6},
+        ]
+    )
+    return rows
+
+
+def render(force: bool = False, footer_override: str | None = None, write_panel: bool = False) -> None:
     now = time.time()
     cache = read_json(USAGE_FILE, {}) or {}
     quotas = cache.get("agents") if isinstance(cache, dict) else {}
@@ -1752,11 +2004,10 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
     titles = agent_titles(labels, active_codex)
     col1 = popup_col1_width(titles, agents)
     header = popup_header_text(col1)
-    table_chars = col1 + POPUP_COL2_WIDTH + 16  # matches full main row width (e.g. 47 chars)
 
-    sb_args: list[str] = ["--set", "ai.popup.header", f"label={header}"]
-    sig_parts: list[str] = [header]
-    max_right_px = POPUP_TEXT_X + table_chars * POPUP_MAIN_CHAR_PX
+    sb_args: list[str] = []
+    bar_sig_parts: list[str] = []
+    agent_entries: list[tuple[str, str, str, str, str | None, str]] = []
 
     for key in agents:
         q = quotas.get(key)
@@ -1776,156 +2027,58 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
         )
         font_style = bar_font_style_for(running[key], q)
         line_draw, line_color, line_y = bar_line_for(q, now)
-        bar_item = f"ai_{key}"
-        pop_item = f"ai.popup.{key}"
-        meta_item = f"ai.popup.{key}_meta"
-        sb_args.extend(bar_item_set_args(bar_item, color, font_style, line_draw, line_color, line_y))
-        sb_args.extend(
-            [
-                "--set",
-                pop_item,
-                "icon=●",
-                f"icon.color={color}",
-                f"label={main_label}",
-                f"label.color={label_color}",
-            ]
-        )
-        max_right_px = max(max_right_px, POPUP_TEXT_X + len(main_label) * POPUP_MAIN_CHAR_PX)
-        if meta_label:
-            sb_args.extend(
-                [
-                    "--set",
-                    meta_item,
-                    "drawing=on",
-                    f"label={meta_label}",
-                    f"label.color={meta_color}",
-                ]
-            )
-            max_right_px = max(max_right_px, POPUP_TEXT_X + len(meta_label) * POPUP_META_CHAR_PX)
-        else:
-            sb_args.extend(["--set", meta_item, "drawing=off"])
-        sig_parts.extend(
-            [key, color, font_style, label_color, f"{line_draw}:{line_color}:{line_y}", main_label, meta_label or "", meta_color]
-        )
+        sb_args.extend(bar_item_set_args(f"ai_{key}", color, font_style, line_draw, line_color, line_y))
+        bar_sig_parts.extend([key, color, font_style, f"{line_draw}:{line_color}:{line_y}"])
+        agent_entries.append((key, color, label_color, main_label, meta_label, meta_color))
 
-    # ── Storage section (collapsible projects + nested collapsible agent caches) ─
-    storage_open = ui["storage_open"]
-    caches_open = ui["caches_open"]
-    proj_chars = max(40, int(round((max_right_px - POPUP_TEXT_X) / POPUP_PROJ_CHAR_PX)))
-    cache_chars = max(36, int(round((max_right_px - POPUP_CACHE_X) / POPUP_PROJ_CHAR_PX)))
-
-    if storage.get("scanned_at"):
-        grand_str = format_bytes(storage.get("grand_total") or 0)
-        hdr_label = format_storage_line("STORAGE", grand_str, table_chars)
-        projects = storage.get("projects") if isinstance(storage.get("projects"), list) else []
-        caches = storage.get("caches") if isinstance(storage.get("caches"), dict) else {}
-        caches_total = int(storage.get("caches_total") or 0)
-    else:
-        hdr_label = format_storage_line("STORAGE", "scanning…", table_chars)
-        projects = []
-        caches = {}
-        caches_total = 0
-
-    hdr_icon = "▾" if storage_open else "▸"
-    sb_args.extend(["--set", "ai.popup.storage_hdr", f"icon={hdr_icon}", f"label={hdr_label}"])
-    sig_parts.extend(["st", hdr_icon, hdr_label, str(caches_open), str(ui["proj_page"])])
-
-    total_pages = max(1, (len(projects) + PROJ_SLOTS - 1) // PROJ_SLOTS) if projects else 1
-    page = ui["proj_page"] % total_pages
-    page_items = projects[page * PROJ_SLOTS : (page + 1) * PROJ_SLOTS]
-
-    if storage_open and storage.get("scanned_at"):
-        for idx in range(PROJ_SLOTS):
-            item_name = f"ai.popup.proj_{idx}"
-            if idx < len(page_items):
-                p = page_items[idx]
-                line = format_storage_line(str(p.get("name") or "?"), format_bytes(p.get("bytes") or 0), proj_chars)
-                sb_args.extend(["--set", item_name, "drawing=on", f"label={line}"])
-                sig_parts.append(line)
-            else:
-                sb_args.extend(["--set", item_name, "drawing=off"])
-
-        if len(projects) > PROJ_SLOTS:
-            other_cnt = len(projects) - len(page_items)
-            other_bytes = sum(int(p.get("bytes") or 0) for p in projects) - sum(int(p.get("bytes") or 0) for p in page_items)
-            more_lbl = f"↳ {other_cnt} more ({format_bytes(other_bytes)}) · page {page + 1}/{total_pages}"
-            sb_args.extend(["--set", "ai.popup.proj_more", "drawing=on", f"label={more_lbl}"])
-            sig_parts.append(more_lbl)
-        else:
-            sb_args.extend(["--set", "ai.popup.proj_more", "drawing=off"])
-
-        c_icon = "▾" if caches_open else "▸"
-        c_hdr = format_storage_line("Agent data", format_bytes(caches_total), cache_chars)
-        sb_args.extend(["--set", "ai.popup.caches_hdr", "drawing=on", f"icon={c_icon}", f"label={c_hdr}"])
-        sig_parts.extend([c_icon, c_hdr])
-
-        for pkey, pname, _tokens in AGENT_CACHE_PROVIDERS:
-            c_item = f"ai.popup.cache_{pkey}"
-            if caches_open:
-                cinfo = caches.get(pkey) if isinstance(caches.get(pkey), dict) else {}
-                c_line = format_storage_line(pname, format_bytes(cinfo.get("bytes") or 0), cache_chars)
-                sb_args.extend(["--set", c_item, "drawing=on", f"label={c_line}"])
-                sig_parts.append(c_line)
-            else:
-                sb_args.extend(["--set", c_item, "drawing=off"])
-    else:
-        for idx in range(PROJ_SLOTS):
-            sb_args.extend(["--set", f"ai.popup.proj_{idx}", "drawing=off"])
-        sb_args.extend(["--set", "ai.popup.proj_more", "drawing=off", "--set", "ai.popup.caches_hdr", "drawing=off"])
-        for pkey, _pname, _tokens in AGENT_CACHE_PROVIDERS:
-            sb_args.extend(["--set", f"ai.popup.cache_{pkey}", "drawing=off"])
-
-    fetched_at = cache.get("fetched_at")
-    if footer_override:
-        footer = footer_override
-    elif fetched_at:
-        age = max(0, int(now - float(fetched_at)))
-        age_str = "just now" if age < 60 else f"{age // 60}m ago"
-        footer = f"Refresh · updated {age_str}"
-    else:
-        footer = "Refresh · fetching…"
-
-    max_right_px = max(max_right_px, POPUP_TEXT_X + len(footer) * POPUP_META_CHAR_PX)
-    # background.padding_left/right=12 on div_* already add 12 pt on each side, so
-    # width = max_right_px - 12 spans cleanly from x=12 (●) to max_right_px (right edge of text).
-    div_width = int(round(max_right_px - POPUP_DIV_INSET))
-    sb_args.extend(
-        [
-            "--set",
-            "ai.popup.div_top",
-            f"width={div_width}",
-            "--set",
-            "ai.popup.div_mid",
-            f"width={div_width}",
-            "--set",
-            "ai.popup.div_bot",
-            f"width={div_width}",
-            "--set",
-            "ai.popup.footer",
-            f"label={footer}",
-        ]
-    )
-
-    # Skip redundant sketchybar IPC if nothing visible changed while popup is closed
-    if not force:
-        sig = hashlib.sha1("\x1f".join(sig_parts).encode("utf-8")).hexdigest()
+    # Update the 4 C:1:2:G bar items only when bar appearance changed (or forced)
+    bar_changed = force
+    sig = hashlib.sha1("\x1f".join(bar_sig_parts).encode("utf-8")).hexdigest()
+    if not bar_changed:
         old_sig = ""
         try:
             with open(SIG_FILE, "r", encoding="utf-8") as f:
                 old_sig = f.read().strip()
         except OSError:
             pass
-        if sig == old_sig and not popup_is_open():
-            return
+        bar_changed = sig != old_sig
+
+    if bar_changed and sb_args:
         ensure_cache_dir()
         try:
             with open(SIG_FILE, "w", encoding="utf-8") as f:
                 f.write(sig)
         except OSError:
             pass
+        sb = shutil.which("sketchybar") or "/opt/homebrew/bin/sketchybar"
+        subprocess.run([sb, *sb_args], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    sb = shutil.which("sketchybar") or "/opt/homebrew/bin/sketchybar"
-    subprocess.run([sb, *sb_args], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # Refresh panel.json and ping ai_panel when opening or while the panel is visible
+    is_open = panel_is_open()
+    if write_panel or is_open:
+        fetched_at = cache.get("fetched_at")
+        if footer_override:
+            footer = footer_override
+        elif fetched_at:
+            age = max(0, int(now - float(fetched_at)))
+            age_str = "just now" if age < 60 else f"{age // 60}m ago"
+            footer = f"Refresh · updated {age_str}"
+        else:
+            footer = "Refresh · fetching…"
+
+        rows = build_panel_rows(agents, header, agent_entries, storage, ui, footer)
+        payload = {
+            "anchor": query_bar_anchor(agents),
+            "click_bin": os.path.join(HOME, "bin", "ai_usage"),
+            "rows": rows,
+        }
+        ensure_cache_dir()
+        try:
+            atomic_write_json(PANEL_DATA_FILE, payload)
+        except OSError:
+            pass
+        if is_open:
+            signal_panel()
 
 
 def spawn_background_fetch(force: bool = False) -> None:
@@ -2029,52 +2182,72 @@ def cmd_hook(agent: str, state: str) -> None:
             spawn_background_fetch(force=True)
 
 
+def open_panel() -> None:
+    panel_bin = resolve_bin("ai_panel", AI_PANEL_CANDIDATES)
+    if not panel_bin:
+        return
+    ensure_cache_dir()
+    proc = subprocess.Popen(
+        [panel_bin, PANEL_DATA_FILE, PANEL_PID_FILE],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    try:
+        with open(PANEL_PID_FILE, "w", encoding="utf-8") as f:
+            f.write(f"{proc.pid}\n")
+    except OSError:
+        pass
+
+
 def cmd_click(action: str) -> None:
-    sb = shutil.which("sketchybar") or "/opt/homebrew/bin/sketchybar"
-    anchor = popup_anchor_item()
     if action == "close":
-        if popup_is_open():
-            subprocess.run([sb, "--set", anchor, "popup.drawing=off"], check=False)
-        # Track last-used Codex profile when switching via AltTab / Dock / click
+        # Track last-used Codex profile when switching via AltTab / Dock / click.
+        # Keep ai_panel open on passive front_app_switched so moving the pointer
+        # from an external display over Display 2 windows doesn't close it mid-flight
+        # (clicking outside, hotkey toggle, or row launch dismisses ai_panel cleanly).
         if os.environ.get("INFO") == "ChatGPT":
             _running, codex_pids = detect_running_state()
             sync_codex_active(codex_pids, persist=True)
         return
 
+    if action == "close-panel":
+        close_panel()
+        return
+
     if action == "toggle":
-        was_open = popup_is_open()
-        if was_open:
-            subprocess.run([sb, "--set", anchor, "popup.drawing=off"], check=False)
-        else:
-            render(force=True)
-            subprocess.run([sb, "--set", anchor, "popup.drawing=on"], check=False)
-            now = time.time()
-            cache = read_json(USAGE_FILE, {}) or {}
-            storage = read_json(STORAGE_FILE, {}) or {}
-            if needs_refresh(cache, POPUP_REFRESH_TTL, now):
-                spawn_background_fetch(force=True)
-            elif needs_storage_refresh(storage, STORAGE_TTL, now):
-                spawn_background_fetch(force=False)
+        if close_panel():
+            return
+        render(force=True, write_panel=True)
+        open_panel()
+        now = time.time()
+        cache = read_json(USAGE_FILE, {}) or {}
+        storage = read_json(STORAGE_FILE, {}) or {}
+        if needs_refresh(cache, POPUP_REFRESH_TTL, now):
+            spawn_background_fetch(force=True)
+        elif needs_storage_refresh(storage, STORAGE_TTL, now):
+            spawn_background_fetch(force=False)
         return
 
     if action == "refresh":
-        render(force=True, footer_override="Refreshing…")
+        render(force=True, footer_override="Refreshing…", write_panel=True)
         spawn_background_fetch(force=True)
         return
 
-    # In-popup toggles (keep popup open)
+    # In-panel toggles (keep panel open and redraw in place)
     if action == "storage":
         ui = read_ui_state()
         ui["storage_open"] = not ui["storage_open"]
         save_ui_state(ui)
-        render(force=True)
+        render(force=True, write_panel=True)
         return
 
     if action == "caches":
         ui = read_ui_state()
         ui["caches_open"] = not ui["caches_open"]
         save_ui_state(ui)
-        render(force=True)
+        render(force=True, write_panel=True)
         return
 
     if action == "proj_page":
@@ -2084,11 +2257,11 @@ def cmd_click(action: str) -> None:
         total_pages = max(1, (len(projects) + PROJ_SLOTS - 1) // PROJ_SLOTS) if projects else 1
         ui["proj_page"] = (ui["proj_page"] + 1) % total_pages
         save_ui_state(ui)
-        render(force=True)
+        render(force=True, write_panel=True)
         return
 
-    # Row actions: close popup first, then focus / switch / reveal in Finder
-    subprocess.run([sb, "--set", anchor, "popup.drawing=off"], check=False)
+    # Row actions: close panel first, then focus / switch / reveal in Finder
+    close_panel()
     if action == "claude":
         subprocess.Popen([os.path.join(HOME, "bin", "open_or_focus"), "Claude"], start_new_session=True)
     elif action == "ag":
@@ -2614,6 +2787,35 @@ def run_self_test() -> None:
         normed == sorted([os.path.join(HOME, ".config"), os.path.join(HOME, "Developer", "APPS", "MEDIAKEYS")], key=lambda s: (len(s), s)),
         "normalize_project_paths filters traps/worktrees/missing and deduplicates nested",
     )
+
+    # 11. Panel row payload builder (storage collapsed vs expanded + caches)
+    sample_storage = {
+        "scanned_at": now,
+        "grand_total": 5 * (1024 ** 3),
+        "projects": [{"name": "demo", "path": "/tmp/demo", "bytes": 4 * (1024 ** 3)}],
+        "caches_total": 1 * (1024 ** 3),
+        "caches": {"cl": {"bytes": 512 * (1024 ** 2), "top_path": "/tmp/cl"}},
+    }
+    p_rows_open = build_panel_rows(
+        ("cl", "x1"),
+        popup_header_text(15),
+        [("cl", COLOR_DIM, COLOR_MUTED, "Claude         free / no sub", meta_cl_both, COLOR_META)],
+        sample_storage,
+        {"storage_open": True, "caches_open": True, "proj_page": 0},
+        "Refresh · updated just now",
+    )
+    p_kinds = [r["kind"] for r in p_rows_open]
+    check("agent" in p_kinds and "proj" in p_kinds and "caches_hdr" in p_kinds and "cache" in p_kinds, "panel rows include expanded storage + caches")
+    p_rows_closed = build_panel_rows(
+        ("cl", "x1"),
+        popup_header_text(15),
+        [("cl", COLOR_DIM, COLOR_MUTED, "Claude         free / no sub", meta_cl_both, COLOR_META)],
+        sample_storage,
+        {"storage_open": False, "caches_open": True, "proj_page": 0},
+        "Refresh · updated just now",
+    )
+    p_closed_kinds = [r["kind"] for r in p_rows_closed]
+    check("storage_hdr" in p_closed_kinds and "proj" not in p_closed_kinds and "cache" not in p_closed_kinds, "collapsed storage hides proj and cache rows")
 
     print(f"ai_usage self-test: {passed}/{passed} passed")
 

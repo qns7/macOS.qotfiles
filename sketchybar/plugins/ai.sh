@@ -1,10 +1,10 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────────────────────────
-# ai — updates C:1:2:G colours and popup rows via ~/bin/ai_usage.
+# ai — updates C:1:2:G colours and open ai_panel dropdown via ~/bin/ai_usage.
 #
 # Runs every 10 s (fast local check) plus on apps_changed, ai_status (pushed by
-# Claude Code / Antigravity hooks), system_woke, and front_app_switched (auto-
-# closes an open dropdown when you switch away).
+# Claude Code / Antigravity hooks), system_woke, and front_app_switched (tracks
+# last-used Codex profile when switching via AltTab / Dock).
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 

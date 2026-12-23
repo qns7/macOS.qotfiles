@@ -79,12 +79,18 @@ build_swift() {
         fi
     fi
 }
-# click_kb (sketchybar) runs capslock_off; com.q.display_watcher + custom_wake run display_watcher
+# click_kb (sketchybar) runs capslock_off; com.q.display_watcher + custom_wake run display_watcher;
+# ai_usage opens ai_panel for the C:1:2:G dropdown
 build_swift tools/capslock_off/capslock_off.swift       "$HOME/Developer/APPS/capslock_off/capslock_off"
 build_swift tools/display_watcher/display_watcher.swift "$HOME/Developer/APPS/display_watcher/display_watcher"
+build_swift tools/ai_panel/ai_panel.swift               "$HOME/Developer/APPS/ai_panel/ai_panel"
 if [[ -x "$HOME/Developer/APPS/display_watcher/display_watcher" ]]; then
     mkdir -p "$HOME/bin"
     ln -sfn "$HOME/Developer/APPS/display_watcher/display_watcher" "$HOME/bin/display_watcher"
+fi
+if [[ -x "$HOME/Developer/APPS/ai_panel/ai_panel" ]]; then
+    mkdir -p "$HOME/bin"
+    ln -sfn "$HOME/Developer/APPS/ai_panel/ai_panel" "$HOME/bin/ai_panel"
 fi
 
 echo "DeskLight.app (built with the Command Line Tools if missing or source changed)"

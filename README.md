@@ -176,7 +176,7 @@ here by `install.sh`, so editing either path edits the repo.
 | `launchagents/` | login items: `custom_start`, `display_watcher` (runs `custom_wake` when the Babyface Pro is attached/detached) and the TotalMix feedback listener |
 | `linearmouse/`, `btop/`, `ghostty/`, `mouseless_gh-backup/` | app configs that are plain files |
 | `qmk/` | my Keychron Q1 firmware: `keymap.c` + the compiled `.hex` ([qmk/README.md](qmk/README.md)) |
-| `tools/` | sources: [DragScroll](tools/DragScroll), `capslock_off`, `display_watcher`, `DeskLight`, `hotkeys_doc.py` (generates `docs/hotkeys.md`) |
+| `tools/` | sources: [DragScroll](tools/DragScroll), `capslock_off`, `display_watcher`, `DeskLight`, `ai_panel`, `hotkeys_doc.py` (generates `docs/hotkeys.md`) |
 | `tests/` | old-vs-new test kit for scripts and hotkeys, plus static checks that also run on GitHub ([tests/README.md](tests/README.md)) |
 | `CLAUDE.md` (= `GEMINI.md`) | rules for the AI agents working on this repo |
 | `docs/` | [hotkeys.md](docs/hotkeys.md), [sudoers.md](docs/sudoers.md), [chatgpt_profiles.md](docs/chatgpt_profiles.md), [ideas.md](docs/ideas.md) (later work) |
@@ -617,7 +617,8 @@ two are hidden by the notch) ·
   with an active sub, Regular when closed or free) [click or `ctrl + shift + cmd - a`:
   dropdown with `5h` / `7d` remaining quotas, reset times, live burn rates,
   collapsible project & agent cache storage, clickable rows, and `Refresh`
-  (`ai_usage`)]
+  (`ai_usage` + floating `ai_panel`, always anchored under `C:1:2:G` on the
+  built-in display even when triggered from an external screen)]
 - **_Envelope_ / XX**: new mail / [Thunderbird](https://www.thunderbird.net/)
   not running [click: open Thunderbird]
 - **CAM**: [Logi Tune](https://www.logitech.com/en-us/video-collaboration/software/logi-tune-software.html) [click: open / focus]
@@ -642,6 +643,7 @@ two are hidden by the notch) ·
 | [**mkff**](https://github.com/qns7/mkff) | Media Key Forwarder for foobar2000: the media keys *always* go to foobar2000 — even when Safari or a browser is playing — and do nothing when it isn't running (no accidental Apple Music). |
 | [**DragScroll**](tools/DragScroll) | hold `ctrl + cmd` and move the mouse to scroll (with `shift`: sideways), the pointer stays where it is. My rewrite of [emreyolcu/drag-scroll](https://github.com/emreyolcu/drag-scroll). |
 | `capslock_off` | tiny Swift tool that switches caps lock off (`tools/capslock_off`). Wiping the keyboard in cleaning mode (KC in the bar) presses caps lock too, and macOS still toggles it even though KeyboardCleanTool blocks the keys — so leaving cleaning mode runs this first. There's no simple built-in command for it. |
+| `ai_panel` | tiny non-activating Swift `NSPanel` (`tools/ai_panel`) that renders the `C:1:2:G` dropdown directly beneath the bar on the built-in display, even when triggered via `ctrl + shift + cmd - a` while focus and pointer are on an external monitor (SketchyBar only draws popups on the active display). |
 
 **The core** — what the setup is built on:
 
