@@ -3,7 +3,7 @@
 # every pid asked for runs and started that long ago ("ps -o etime=" format:
 # [[dd-]hh:]mm:ss, e.g. 00:03 = a fresh launch for place_on_mouse_display).
 # For process-table scans (ps -axo ...), PS_LINES provides fake output lines
-# (with @SECONDARY_UD@ expanded to $CHATGPT_SECONDARY_USER_DATA) until
+# (with @SECONDARY_UD@ / @TERTIARY_UD@ expanded to their user-data paths) until
 # PS_STOP_AFTER appears in $LOG.
 echo "ps $*" >> "$LOG"
 if [[ "$*" == *"-axo"* ]]; then
@@ -11,7 +11,9 @@ if [[ "$*" == *"-axo"* ]]; then
         exit 0
     fi
     if [[ -n "${PS_LINES:-}" ]]; then
-        printf '%b\n' "${PS_LINES//@SECONDARY_UD@/${CHATGPT_SECONDARY_USER_DATA:-}}"
+        out="${PS_LINES//@SECONDARY_UD@/${CHATGPT_SECONDARY_USER_DATA:-}}"
+        out="${out//@TERTIARY_UD@/${CHATGPT_TERTIARY_USER_DATA:-}}"
+        printf '%b\n' "$out"
     fi
     exit 0
 fi

@@ -475,7 +475,7 @@ helpers.
 
 | App | `cmd - d` | `cmd - s` | `cmd - f` | other |
 |---|---|---|---|---|
-| [ChatGPT](https://chatgpt.com/) | | | | `ctrl + shift + cmd - s` switch account profile · `ctrl + shift + alt - s` toggle concurrent / single mode ([docs](docs/chatgpt_profiles.md)) · `ctrl + alt - q` quit front instance only |
+| [ChatGPT](https://chatgpt.com/) | | | | `ctrl + shift + cmd - s` cycle account profile (1 → 2 → 3) · `ctrl + shift + alt - s` toggle concurrent / single mode · `ctrl + shift + cmd - h` local session handover to next non-limited account ([docs](docs/chatgpt_profiles.md)) · `ctrl + alt - q` quit front instance only |
 | **Finder** | | | | `ctrl + shift + cmd - s` open selected file in Shottr |
 | [DeepL](https://www.deepl.com/) | delete the translated text | switch the languages | | |
 | [foobar2000](https://www.foobar2000.org/mac) | focus the library | | focus the search bar | |
@@ -611,13 +611,13 @@ two are hidden by the notch) ·
 
 **Right side**
 
-- **C:1:2:G**: AI agents — Claude, Codex primary, Codex secondary, Gemini
+- **C:1:2:3:G**: AI agents — Claude, Codex primary / secondary / tertiary, Gemini
   Antigravity (blue working, yellow waiting, orange / dark-orange / red for
   `≤ 10 %` / `≤ 5 %` / `0 %` remaining, underlined when weekly, Bold when open
   with an active sub, Regular when closed or free) [click or `ctrl + shift + cmd - a`:
   dropdown with `5h` / `7d` remaining quotas, reset times, live burn rates,
   collapsible project & agent cache storage, clickable rows, and `Refresh`
-  (`ai_usage` + floating `ai_panel`, always anchored under `C:1:2:G` on the
+  (`ai_usage` + floating `ai_panel`, always anchored under `C:1:2:3:G` on the
   built-in display even when triggered from an external screen)]
 - **_Envelope_ / XX**: new mail / [Thunderbird](https://www.thunderbird.net/)
   not running [click: open Thunderbird]
@@ -625,7 +625,7 @@ two are hidden by the notch) ·
 - **ELG**: DeskLight control panel (`tools/DeskLight`, talks to the Key Light REST API) [click: open/quit]
 - **REM**: [Remote for Mac](https://cherpake.com/apps/remote-mouse-keyboard/) [click: start/quit]
 - **CFW**: [Cloudflare WARP](https://formulae.brew.sh/cask/cloudflare-warp) [click: connect/disconnect]
-- **VPN**: [Viscosity](https://formulae.brew.sh/cask/viscosity#default) [click: connect/quit] — not in use anymore, kept for nostalgia ([see costs](#costs))
+- *(**VPN** / Viscosity item commented out in `sketchybarrc` to make room for `C:1:2:3:G`)*
 - **Numbers**: date (DD.MM) [click: show the time] : day of the week : week of
   the year (orange while the menu bar is shown) [click: menu bar on/off] —
   `09.12:3:50`
@@ -643,7 +643,7 @@ two are hidden by the notch) ·
 | [**mkff**](https://github.com/qns7/mkff) | Media Key Forwarder for foobar2000: the media keys *always* go to foobar2000 — even when Safari or a browser is playing — and do nothing when it isn't running (no accidental Apple Music). |
 | [**DragScroll**](tools/DragScroll) | hold `ctrl + cmd` and move the mouse to scroll (with `shift`: sideways), the pointer stays where it is. My rewrite of [emreyolcu/drag-scroll](https://github.com/emreyolcu/drag-scroll). |
 | `capslock_off` | tiny Swift tool that switches caps lock off (`tools/capslock_off`). Wiping the keyboard in cleaning mode (KC in the bar) presses caps lock too, and macOS still toggles it even though KeyboardCleanTool blocks the keys — so leaving cleaning mode runs this first. There's no simple built-in command for it. |
-| `ai_panel` | tiny non-activating Swift `NSPanel` (`tools/ai_panel`) that renders the `C:1:2:G` dropdown directly beneath the bar on the built-in display, even when triggered via `ctrl + shift + cmd - a` while focus and pointer are on an external monitor (SketchyBar only draws popups on the active display). |
+| `ai_panel` | tiny non-activating Swift `NSPanel` (`tools/ai_panel`) that renders the `C:1:2:3:G` dropdown directly beneath the bar on the built-in display, even when triggered via `ctrl + shift + cmd - a` while focus and pointer are on an external monitor (SketchyBar only draws popups on the active display). |
 
 **The core** — what the setup is built on:
 
@@ -815,8 +815,9 @@ it does and who calls it.
 | Script | What it does |
 |---|---|
 | `open_or_focus [--cold-start <s>] <app>` | bring an app to the front (and the mouse onto it), or open it |
-| `chatgpt_switch [focus\|switch\|mode\|primary\|secondary\|status]` | switch between two isolated ChatGPT/Codex desktop profiles, toggle concurrent ↔ single mode, with HUD pill feedback ([docs/chatgpt_profiles.md](docs/chatgpt_profiles.md)) |
-| `ai_usage [tick\|fetch\|render\|hook\|click\|status\|install-hooks\|uninstall-hooks]` | power the `C:1:2:G` SketchyBar AI monitor and dropdown (5h/7d remaining quotas, Claude Code / Antigravity hooks, Codex active-profile tracking) |
+| `chatgpt_switch [focus\|switch\|mode\|primary\|secondary\|tertiary\|status]` | switch between three isolated ChatGPT/Codex desktop profiles, toggle concurrent ↔ single mode, with HUD pill feedback ([docs/chatgpt_profiles.md](docs/chatgpt_profiles.md)) |
+| `chatgpt_handover [--from P] [--to Q] [--no-switch]` | 100 % local Codex session handover: distills the active thread's rollout + live git state into a ready-to-paste continuation prompt & `/tmp/codex-handover/` archive and switches to the freshest non-limited profile |
+| `ai_usage [tick\|fetch\|render\|hook\|click\|status\|install-hooks\|uninstall-hooks]` | power the `C:1:2:3:G` SketchyBar AI monitor and dropdown (5h/7d remaining quotas, Claude Code / Antigravity hooks, Codex active-profile tracking) |
 | `win_grid <layout>` | put the focused window on the grid, mouse onto it |
 | `quit_script [--one]` | quit the frontmost app the way that app needs (all ChatGPT instances by default, or `--one` for just the front one), then put focus in order |
 | `close_window` | close the front window, then put mouse and focus back together on the display you were on (like `quit_script`) — unless the window stayed (a tab) or you already moved the mouse |

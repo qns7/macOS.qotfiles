@@ -1,0 +1,956 @@
+#!/usr/bin/env python3
+# ─────────────────────────────────────────────────────────────────────────────
+# chatgpt_handover — 100 % local session handover across ChatGPT/Codex profiles.
+#
+# Distills the active local Codex thread (rollout JSONL + state_5.sqlite + live
+# read-only git state) into a clean Markdown handover briefing — zero cloud
+# upload, zero 10 MiB sharing cap, works even after hitting a 0 % usage limit.
+#
+# Copies a ready-to-paste continuation prompt + concise handover to the macOS
+# clipboard, writes the fuller archive (mode 0600) to /tmp/codex-handover/,
+# switches ChatGPT to the best available target profile, and flashes a scoped
+# HUD pill on ChatGPT's monitor and space.
+#
+# Usage:
+#   chatgpt_handover                      auto-detect front profile & thread,
+#                                         pick freshest non-limited target,
+#                                         copy handover & switch
+#   chatgpt_handover --from P --to Q      explicit source / target profile
+#   chatgpt_handover --thread ID_OR_PATH  handover a specific thread/rollout
+#   chatgpt_handover --no-switch          copy + write archive without switching
+#   chatgpt_handover --stdout             print handover to stdout (dry run)
+#   chatgpt_handover --self-test          offline unit tests (no apps/clipboard)
+#
+# Bound to: ctrl + shift + cmd - h  (ChatGPT-only, skhd/ctrl_hotkeys)
+# See also: docs/chatgpt_profiles.md
+# ─────────────────────────────────────────────────────────────────────────────
+from __future__ import annotations
+
+import argparse
+import datetime
+import glob
+import json
+import os
+import re
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+from typing import Any
+
+# Ensure Homebrew + ~/bin are on PATH even when triggered from skhd / launchd.
+HOME = os.path.expanduser("~")
+for _d in ("/opt/homebrew/bin", "/usr/local/bin", os.path.join(HOME, "bin")):
+    if _d not in os.environ.get("PATH", "").split(":"):
+        os.environ["PATH"] = f"{os.environ.get('PATH', '')}:{_d}".strip(":")
+
+PROFILES = ("primary", "secondary", "tertiary")
+PROFILE_TO_BAR_KEY = {"primary": "x1", "secondary": "x2", "tertiary": "x3"}
+
+PROFILES_DIR = os.environ.get(
+    "CHATGPT_PROFILES_DIR",
+    os.path.join(HOME, "Library", "Application Support", "Codex-Profiles"),
+)
+CODEX_HOMES = {
+    "primary": os.environ.get("CHATGPT_PRIMARY_CODEX_HOME", os.path.join(HOME, ".codex")),
+    "secondary": os.environ.get("CHATGPT_SECONDARY_CODEX_HOME", os.path.join(HOME, ".codex-secondary")),
+    "tertiary": os.environ.get("CHATGPT_TERTIARY_CODEX_HOME", os.path.join(HOME, ".codex-tertiary")),
+}
+USER_DATA_DIRS = {
+    "primary": os.environ.get("CHATGPT_PRIMARY_USER_DATA", os.path.join(HOME, "Library", "Application Support", "Codex")),
+    "secondary": os.environ.get(
+        "CHATGPT_SECONDARY_USER_DATA",
+        os.path.join(PROFILES_DIR, "secondary", "user-data"),
+    ),
+    "tertiary": os.environ.get(
+        "CHATGPT_TERTIARY_USER_DATA",
+        os.path.join(PROFILES_DIR, "tertiary", "user-data"),
+    ),
+}
+AI_USAGE_FILE = os.path.join(os.environ.get("AI_BAR_DIR", "/tmp/ai_bar"), "usage.json")
+HANDOVER_DIR = os.environ.get("CHATGPT_HANDOVER_DIR", "/tmp/codex-handover")
+ARCHIVE_RETENTION_SECS = 14 * 86400
+
+CONTINUATION_PROMPT = (
+    "Please continue where you left off. First verify the current branch, "
+    "uncommitted work and last successfully completed steps. Preserve "
+    "everything already completed and continue under the original "
+    "instructions, scope and permissions."
+)
+
+# XML-like wrapper tags injected by Codex runtime into role="user" messages.
+_WRAPPER_TAGS = (
+    "environment_context",
+    "permissions instructions",
+    "collaboration_mode",
+    "turn_aborted",
+    "INSTRUCTIONS",
+    "AGENTS.md",
+    "user_instructions",
+)
+_WRAPPER_RE = re.compile(
+    r"^\s*<(?:" + "|".join(re.escape(t) for t in _WRAPPER_TAGS) + r")(?:\s[^>]*)?>.*?</(?:"
+    + "|".join(re.escape(t) for t in _WRAPPER_TAGS)
+    + r")>\s*",
+    re.DOTALL | re.IGNORECASE,
+)
+
+# Defense-in-depth scrubbing of obvious secret/token patterns if captured in tool output.
+_SECRET_PATTERNS = (
+    (re.compile(r"\bsk-(?:proj-|ant-|live-|test-)?[A-Za-z0-9_-]{20,}\b"), "[REDACTED_API_KEY]"),
+    (re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b"), "[REDACTED_GH_TOKEN]"),
+    (re.compile(r"\bAIza[0-9A-Za-z_-]{30,}\b"), "[REDACTED_GOOGLE_KEY]"),
+    (re.compile(r"(?i)(Bearer\s+)[A-Za-z0-9._~+/=-]{24,}"), r"\1[REDACTED_TOKEN]"),
+)
+
+
+def scrub_secrets(text: str) -> str:
+    out = text
+    for pat, repl in _SECRET_PATTERNS:
+        out = pat.sub(repl, out)
+    return out
+
+
+def strip_codex_wrappers(text: str) -> str:
+    s = text.strip()
+    while True:
+        m = _WRAPPER_RE.match(s)
+        if not m:
+            break
+        s = s[m.end():].strip()
+    return s
+
+
+def trim_text(text: str, max_chars: int, keep_tail: bool = False) -> str:
+    s = text.strip()
+    if len(s) <= max_chars:
+        return s
+    marker = "\n… [trimmed] …\n"
+    if keep_tail:
+        head = max(120, int((max_chars - len(marker)) * 0.35))
+        tail = max(120, max_chars - len(marker) - head)
+        return s[:head].rstrip() + marker + s[-tail:].lstrip()
+    return s[: max(60, max_chars - 14)].rstrip() + "\n… [trimmed]"
+
+
+def read_labels() -> dict[str, str]:
+    labels = {p: p for p in PROFILES}
+    path = os.path.join(PROFILES_DIR, "labels")
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            for raw in f:
+                line = raw.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                k, v = k.strip(), v.strip()
+                if k in labels and v:
+                    labels[k] = v
+    except OSError:
+        pass
+    return labels
+
+
+def read_active_profile() -> str:
+    try:
+        with open(os.path.join(PROFILES_DIR, "active"), "r", encoding="utf-8") as f:
+            val = f.read().strip()
+            if val in PROFILES:
+                return val
+    except OSError:
+        pass
+    return "primary"
+
+
+def profile_for_pid(pid: int | str) -> str:
+    pid_s = str(pid).strip()
+    if not pid_s.isdigit():
+        return "primary"
+    try:
+        out = subprocess.run(
+            ["ps", "-axo", "pid=,ppid=,args="],
+            capture_output=True,
+            text=True,
+            timeout=3,
+            check=False,
+        ).stdout
+    except OSError:
+        return "primary"
+
+    matched_args: list[str] = []
+    for raw in out.splitlines():
+        parts = raw.strip().split(None, 2)
+        if len(parts) < 3:
+            continue
+        p, pp, args = parts
+        if p == pid_s or pp == pid_s:
+            matched_args.append(args)
+    joined = "\n".join(matched_args)
+    if f"--user-data-dir={USER_DATA_DIRS['tertiary']}" in joined:
+        return "tertiary"
+    if f"--user-data-dir={USER_DATA_DIRS['secondary']}" in joined:
+        return "secondary"
+    return "primary"
+
+
+def query_front_chatgpt_window() -> dict[str, Any]:
+    yabai = shutil.which("yabai")
+    if not yabai:
+        return {}
+    try:
+        proc = subprocess.run(
+            [yabai, "-m", "query", "--windows", "--window"],
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        )
+        if proc.returncode != 0 or not proc.stdout.strip():
+            return {}
+        win = json.loads(proc.stdout)
+        if isinstance(win, dict) and win.get("app") == "ChatGPT":
+            return win
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        pass
+    return {}
+
+
+def query_display_uuid(display_index: int | None = None) -> str:
+    yabai = shutil.which("yabai")
+    if not yabai:
+        return ""
+    cmd = [yabai, "-m", "query", "--displays", "--display"]
+    if display_index:
+        cmd.append(str(display_index))
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=2, check=False)
+        if proc.returncode == 0 and proc.stdout.strip():
+            obj = json.loads(proc.stdout)
+            if isinstance(obj, dict) and isinstance(obj.get("uuid"), str):
+                return obj["uuid"]
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        pass
+    return ""
+
+
+def cycle_order_after(source: str) -> list[str]:
+    if source not in PROFILES:
+        return ["secondary", "tertiary"]
+    idx = PROFILES.index(source)
+    return [PROFILES[(idx + 1) % len(PROFILES)], PROFILES[(idx + 2) % len(PROFILES)]]
+
+
+def choose_target_profile(
+    source: str,
+    usage_data: dict[str, Any] | None = None,
+    now: float | None = None,
+) -> str:
+    """Pick the best non-rate-limited profile other than `source`.
+
+    Reads cached ai_usage quotas when available: prefers active subscriptions
+    that are not at 0 % on any unexpired window, ranking by highest remaining
+    bottleneck % (min of active 5h and 7d left) and breaking ties by cycle order.
+    """
+    candidates = cycle_order_after(source)
+    if usage_data is None:
+        try:
+            with open(AI_USAGE_FILE, "r", encoding="utf-8") as f:
+                usage_data = json.load(f)
+        except (OSError, ValueError):
+            usage_data = None
+    if not isinstance(usage_data, dict):
+        return candidates[0]
+    agents = usage_data.get("agents")
+    if not isinstance(agents, dict):
+        return candidates[0]
+    now_ts = time.time() if now is None else now
+
+    scored: list[tuple[int, int, int, str]] = []
+    for order_idx, prof in enumerate(candidates):
+        q = agents.get(PROFILE_TO_BAR_KEY[prof])
+        if not isinstance(q, dict) or not q.get("ok"):
+            # Unsubscribed / unreachable: lowest priority, keep cycle order
+            scored.append((0, -1, -order_idx, prof))
+            continue
+
+        active_lefts: list[int] = []
+        depleted = False
+        for wk in ("w5", "w7"):
+            w = q.get(wk)
+            if not isinstance(w, dict) or w.get("left") is None:
+                continue
+            resets = w.get("resets_at")
+            if resets is not None and float(resets) <= now_ts:
+                # Expired window: effectively 100 % once refreshed
+                active_lefts.append(100)
+                continue
+            left = int(w["left"])
+            active_lefts.append(left)
+            if left <= 0:
+                depleted = True
+
+        if depleted:
+            scored.append((1, 0, -order_idx, prof))
+        else:
+            bottleneck = min(active_lefts) if active_lefts else 50
+            scored.append((2, bottleneck, -order_idx, prof))
+
+    scored.sort(reverse=True)
+    return scored[0][3]
+
+
+def find_thread_record(
+    codex_home: str,
+    window_title: str = "",
+    explicit_thread: str = "",
+) -> dict[str, Any]:
+    """Locate the thread metadata + rollout_path for the active local Codex session."""
+    if explicit_thread and os.path.isfile(explicit_thread):
+        return {"id": "", "rollout_path": explicit_thread, "title": "", "cwd": ""}
+
+    db_path = os.path.join(codex_home, "state_5.sqlite")
+    rows: list[dict[str, Any]] = []
+    if os.path.isfile(db_path):
+        try:
+            con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=2)
+            con.row_factory = sqlite3.Row
+            if explicit_thread:
+                cur = con.execute(
+                    "SELECT id, rollout_path, cwd, title, git_branch, git_sha, model, "
+                    "reasoning_effort, sandbox_policy, approval_mode, updated_at "
+                    "FROM threads WHERE id = ? OR id LIKE ? ORDER BY updated_at DESC LIMIT 5",
+                    (explicit_thread, f"{explicit_thread}%"),
+                )
+            else:
+                cur = con.execute(
+                    "SELECT id, rollout_path, cwd, title, git_branch, git_sha, model, "
+                    "reasoning_effort, sandbox_policy, approval_mode, updated_at, source "
+                    "FROM threads WHERE archived = 0 AND attached_thread_parent_id IS NULL "
+                    "AND COALESCE(source, '') NOT LIKE '{\"subagent\":%' "
+                    "ORDER BY updated_at DESC LIMIT 60"
+                )
+            rows = [dict(r) for r in cur.fetchall()]
+            con.close()
+        except sqlite3.Error:
+            rows = []
+
+    if rows:
+        want = window_title.strip().lower()
+        if want and want not in ("chatgpt", "codex", "new chat"):
+            # 1. Exact title match
+            for r in rows:
+                t = (r.get("title") or "").strip().lower()
+                if t and t == want and os.path.isfile(r.get("rollout_path") or ""):
+                    return r
+            # 2. Prefix / ellipsis match (macOS window titles sometimes truncate)
+            clean_want = want.rstrip("….").strip()
+            if len(clean_want) >= 6:
+                for r in rows:
+                    t = (r.get("title") or "").strip().lower()
+                    if t and (t.startswith(clean_want) or clean_want.startswith(t)):
+                        if os.path.isfile(r.get("rollout_path") or ""):
+                            return r
+        # 3. Most recently updated top-level thread whose rollout exists on disk
+        for r in rows:
+            if os.path.isfile(r.get("rollout_path") or ""):
+                return r
+
+    # Fallback: scan sessions/ newest-first, skipping subagents and empty stubs
+    pattern = os.path.join(codex_home, "sessions", "*", "*", "*", "rollout-*.jsonl")
+    candidates = sorted(glob.glob(pattern), key=os.path.getmtime, reverse=True)
+    for path in candidates[:30]:
+        if _rollout_is_top_level_with_user(path):
+            return {"id": "", "rollout_path": path, "title": window_title, "cwd": ""}
+    if candidates:
+        return {"id": "", "rollout_path": candidates[0], "title": window_title, "cwd": ""}
+    raise FileNotFoundError(f"No Codex session rollout found under {codex_home}")
+
+
+def _rollout_is_top_level_with_user(path: str) -> bool:
+    has_user = False
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            for idx, line in enumerate(fh):
+                if idx > 400:
+                    break
+                try:
+                    obj = json.loads(line)
+                except ValueError:
+                    continue
+                t = obj.get("type")
+                p = obj.get("payload")
+                if not isinstance(p, dict):
+                    continue
+                if t == "session_meta" and p.get("parent_thread_id"):
+                    return False
+                if t == "response_item" and p.get("type") == "message" and p.get("role") == "user":
+                    txt = _extract_message_text(p)
+                    if strip_codex_wrappers(txt):
+                        has_user = True
+                        break
+    except OSError:
+        return False
+    return has_user
+
+
+def _extract_message_text(payload: dict[str, Any]) -> str:
+    parts: list[str] = []
+    for item in payload.get("content") or []:
+        if not isinstance(item, dict):
+            continue
+        if item.get("type") in ("input_text", "output_text", "text"):
+            txt = item.get("text")
+            if isinstance(txt, str) and txt.strip():
+                parts.append(txt.strip())
+    return "\n\n".join(parts)
+
+
+def _summarize_tool_call(name: str, raw_input: Any) -> str:
+    if isinstance(raw_input, dict):
+        for k in ("command", "cmd", "path", "file_path", "target", "query"):
+            val = raw_input.get(k)
+            if isinstance(val, str) and val.strip():
+                first = val.strip().splitlines()[0][:120]
+                return f"{name}: {first}"
+        return name
+    if isinstance(raw_input, str) and raw_input.strip():
+        s = raw_input.strip()
+        if s.startswith("{"):
+            try:
+                parsed = json.loads(s)
+                if isinstance(parsed, dict):
+                    return _summarize_tool_call(name, parsed)
+            except ValueError:
+                pass
+        first = s.splitlines()[0][:120]
+        return f"{name}: {first}"
+    return name
+
+
+def parse_rollout(path: str) -> dict[str, Any]:
+    """Stream-parse a Codex rollout JSONL into structured handover sections."""
+    meta: dict[str, Any] = {}
+    turn_ctx: dict[str, Any] = {}
+    user_messages: list[str] = []
+    final_answers: list[str] = []
+    commentaries: list[str] = []
+    tool_calls: list[str] = []
+    last_error: str = ""
+    last_agent_message: str = ""
+    open_turn = False
+    turn_count = 0
+
+    with open(path, "r", encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            if not line.strip():
+                continue
+            try:
+                obj = json.loads(line)
+            except ValueError:
+                continue
+            t = obj.get("type")
+            p = obj.get("payload")
+            if not isinstance(p, dict):
+                continue
+
+            if t == "session_meta":
+                meta = {
+                    "id": p.get("id") or p.get("session_id") or "",
+                    "cwd": p.get("cwd") or "",
+                    "timestamp": p.get("timestamp") or "",
+                    "git": p.get("git") if isinstance(p.get("git"), dict) else {},
+                }
+            elif t == "turn_context":
+                turn_ctx = {
+                    "cwd": p.get("cwd") or turn_ctx.get("cwd") or "",
+                    "model": p.get("model") or turn_ctx.get("model") or "",
+                    "effort": p.get("effort") or turn_ctx.get("effort") or "",
+                    "sandbox_policy": p.get("sandbox_policy") or turn_ctx.get("sandbox_policy"),
+                    "approval_policy": p.get("approval_policy") or turn_ctx.get("approval_policy"),
+                }
+            elif t == "event_msg":
+                pt = p.get("type")
+                if pt == "task_started":
+                    open_turn = True
+                    turn_count += 1
+                elif pt in ("task_complete", "turn_aborted"):
+                    open_turn = False
+                    if isinstance(p.get("last_agent_message"), str) and p["last_agent_message"].strip():
+                        last_agent_message = p["last_agent_message"].strip()
+                    err = p.get("error")
+                    if err:
+                        last_error = str(err)[:300]
+            elif t == "response_item":
+                pt = p.get("type")
+                if pt == "message":
+                    role = p.get("role")
+                    if role == "user":
+                        cleaned = strip_codex_wrappers(_extract_message_text(p))
+                        if cleaned:
+                            user_messages.append(scrub_secrets(cleaned))
+                    elif role == "assistant":
+                        txt = _extract_message_text(p)
+                        if not txt:
+                            continue
+                        txt = scrub_secrets(txt)
+                        phase = p.get("phase")
+                        if phase == "commentary":
+                            commentaries.append(txt)
+                        else:
+                            final_answers.append(txt)
+                elif pt in ("custom_tool_call", "function_call"):
+                    name = str(p.get("name") or "tool")
+                    raw_in = p.get("input") if "input" in p else p.get("arguments")
+                    summary = scrub_secrets(_summarize_tool_call(name, raw_in))
+                    tool_calls.append(summary)
+
+    # If the very last assistant answer only showed up in task_complete.last_agent_message
+    if last_agent_message:
+        cleaned_last = scrub_secrets(last_agent_message)
+        if not final_answers or final_answers[-1] != cleaned_last:
+            final_answers.append(cleaned_last)
+
+    return {
+        "meta": meta,
+        "turn_ctx": turn_ctx,
+        "user_messages": user_messages,
+        "final_answers": final_answers,
+        "commentaries": commentaries,
+        "tool_calls": tool_calls,
+        "open_turn": open_turn,
+        "turn_count": turn_count,
+        "last_error": scrub_secrets(last_error) if last_error else "",
+    }
+
+
+def _git_cmd(cwd: str, *args: str) -> str:
+    try:
+        proc = subprocess.run(
+            ["git", "-C", cwd, *args],
+            capture_output=True,
+            text=True,
+            timeout=4,
+            check=False,
+        )
+        if proc.returncode == 0:
+            return proc.stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return ""
+
+
+def inspect_git_state(cwd: str) -> dict[str, Any]:
+    if not cwd or not os.path.isdir(cwd):
+        return {"is_repo": False}
+    if _git_cmd(cwd, "rev-parse", "--is-inside-work-tree") != "true":
+        return {"is_repo": False}
+    branch = _git_cmd(cwd, "rev-parse", "--abbrev-ref", "HEAD")
+    head = _git_cmd(cwd, "rev-parse", "--short", "HEAD")
+    status_lines = _git_cmd(cwd, "status", "--short").splitlines()
+    unstaged = _git_cmd(cwd, "diff", "--stat")
+    staged = _git_cmd(cwd, "diff", "--cached", "--stat")
+    recent_log = _git_cmd(cwd, "log", "-n", "5", "--oneline").splitlines()
+    return {
+        "is_repo": True,
+        "branch": branch,
+        "head": head,
+        "status": status_lines[:40],
+        "status_truncated": max(0, len(status_lines) - 40),
+        "unstaged_stat": unstaged,
+        "staged_stat": staged,
+        "recent_commits": recent_log,
+    }
+
+
+def _fmt_policy(val: Any) -> str:
+    if val is None:
+        return ""
+    if isinstance(val, str):
+        return val
+    if isinstance(val, dict):
+        if "type" in val:
+            return str(val["type"])
+        return json.dumps(val, separators=(",", ":"))
+    return str(val)
+
+
+def render_handover(
+    parsed: dict[str, Any],
+    record: dict[str, Any],
+    git_state: dict[str, Any],
+    source_profile: str,
+    source_label: str,
+    target_profile: str,
+    target_label: str,
+    archive_path: str | None = None,
+    compact: bool = True,
+) -> str:
+    """Build the handover Markdown (compact for clipboard, fuller for archive)."""
+    meta = parsed.get("meta") or {}
+    tctx = parsed.get("turn_ctx") or {}
+    cwd = tctx.get("cwd") or record.get("cwd") or meta.get("cwd") or ""
+    title = (record.get("title") or "").strip() or "Untitled Codex thread"
+    model = tctx.get("model") or record.get("model") or ""
+    effort = tctx.get("effort") or record.get("reasoning_effort") or ""
+    sandbox = _fmt_policy(tctx.get("sandbox_policy") or record.get("sandbox_policy"))
+    approval = _fmt_policy(tctx.get("approval_policy") or record.get("approval_mode"))
+
+    # Budgets tuned so clipboard paste stays crisp (~12 KB) while archive keeps ~55 KB.
+    orig_budget = 3500 if compact else 14000
+    followup_budget = 900 if compact else 3500
+    followup_limit = 8 if compact else 30
+    answer_budget = 2200 if compact else 9000
+    answer_limit = 3 if compact else 10
+    commentary_budget = 1400 if compact else 5000
+    commentary_limit = 3 if compact else 12
+    tool_limit = 15 if compact else 40
+
+    lines: list[str] = []
+    if compact:
+        lines.append(CONTINUATION_PROMPT)
+        lines.append("")
+        lines.append("---")
+        lines.append("")
+
+    lines.append(f"# Local Codex Session Handover — {title}")
+    lines.append("")
+    lines.append(f"- **From:** `{source_profile}` ({source_label}) → **To:** `{target_profile}` ({target_label})")
+    if cwd:
+        lines.append(f"- **Working directory:** `{cwd}`")
+    if model:
+        m_str = f"`{model}`" + (f" (effort: `{effort}`)" if effort else "")
+        lines.append(f"- **Model:** {m_str}")
+    if sandbox or approval:
+        parts = [p for p in (f"sandbox=`{sandbox}`" if sandbox else "", f"approval=`{approval}`" if approval else "") if p]
+        lines.append(f"- **Permissions / policy:** {', '.join(parts)}")
+    if parsed.get("open_turn"):
+        lines.append("- **Session status:** Interrupted mid-turn (likely hit usage limit before final answer)")
+    elif parsed.get("last_error"):
+        lines.append(f"- **Last turn error:** {parsed['last_error']}")
+    lines.append(f"- **Recorded turns:** {parsed.get('turn_count', 0)} · **Tool calls:** {len(parsed.get('tool_calls') or [])}")
+    if archive_path:
+        lines.append(f"- **Full local archive:** `{archive_path}`")
+    lines.append("")
+
+    # Live Git State
+    if git_state.get("is_repo"):
+        lines.append("## Live Git State")
+        lines.append(f"- **Branch:** `{git_state.get('branch', '?')}` @ `{git_state.get('head', '?')}`")
+        if git_state.get("recent_commits"):
+            lines.append("- **Recent commits:**")
+            for c in git_state["recent_commits"]:
+                lines.append(f"  - `{c}`")
+        st = git_state.get("status") or []
+        if st:
+            lines.append("- **Working tree (`git status --short`):**")
+            lines.append("```")
+            lines.extend(st)
+            if git_state.get("status_truncated"):
+                lines.append(f"... (+{git_state['status_truncated']} more)")
+            lines.append("```")
+        else:
+            lines.append("- **Working tree:** clean")
+        if git_state.get("staged_stat"):
+            lines.append("- **Staged diff (`git diff --cached --stat`):**")
+            lines.append("```")
+            lines.append(trim_text(git_state["staged_stat"], 1000))
+            lines.append("```")
+        if git_state.get("unstaged_stat"):
+            lines.append("- **Unstaged diff (`git diff --stat`):**")
+            lines.append("```")
+            lines.append(trim_text(git_state["unstaged_stat"], 1000))
+            lines.append("```")
+        lines.append("")
+
+    # User instructions
+    users = parsed.get("user_messages") or []
+    if users:
+        lines.append("## Original Request & Scope")
+        lines.append(trim_text(users[0], orig_budget))
+        lines.append("")
+        followups = users[1:]
+        if followups:
+            lines.append("## Follow-up User Instructions")
+            if len(followups) > followup_limit:
+                lines.append(f"*(Showing latest {followup_limit} of {len(followups)} follow-ups)*")
+                followups = followups[-followup_limit:]
+            for idx, msg in enumerate(followups, 1):
+                lines.append(f"### User follow-up {idx}")
+                lines.append(trim_text(msg, followup_budget))
+                lines.append("")
+
+    # Assistant progress
+    answers = parsed.get("final_answers") or []
+    if answers:
+        lines.append("## Last Completed Steps & Assistant Summaries")
+        shown = answers[-answer_limit:]
+        start_num = len(answers) - len(shown) + 1
+        for i, ans in enumerate(shown, start_num):
+            lines.append(f"### Assistant reply #{i}")
+            lines.append(trim_text(ans, answer_budget, keep_tail=True))
+            lines.append("")
+
+    commentaries = parsed.get("commentaries") or []
+    if commentaries and (parsed.get("open_turn") or not answers or not compact):
+        lines.append("## Latest In-Progress Assistant Updates")
+        for note in commentaries[-commentary_limit:]:
+            lines.append(f"- {trim_text(note, commentary_budget, keep_tail=True)}")
+        lines.append("")
+
+    tools = parsed.get("tool_calls") or []
+    if tools:
+        lines.append(f"## Recent Tool Activity (last {min(len(tools), tool_limit)} of {len(tools)})")
+        lines.append("```")
+        for call in tools[-tool_limit:]:
+            lines.append(call)
+        lines.append("```")
+        lines.append("")
+
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def write_archive(content: str, title: str) -> str:
+    os.makedirs(HANDOVER_DIR, mode=0o700, exist_ok=True)
+    try:
+        os.chmod(HANDOVER_DIR, 0o700)
+    except OSError:
+        pass
+
+    # Prune old local handover archives (> 14 days)
+    cutoff = time.time() - ARCHIVE_RETENTION_SECS
+    try:
+        for fn in os.listdir(HANDOVER_DIR):
+            p = os.path.join(HANDOVER_DIR, fn)
+            if fn.endswith(".md") and os.path.isfile(p):
+                try:
+                    if os.path.getmtime(p) < cutoff:
+                        os.unlink(p)
+                except OSError:
+                    pass
+    except OSError:
+        pass
+
+    slug = re.sub(r"[^a-zA-Z0-9._-]+", "-", (title or "session").strip().lower()).strip("-")[:48] or "session"
+    stamp = datetime.datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    out_path = os.path.join(HANDOVER_DIR, f"{stamp}_{slug}.md")
+    fd = os.open(out_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(content)
+    return out_path
+
+
+def copy_to_clipboard(text: str) -> None:
+    subprocess.run(["/usr/bin/pbcopy"], input=text, text=True, check=True, timeout=5)
+
+
+def flash_hud(message: str, display_uuid: str = "") -> None:
+    dw = shutil.which("display_watcher")
+    if not dw:
+        return
+    cmd = [dw, "--hud", message, "--hud-dim", "0.0", "--hud-flash", "1.4", "--hud-current-space"]
+    if display_uuid:
+        cmd.extend(["--hud-display", display_uuid])
+    try:
+        subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        pass
+
+
+def run_self_test() -> None:
+    passed = 0
+
+    def check(cond: bool, name: str) -> None:
+        nonlocal passed
+        if not cond:
+            raise AssertionError(f"self-test failed: {name}")
+        passed += 1
+
+    # 1. Wrapper stripping & secret scrubbing
+    wrapped = "<environment_context>\n<cwd>/tmp/demo</cwd>\n</environment_context>\n\nBuild feature X safely."
+    check(strip_codex_wrappers(wrapped) == "Build feature X safely.", "strips environment_context wrapper")
+    check(strip_codex_wrappers("<environment_context>only env</environment_context>") == "", "pure wrapper becomes empty")
+    scrubbed = scrub_secrets("key=sk-proj-abcdefghijklmnopqrstuvwxyz123456 tok=ghp_0123456789abcdefghijklm")
+    check("sk-proj-" not in scrubbed and "ghp_" not in scrubbed, "scrubs obvious API tokens")
+
+    # 2. Target profile selection (skips 0 % rate-limited accounts, picks highest headroom)
+    now = 1_800_000_000.0
+    usage_skip_x2 = {
+        "agents": {
+            "x1": {"ok": True, "w5": {"left": 0, "resets_at": now + 3600}, "w7": {"left": 50, "resets_at": now + 86400}},
+            "x2": {"ok": True, "w5": {"left": 0, "resets_at": now + 3600}, "w7": {"left": 60, "resets_at": now + 86400}},
+            "x3": {"ok": True, "w5": {"left": 95, "resets_at": now + 3600}, "w7": {"left": 88, "resets_at": now + 86400}},
+        }
+    }
+    check(choose_target_profile("primary", usage_skip_x2, now) == "tertiary", "skips depleted secondary and picks tertiary")
+    usage_both_ok = {
+        "agents": {
+            "x1": {"ok": True, "w5": {"left": 0, "resets_at": now + 3600}},
+            "x2": {"ok": True, "w5": {"left": 20, "resets_at": now + 3600}, "w7": {"left": 80, "resets_at": now + 86400}},
+            "x3": {"ok": True, "w5": {"left": 90, "resets_at": now + 3600}, "w7": {"left": 70, "resets_at": now + 86400}},
+        }
+    }
+    check(choose_target_profile("primary", usage_both_ok, now) == "tertiary", "prefers profile with higher bottleneck headroom")
+    usage_tie = {
+        "agents": {
+            "x1": {"ok": True, "w5": {"left": 100, "resets_at": now + 3600}, "w7": {"left": 100, "resets_at": now + 86400}},
+            "x2": {"ok": True, "w5": {"left": 100, "resets_at": now + 3600}, "w7": {"left": 100, "resets_at": now + 86400}},
+            "x3": {"ok": True, "w5": {"left": 100, "resets_at": now + 3600}, "w7": {"left": 100, "resets_at": now + 86400}},
+        }
+    }
+    check(choose_target_profile("primary", usage_tie, now) == "secondary", "breaks ties in cycle order 1->2")
+    check(choose_target_profile("secondary", usage_tie, now) == "tertiary", "breaks ties in cycle order 2->3")
+    check(choose_target_profile("tertiary", usage_tie, now) == "primary", "breaks ties in cycle order 3->1")
+    check(choose_target_profile("primary", {}, now) == "secondary", "falls back to next in cycle without usage cache")
+
+    # 3. Synthetic rollout parsing & handover rendering (including interrupted turn)
+    with tempfile.TemporaryDirectory(prefix="handover-test-") as td:
+        rollout = os.path.join(td, "rollout-sample.jsonl")
+        events = [
+            {"type": "session_meta", "payload": {"id": "thr-1", "cwd": "/tmp/proj", "timestamp": "2026-12-23T22:00:00Z"}},
+            {"type": "turn_context", "payload": {"cwd": "/tmp/proj", "model": "gpt-6.3-astra", "effort": "high", "sandbox_policy": {"type": "workspace-write"}, "approval_policy": "on-request"}},
+            {"type": "response_item", "payload": {"type": "message", "role": "developer", "content": [{"type": "input_text", "text": "SYSTEM SECRET PROMPT"}]}},
+            {"type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "<environment_context><cwd>/tmp/proj</cwd></environment_context>"}]}},
+            {"type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Implement widget A and run tests."}]}},
+            {"type": "event_msg", "payload": {"type": "task_started", "turn_id": "t1"}},
+            {"type": "response_item", "payload": {"type": "custom_tool_call", "name": "exec", "input": {"command": "pytest -q"}}},
+            {"type": "response_item", "payload": {"type": "message", "role": "assistant", "phase": "final_answer", "content": [{"type": "output_text", "text": "Widget A done; tests pass."}]}},
+            {"type": "event_msg", "payload": {"type": "task_complete", "turn_id": "t1"}},
+            {"type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Now add widget B too."}]}},
+            {"type": "event_msg", "payload": {"type": "task_started", "turn_id": "t2"}},
+            {"type": "response_item", "payload": {"type": "message", "role": "assistant", "phase": "commentary", "content": [{"type": "output_text", "text": "Halfway through widget B before rate limit."}]}},
+        ]
+        with open(rollout, "w", encoding="utf-8") as fh:
+            for ev in events:
+                fh.write(json.dumps(ev) + "\n")
+
+        parsed = parse_rollout(rollout)
+        check(parsed["user_messages"] == ["Implement widget A and run tests.", "Now add widget B too."], "ignores developer & pure wrapper user messages")
+        check(parsed["final_answers"] == ["Widget A done; tests pass."], "captures final answers")
+        check(parsed["commentaries"] == ["Halfway through widget B before rate limit."], "captures commentary")
+        check(parsed["open_turn"] is True and parsed["turn_count"] == 2, "detects interrupted mid-turn state")
+        check(parsed["tool_calls"] == ["exec: pytest -q"], "summarizes tool call command")
+
+        md = render_handover(
+            parsed,
+            {"title": "Widget refactor", "cwd": "/tmp/proj"},
+            {"is_repo": True, "branch": "feat/widgets", "head": "abc1234", "status": [" M widget_b.py"], "recent_commits": ["abc1234 Add widget A"]},
+            "primary",
+            "acct1",
+            "tertiary",
+            "acct3",
+            archive_path="/tmp/codex-handover/sample.md",
+            compact=True,
+        )
+        check(md.startswith(CONTINUATION_PROMPT), "starts verbatim with user's continuation prompt")
+        check("SYSTEM SECRET PROMPT" not in md, "excludes developer system prompts")
+        check("feat/widgets" in md and "M widget_b.py" in md, "includes live git branch and dirty tree")
+        check("Interrupted mid-turn" in md and "Halfway through widget B" in md, "highlights interrupted mid-turn commentary")
+        check("Implement widget A and run tests." in md and "Now add widget B too." in md, "preserves original request and follow-ups")
+
+        # 4. SQLite thread lookup skips guardian/internal subagent rows
+        db = os.path.join(td, "state_5.sqlite")
+        sub_rollout = os.path.join(td, "rollout-sub.jsonl")
+        with open(sub_rollout, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps({"type": "session_meta", "payload": {"id": "sub-1"}}) + "\n")
+        con = sqlite3.connect(db)
+        con.execute(
+            "CREATE TABLE threads (id TEXT, rollout_path TEXT, cwd TEXT, title TEXT, "
+            "git_branch TEXT, git_sha TEXT, model TEXT, reasoning_effort TEXT, "
+            "sandbox_policy TEXT, approval_mode TEXT, updated_at INTEGER, "
+            "archived INTEGER, attached_thread_parent_id TEXT, source TEXT)"
+        )
+        con.execute(
+            "INSERT INTO threads VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            ("sub-1", sub_rollout, "/tmp/proj", "Guardian review", "", "", "", "", "", "", 2000, 0, None, '{"subagent":{"other":"guardian"}}'),
+        )
+        con.execute(
+            "INSERT INTO threads VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            ("thr-1", rollout, "/tmp/proj", "Widget refactor", "main", "abc", "gpt-6.3-astra", "high", "workspace-write", "on-request", 1000, 0, None, "vscode"),
+        )
+        con.commit()
+        con.close()
+        rec = find_thread_record(td, window_title="")
+        check(rec["id"] == "thr-1", "SQLite lookup skips guardian subagent threads")
+
+    print(f"chatgpt_handover self-test: {passed}/{passed} passed")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="100 % local Codex session handover across profiles.")
+    parser.add_argument("--from", dest="source", choices=PROFILES, help="Source profile (default: front ChatGPT or active)")
+    parser.add_argument("--to", dest="target", choices=PROFILES, help="Target profile (default: freshest non-limited profile)")
+    parser.add_argument("--thread", default="", help="Explicit thread UUID prefix or rollout .jsonl path")
+    parser.add_argument("--no-switch", action="store_true", help="Copy handover & write archive without switching ChatGPT")
+    parser.add_argument("--stdout", "--dry-run", dest="to_stdout", action="store_true", help="Print handover Markdown to stdout only")
+    parser.add_argument("--self-test", action="store_true", help="Run offline unit tests and exit")
+    args = parser.parse_args()
+
+    if args.self_test:
+        run_self_test()
+        return
+
+    front_win = query_front_chatgpt_window()
+    win_title = str(front_win.get("title") or "")
+    win_disp = front_win.get("display") if isinstance(front_win.get("display"), int) else None
+
+    if args.source:
+        source = args.source
+    elif front_win.get("pid"):
+        source = profile_for_pid(front_win["pid"])
+    else:
+        source = read_active_profile()
+
+    target = args.target or choose_target_profile(source)
+    if target == source:
+        target = cycle_order_after(source)[0]
+
+    labels = read_labels()
+    src_label = labels.get(source, source)
+    tgt_label = labels.get(target, target)
+
+    try:
+        record = find_thread_record(CODEX_HOMES[source], window_title=win_title, explicit_thread=args.thread)
+        parsed = parse_rollout(record["rollout_path"])
+    except Exception as exc:
+        disp_uuid = query_display_uuid(win_disp)
+        if not args.to_stdout:
+            flash_hud(f"Handover failed: no thread in {src_label}", disp_uuid)
+        sys.exit(f"chatgpt_handover: {exc}")
+
+    cwd = (parsed.get("turn_ctx") or {}).get("cwd") or record.get("cwd") or (parsed.get("meta") or {}).get("cwd") or ""
+    git_state = inspect_git_state(cwd)
+    title = (record.get("title") or "").strip() or win_title or os.path.basename(cwd.rstrip("/")) or "session"
+
+    if args.to_stdout:
+        print(
+            render_handover(
+                parsed, record, git_state, source, src_label, target, tgt_label, archive_path=None, compact=True
+            )
+        )
+        return
+
+    full_md = render_handover(
+        parsed, record, git_state, source, src_label, target, tgt_label, archive_path=None, compact=False
+    )
+    archive_path = write_archive(full_md, title)
+    clip_md = render_handover(
+        parsed, record, git_state, source, src_label, target, tgt_label, archive_path=archive_path, compact=True
+    )
+    copy_to_clipboard(clip_md)
+
+    if not args.no_switch:
+        switcher = shutil.which("chatgpt_switch") or os.path.join(HOME, "bin", "chatgpt_switch")
+        if os.path.exists(switcher):
+            env = dict(os.environ)
+            env["CHATGPT_SWITCH_QUIET"] = "1"
+            subprocess.run([switcher, target], env=env, check=False)
+
+    disp_uuid = query_display_uuid(None)
+    flash_hud(f"Handover copied → {tgt_label} (⌘N, ⌘V)", disp_uuid)
+    print(f"handover: {source} ({src_label}) -> {target} ({tgt_label}) | archive={archive_path}")
+
+
+if __name__ == "__main__":
+    main()

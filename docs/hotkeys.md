@@ -183,6 +183,8 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl + alt - f` |  | `open_or_focus "Freeform"` |
 | `ctrl + alt + cmd - f` |  | `open_or_focus "Feedback Assistant"` |
 | `ctrl - h` |  | `open_or_focus "Helium"` — replaces "backspace" |
+| `ctrl + shift + cmd - h` | in ChatGPT | `~/bin/chatgpt_handover` |
+| `ctrl + shift + cmd - h` | elsewhere | *passes through* |
 | `ctrl - 0x29` |  | *blocked* |
 | `ctrl - 0x32` |  | `~/bin/cliclick_focus` |
 | `ctrl + cmd - 0x32` |  | screenshot options (skhdrc) |

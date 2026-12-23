@@ -1,12 +1,12 @@
 #!/bin/bash
-# ai — AI agent status (default: C:1:2:G) left of the mail envelope.
+# ai — AI agent status (default: C:1:2:3:G) left of the mail envelope.
 # Clicking any glyph or colon (or pressing ctrl + shift + cmd - a) opens the
-# floating ai_panel dropdown directly beneath C:1:2:G on the built-in display
+# floating ai_panel dropdown directly beneath C:1:2:3:G on the built-in display
 # (even when focus and pointer are on an external monitor).
 #
 # Which agents appear (left-to-right) is controlled by AI_BAR_AGENTS in
-# lib/common.sh (default: "cl x1 x2 ag"). Right items are added right-to-left:
-#   C:1:2:G _ ✉
+# lib/common.sh (default: "cl x1 x2 x3 ag"). Right items are added right-to-left:
+#   C:1:2:3:G _ ✉
 #
 # Colours (independent per agent):
 #   red          5h and/or 7d limit reached (0%, overrides even working/closed)
@@ -22,7 +22,7 @@
 #   underline (2 px, y=-10)      weekly (7d) window is the low / depleted limit
 
 # shellcheck disable=SC2206  # intentional word split of space-separated AI_BAR_AGENTS
-_AI_AGENTS=(${AI_BAR_AGENTS:-cl x1 x2 ag})
+_AI_AGENTS=(${AI_BAR_AGENTS:-cl x1 x2 x3 ag})
 _AI_COUNT=${#_AI_AGENTS[@]}
 _AI_CTRL="ai_${_AI_AGENTS[0]}"
 
@@ -43,6 +43,7 @@ for (( _i = _AI_COUNT - 1; _i >= 0; _i-- )); do
         cl) _glyph="C" ;;
         x1) _glyph="1" ;;
         x2) _glyph="2" ;;
+        x3) _glyph="3" ;;
         ag) _glyph="G" ;;
         *)  continue ;;
     esac

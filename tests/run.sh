@@ -111,6 +111,8 @@ check_script() {
             CHATGPT_PROFILES_DIR="$WORK/tmp/codex-profiles" \
             CHATGPT_SECONDARY_CODEX_HOME="$WORK/tmp/codex-secondary" \
             CHATGPT_SECONDARY_USER_DATA="$WORK/tmp/codex-profiles/secondary/user-data" \
+            CHATGPT_TERTIARY_CODEX_HOME="$WORK/tmp/codex-tertiary" \
+            CHATGPT_TERTIARY_USER_DATA="$WORK/tmp/codex-profiles/tertiary/user-data" \
             LOG="$WORK/$v.log" FIX="$TESTS/fixtures/$scen" ${envs[@]+"${envs[@]}"} \
             perl -e 'alarm 20; exec @ARGV' bash "$WORK/$v/$name" ${argv[@]+"${argv[@]}"} >> "$WORK/$v.log" 2>&1
         rc=$?

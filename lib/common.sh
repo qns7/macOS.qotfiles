@@ -43,26 +43,30 @@ CHATGPT_APP_PATH="/Applications/ChatGPT.app"
 : "${CHATGPT_PRIMARY_USER_DATA:=$HOME/Library/Application Support/Codex}"
 : "${CHATGPT_SECONDARY_CODEX_HOME:=$HOME/.codex-secondary}"
 : "${CHATGPT_SECONDARY_USER_DATA:=$CHATGPT_PROFILES_DIR/secondary/user-data}"
+: "${CHATGPT_TERTIARY_CODEX_HOME:=$HOME/.codex-tertiary}"
+: "${CHATGPT_TERTIARY_USER_DATA:=$CHATGPT_PROFILES_DIR/tertiary/user-data}"
 
-# chatgpt_pid_profile <pid> — print "secondary" if <pid> (or a direct child)
-# uses the secondary --user-data-dir, else "primary".
+# chatgpt_pid_profile <pid> — print "tertiary" or "secondary" if <pid> (or a
+# direct child) uses that profile's --user-data-dir, else "primary".
 chatgpt_pid_profile() {
     local pid="$1" args
     [[ -n "$pid" ]] || { echo "primary"; return; }
     args=$(ps -axo pid=,ppid=,args= 2>/dev/null \
         | awk -v p="$pid" '$1 == p || $2 == p { sub(/^[[:space:]]*[0-9]+[[:space:]]+[0-9]+[[:space:]]+/, ""); print }')
-    if [[ "$args" == *"--user-data-dir=$CHATGPT_SECONDARY_USER_DATA"* ]]; then
+    if [[ "$args" == *"--user-data-dir=$CHATGPT_TERTIARY_USER_DATA"* ]]; then
+        echo "tertiary"
+    elif [[ "$args" == *"--user-data-dir=$CHATGPT_SECONDARY_USER_DATA"* ]]; then
         echo "secondary"
     else
         echo "primary"
     fi
 }
 
-# chatgpt_save_active <primary|secondary> — persist the last-active profile name
-# outside the repo (plain label only, never credentials).
+# chatgpt_save_active <primary|secondary|tertiary> — persist the last-active
+# profile name outside the repo (plain label only, never credentials).
 chatgpt_save_active() {
     case "$1" in
-        primary|secondary)
+        primary|secondary|tertiary)
             mkdir -p "$CHATGPT_PROFILES_DIR" 2>/dev/null || return 1
             printf '%s\n' "$1" > "$CHATGPT_PROFILES_DIR/active"
             ;;
@@ -70,10 +74,10 @@ chatgpt_save_active() {
 }
 
 # ── AI bar agents (sketchybar/items/ai.sh, bin_scripts/ai_usage) ─────────────
-# Space-separated order shown left-to-right on the bar: cl x1 x2 ag
+# Space-separated order shown left-to-right on the bar: cl x1 x2 x3 ag
 # Open accounts with an active sub/quota render Bold; closed or free/no-sub
 # accounts render Regular. Remove a token to hide an agent completely.
-: "${AI_BAR_AGENTS:=cl x1 x2 ag}"
+: "${AI_BAR_AGENTS:=cl x1 x2 x3 ag}"
 export AI_BAR_AGENTS
 
 # ── colours (sketchybar format 0xAARRGGBB) ───────────────────────────────────

@@ -96,6 +96,10 @@ ctrl - f : open_or_focus "Firefox"; sleep 0.07; open_or_focus "Firefox"   # repl
 
 # ── H J K L Ö ───────────────────────────────────────────────────────────────
 ctrl - h : open_or_focus "Helium"   # replaces "backspace"
+    ctrl + shift + cmd - h [   # in ChatGPT: 100 % local handover to next non-limited account; elsewhere pass through
+        "ChatGPT" : ~/bin/chatgpt_handover
+        * ~
+    ]
 # ctrl - j / k / l: ← ↓ → (Karabiner)
 ctrl - 0x29 : return
 

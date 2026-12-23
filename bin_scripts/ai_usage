@@ -2,20 +2,20 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # ai_usage — SketchyBar AI agent status & quota monitor.
 #
-# Tracks Claude, both Codex/ChatGPT accounts (primary + secondary CODEX_HOME),
-# and Gemini Antigravity using only their official local CLIs and hooks (never
-# reading tokens or Keychain secrets directly).
+# Tracks Claude, all three Codex/ChatGPT accounts (primary + secondary +
+# tertiary CODEX_HOME), and Gemini Antigravity using only their official local
+# CLIs and hooks (never reading tokens or Keychain secrets directly).
 #
 # Commands:
 #   ai_usage tick                   fast bar update (~10 ms); triggers async
 #                                   quota refresh if cache is stale (> 5 min)
 #   ai_usage fetch [--force] [--no-bar]
-#                                   parallel quota fetch for all 4 accounts
+#                                   parallel quota fetch for all 5 accounts
 #   ai_usage render [--force]       redraw bar items + open ai_panel from cache
 #   ai_usage hook <claude|agy> <working|waiting|idle>
 #                                   hook entrypoint (reads JSON on stdin)
-#   ai_usage click <toggle|refresh|claude|x1|x2|ag|close>
-#                                   handles C:1:2:G and ai_panel dropdown clicks
+#   ai_usage click <toggle|refresh|claude|x1|x2|x3|ag|close>
+#                                   handles C:1:2:3:G and ai_panel dropdown clicks
 #   ai_usage status                 print current status + quotas to stdout
 #   ai_usage install-hooks          wire Claude Code + Antigravity hooks
 #   ai_usage uninstall-hooks        cleanly remove our hooks from both configs
@@ -60,7 +60,7 @@ COLOR_WHITE = "0xffffffff"
 # Dropdown column geometry
 POPUP_COL2_WIDTH = 16
 PROJ_SLOTS = 8        # project rows per page in STORAGE section
-AGENT_CLICK_ACTION = {"cl": "claude", "x1": "x1", "x2": "x2", "ag": "ag"}
+AGENT_CLICK_ACTION = {"cl": "claude", "x1": "x1", "x2": "x2", "x3": "x3", "ag": "ag"}
 
 # ── Paths & constants ────────────────────────────────────────────────────────
 HOME = os.path.expanduser("~")
@@ -93,6 +93,12 @@ SECONDARY_USER_DATA = os.environ.get(
     "CHATGPT_SECONDARY_USER_DATA",
     os.path.join(PROFILES_DIR, "secondary", "user-data"),
 )
+TERTIARY_CODEX_HOME = os.environ.get("CHATGPT_TERTIARY_CODEX_HOME", os.path.join(HOME, ".codex-tertiary"))
+TERTIARY_USER_DATA = os.environ.get(
+    "CHATGPT_TERTIARY_USER_DATA",
+    os.path.join(PROFILES_DIR, "tertiary", "user-data"),
+)
+CODEX_PROFILES = ("primary", "secondary", "tertiary")
 CLAUDE_APP_USAGE_FILE = os.path.join(
     HOME, "Library", "Application Support", "Claude", "plan-usage-history.json"
 )
@@ -118,11 +124,11 @@ POPUP_REFRESH_TTL = 60   # re-fetch when clicking open if cache > 60 s old
 HOOK_WORK_TTL = 900      # auto-expire stuck working hook after 15 min
 HOOK_WAIT_TTL = 1800     # auto-expire stuck waiting hook after 30 min
 CODEX_WORK_TTL = 600     # auto-expire Codex open turn if log quiet > 10 min
-ALL_AGENTS = ("cl", "x1", "x2", "ag")
+ALL_AGENTS = ("cl", "x1", "x2", "x3", "ag")
 
 
 def enabled_agents() -> tuple[str, ...]:
-    raw = os.environ.get("AI_BAR_AGENTS", "cl x1 x2 ag").split()
+    raw = os.environ.get("AI_BAR_AGENTS", "cl x1 x2 x3 ag").split()
     picked = tuple(a for a in raw if a in ALL_AGENTS)
     return picked if picked else ALL_AGENTS
 
@@ -348,8 +354,8 @@ def discover_project_paths() -> list[str]:
                     continue
                 break
 
-    # 2. Codex (primary + secondary: state_5.sqlite project_roots & threads.cwd + recent sessions)
-    for ch in (PRIMARY_CODEX_HOME, SECONDARY_CODEX_HOME):
+    # 2. Codex (primary + secondary + tertiary: state_5.sqlite project_roots & threads.cwd + recent sessions)
+    for ch in (PRIMARY_CODEX_HOME, SECONDARY_CODEX_HOME, TERTIARY_CODEX_HOME):
         db = os.path.join(ch, "state_5.sqlite")
         if os.path.isfile(db):
             try:
@@ -483,8 +489,8 @@ def scan_last_sessions() -> dict[str, float]:
     if cl_chat_newest > 0:
         out["cl_chat"] = cl_chat_newest
 
-    # Codex primary & secondary
-    for key, ch in (("x1", PRIMARY_CODEX_HOME), ("x2", SECONDARY_CODEX_HOME)):
+    # Codex primary, secondary & tertiary
+    for key, ch in (("x1", PRIMARY_CODEX_HOME), ("x2", SECONDARY_CODEX_HOME), ("x3", TERTIARY_CODEX_HOME)):
         sdir = os.path.join(ch, "sessions")
         if os.path.isdir(sdir):
             newest = 0.0
@@ -601,7 +607,7 @@ def needs_storage_refresh(storage: dict[str, Any] | None, ttl: int, now: float) 
 
 # ── Local labels & active Codex profile (outside git) ────────────────────────
 def read_codex_labels() -> dict[str, str]:
-    labels = {"primary": "primary", "secondary": "secondary"}
+    labels = {p: p for p in CODEX_PROFILES}
     path = os.path.join(PROFILES_DIR, "labels")
     try:
         with open(path, "r", encoding="utf-8") as f:
@@ -622,7 +628,7 @@ def read_codex_active() -> str:
     try:
         with open(os.path.join(PROFILES_DIR, "active"), "r", encoding="utf-8") as f:
             val = f.read().strip()
-            if val in ("primary", "secondary"):
+            if val in CODEX_PROFILES:
                 return val
     except OSError:
         pass
@@ -630,7 +636,7 @@ def read_codex_active() -> str:
 
 
 def save_codex_active(profile: str) -> None:
-    if profile not in ("primary", "secondary"):
+    if profile not in CODEX_PROFILES:
         return
     try:
         os.makedirs(PROFILES_DIR, exist_ok=True)
@@ -673,16 +679,15 @@ def resolve_codex_active(
     saved: str,
 ) -> str:
     if front_pid:
-        if front_pid in codex_pids.get("primary", ()):
-            return "primary"
-        if front_pid in codex_pids.get("secondary", ()):
-            return "secondary"
-    return saved if saved in ("primary", "secondary") else "primary"
+        for prof in CODEX_PROFILES:
+            if front_pid in codex_pids.get(prof, ()):
+                return prof
+    return saved if saved in CODEX_PROFILES else "primary"
 
 
 def sync_codex_active(codex_pids: dict[str, set[str]], persist: bool = True) -> str:
     saved = read_codex_active()
-    if not (codex_pids.get("primary") or codex_pids.get("secondary")):
+    if not any(codex_pids.get(p) for p in CODEX_PROFILES):
         return saved
     resolved = resolve_codex_active(frontmost_pid(), codex_pids, saved)
     if persist and resolved != saved and not os.path.exists("/tmp/chatgpt_switch.lock"):
@@ -1086,6 +1091,7 @@ def fetch_all(force: bool = False, update_bar: bool = True) -> dict[str, Any]:
             "cl": (fetch_claude, ()),
             "x1": (fetch_codex, (PRIMARY_CODEX_HOME,)),
             "x2": (fetch_codex, (SECONDARY_CODEX_HOME,)),
+            "x3": (fetch_codex, (TERTIARY_CODEX_HOME,)),
             "ag": (fetch_agy, ()),
         }
         agents: dict[str, Any] = dict(old_agents) if isinstance(old_agents, dict) else {}
@@ -1152,7 +1158,7 @@ def fetch_all(force: bool = False, update_bar: bool = True) -> dict[str, Any]:
 # ── Local process & live activity detection (fast path, ~5-15 ms) ────────────
 def detect_running_state() -> tuple[dict[str, bool], dict[str, set[str]]]:
     running = {k: False for k in ALL_AGENTS}
-    codex_pids: dict[str, set[str]] = {"primary": set(), "secondary": set()}
+    codex_pids: dict[str, set[str]] = {p: set() for p in CODEX_PROFILES}
     try:
         out = subprocess.run(
             ["ps", "-axo", "pid=,args="],
@@ -1166,6 +1172,7 @@ def detect_running_state() -> tuple[dict[str, bool], dict[str, set[str]]]:
 
     my_pid = str(os.getpid())
     sec_flag = f"--user-data-dir={SECONDARY_USER_DATA}"
+    tert_flag = f"--user-data-dir={TERTIARY_USER_DATA}"
     for raw in out.splitlines():
         line = raw.strip()
         if not line:
@@ -1187,9 +1194,12 @@ def detect_running_state() -> tuple[dict[str, bool], dict[str, set[str]]]:
         ) and "--no-session-persistence" not in args and "auth login" not in args:
             running["cl"] = True
 
-        # ChatGPT / Codex primary vs secondary main app process
+        # ChatGPT / Codex primary, secondary, or tertiary main app process
         if "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT" in args:
-            if sec_flag in args:
+            if tert_flag in args:
+                running["x3"] = True
+                codex_pids["tertiary"].add(pid)
+            elif sec_flag in args:
                 running["x2"] = True
                 codex_pids["secondary"].add(pid)
             else:
@@ -1368,6 +1378,7 @@ def collect_activities(running: dict[str, bool], now: float) -> dict[str, dict[s
         "cl": read_hook_activity("claude", running["cl"], now),
         "x1": read_codex_activity(PRIMARY_CODEX_HOME, running["x1"], now),
         "x2": read_codex_activity(SECONDARY_CODEX_HOME, running["x2"], now),
+        "x3": read_codex_activity(TERTIARY_CODEX_HOME, running["x3"], now),
         "ag": read_hook_activity("agy", running["ag"], now),
     }
 
@@ -1605,6 +1616,7 @@ def agent_titles(labels: dict[str, str], active_codex: str) -> dict[str, str]:
         "cl": "Claude",
         "x1": f"Codex {labels['primary']}" + (" *" if active_codex == "primary" else ""),
         "x2": f"Codex {labels['secondary']}" + (" *" if active_codex == "secondary" else ""),
+        "x3": f"Codex {labels['tertiary']}" + (" *" if active_codex == "tertiary" else ""),
         "ag": "Antigravity",
     }
 
@@ -2270,6 +2282,8 @@ def cmd_click(action: str) -> None:
         subprocess.Popen([os.path.join(HOME, "bin", "chatgpt_switch"), "primary"], start_new_session=True)
     elif action == "x2":
         subprocess.Popen([os.path.join(HOME, "bin", "chatgpt_switch"), "secondary"], start_new_session=True)
+    elif action == "x3":
+        subprocess.Popen([os.path.join(HOME, "bin", "chatgpt_switch"), "tertiary"], start_new_session=True)
     elif action.startswith("proj_"):
         try:
             idx = int(action.split("_", 1)[1])
@@ -2756,11 +2770,15 @@ def run_self_test() -> None:
     check(meta_none == "↳ no active plan", "no_sub fallback when no history")
 
     # 9. Active Codex resolution (AltTab / Dock / click tracking)
-    pids = {"primary": {"101"}, "secondary": {"202"}}
+    pids = {"primary": {"101"}, "secondary": {"202"}, "tertiary": {"303"}}
     check(resolve_codex_active("101", pids, "secondary") == "primary", "front primary overrides saved secondary")
     check(resolve_codex_active("202", pids, "primary") == "secondary", "front secondary overrides saved primary")
+    check(resolve_codex_active("303", pids, "primary") == "tertiary", "front tertiary overrides saved primary")
+    check(resolve_codex_active("999", pids, "tertiary") == "tertiary", "non-ChatGPT front keeps last-used tertiary")
     check(resolve_codex_active("999", pids, "secondary") == "secondary", "non-ChatGPT front keeps last-used Codex")
     check(resolve_codex_active(None, pids, "primary") == "primary", "unknown front keeps last-used Codex")
+    titles3 = agent_titles({"primary": "one", "secondary": "two", "tertiary": "three"}, "tertiary")
+    check(titles3["x3"] == "Codex three *" and "*" not in titles3["x1"] and "*" not in titles3["x2"], "tertiary active marker")
 
     # 10. Burn-rate calculation, byte formatting, and project path normalization
     check(abs((window_pace(fast_win, now) or 0.0) - 2.5) < 0.01, "window_pace computes 2.5x")
