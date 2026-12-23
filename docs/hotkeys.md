@@ -219,6 +219,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl + shift - t` | elsewhere | `echo -n "$(date +"%H:%M, %d.%m.%y, %a" \| tr '[:lower:]' '[:upper:]'…` |
 | `ctrl + shift - p` |  | `open_or_focus "Photos"` |
 | `ctrl + shift - a` |  | restart AltTab when it misses windows (Firefox) |
+| `ctrl + shift + cmd - a` |  | toggle AI agent status / quota dropdown |
 | `ctrl + shift + cmd - s` | in ChatGPT | switch ChatGPT account profile |
 | `ctrl + shift + cmd - s` | in Finder | open the selected Finder file in Shottr |
 | `ctrl + shift + cmd - s` | elsewhere | *passes through* |

@@ -444,7 +444,7 @@ def _du_bytes_batch(paths: list[str], timeout: float = 15.0) -> dict[str, int]:
 
 def scan_last_sessions() -> dict[str, float]:
     out: dict[str, float] = {}
-    # Claude: newest .jsonl under ~/.claude/projects
+    # Claude Code (requires paid sub): newest .jsonl under ~/.claude/projects
     cl_proj = os.path.join(HOME, ".claude", "projects")
     if os.path.isdir(cl_proj):
         newest = 0.0
@@ -459,6 +459,29 @@ def scan_last_sessions() -> dict[str, float]:
                         pass
         if newest > 0:
             out["cl"] = newest
+
+    # Claude Desktop (chat): newest file mtime in Local Storage / IndexedDB (no contents read)
+    cl_app = os.path.join(HOME, "Library", "Application Support", "Claude")
+    cl_chat_newest = 0.0
+    for rel in (
+        os.path.join("Local Storage", "leveldb"),
+        os.path.join("IndexedDB", "https_claude.ai_0.indexeddb.leveldb"),
+    ):
+        d = os.path.join(cl_app, rel)
+        if not os.path.isdir(d):
+            continue
+        try:
+            for fn in os.listdir(d):
+                try:
+                    mt = os.path.getmtime(os.path.join(d, fn))
+                    if mt > cl_chat_newest:
+                        cl_chat_newest = mt
+                except OSError:
+                    pass
+        except OSError:
+            pass
+    if cl_chat_newest > 0:
+        out["cl_chat"] = cl_chat_newest
 
     # Codex primary & secondary
     for key, ch in (("x1", PRIMARY_CODEX_HOME), ("x2", SECONDARY_CODEX_HOME)):
@@ -1605,6 +1628,7 @@ def build_agent_rows(
     col1: int = 15,
     last_sub_at: float | None = None,
     last_session_at: float | None = None,
+    last_chat_at: float | None = None,
 ) -> tuple[str, str, str, str | None, str]:
     color = bar_color_for(is_open, activity, quota, now)
     st = activity.get("state") or "idle"
@@ -1663,7 +1687,15 @@ def build_agent_rows(
         if quota.get("stale_error"):
             meta_parts.append("cached (refresh failed)")
     elif is_no_sub(quota):
-        if last_sub_at is not None:
+        if key == "cl" or last_chat_at is not None:
+            bits: list[str] = []
+            if last_chat_at is not None:
+                bits.append(f"chat {format_short_date(last_chat_at, now)}")
+            sub_ts = [v for v in (last_sub_at, last_session_at) if v is not None]
+            if sub_ts:
+                bits.append(f"code (sub) {format_short_date(max(sub_ts), now)}")
+            meta_parts.append(" · ".join(bits) if bits else "no active plan")
+        elif last_sub_at is not None:
             meta_parts.append(f"last sub {format_short_date(last_sub_at, now)}")
         elif last_session_at is not None:
             meta_parts.append(f"last session {format_short_date(last_session_at, now)}")
@@ -1729,6 +1761,7 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
     for key in agents:
         q = quotas.get(key)
         lsess = last_sessions.get(key)
+        lchat = last_sessions.get(f"{key}_chat")
         color, label_color, main_label, meta_label, meta_color = build_agent_rows(
             key,
             titles[key],
@@ -1739,6 +1772,7 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
             col1=col1,
             last_sub_at=last_subs.get(key),
             last_session_at=float(lsess) if isinstance(lsess, (int, float)) else None,
+            last_chat_at=float(lchat) if isinstance(lchat, (int, float)) else None,
         )
         font_style = bar_font_style_for(running[key], q)
         line_draw, line_color, line_y = bar_line_for(q, now)
@@ -2120,6 +2154,7 @@ def cmd_status() -> None:
     for key in agents:
         q = quotas.get(key)
         lsess = last_sessions.get(key)
+        lchat = last_sessions.get(f"{key}_chat")
         color, _lc, main, meta, _mc = build_agent_rows(
             key,
             titles[key],
@@ -2130,6 +2165,7 @@ def cmd_status() -> None:
             col1=col1,
             last_sub_at=last_subs.get(key),
             last_session_at=float(lsess) if isinstance(lsess, (int, float)) else None,
+            last_chat_at=float(lchat) if isinstance(lchat, (int, float)) else None,
         )
         font_style = bar_font_style_for(running[key], q)
         line_draw, _lcol, line_y = bar_line_for(q, now)
@@ -2524,18 +2560,26 @@ def run_self_test() -> None:
     )
     check(meta_ag is not None and "pace " in meta_ag and "3P" not in meta_ag, "agy shows always-on pace without 3P")
 
-    # 8b. Always-on free / no-sub date line (prefers last sub over last session)
-    _c1, _lc1, _m1, meta_sub, _mc1 = build_agent_rows(
-        "cl", "Claude", False, {"state": "idle"}, cl_out, now, col1=15, last_sub_at=now - 86400, last_session_at=now - 86400 * 10
+    # 8b. Always-on free / no-sub date line (Claude shows chat + code (sub); others show last sub / session)
+    _c1, _lc1, _m1, meta_cl_both, _mc1 = build_agent_rows(
+        "cl", "Claude", False, {"state": "idle"}, cl_out, now, col1=15,
+        last_sub_at=None, last_session_at=now - 86400 * 10, last_chat_at=now - 3600,
     )
-    _c2, _lc2, _m2, meta_sess, _mc2 = build_agent_rows(
-        "cl", "Claude", False, {"state": "idle"}, cl_out, now, col1=15, last_sub_at=None, last_session_at=now - 86400 * 10
+    _c2, _lc2, _m2, meta_sub, _mc2 = build_agent_rows(
+        "x1", "Codex 1", False, {"state": "idle"}, cl_out, now, col1=15,
+        last_sub_at=now - 86400, last_session_at=now - 86400 * 10,
     )
-    _c3, _lc3, _m3, meta_none, _mc3 = build_agent_rows(
-        "cl", "Claude", False, {"state": "idle"}, cl_out, now, col1=15, last_sub_at=None, last_session_at=None
+    _c3, _lc3, _m3, meta_sess, _mc3 = build_agent_rows(
+        "x1", "Codex 1", False, {"state": "idle"}, cl_out, now, col1=15,
+        last_sub_at=None, last_session_at=now - 86400 * 10,
     )
-    check(meta_sub is not None and meta_sub.startswith("↳ last sub "), "no_sub prefers last sub date")
-    check(meta_sess is not None and meta_sess.startswith("↳ last session "), "no_sub falls back to last session date")
+    _c4, _lc4, _m4, meta_none, _mc4 = build_agent_rows(
+        "cl", "Claude", False, {"state": "idle"}, cl_out, now, col1=15,
+        last_sub_at=None, last_session_at=None, last_chat_at=None,
+    )
+    check(meta_cl_both is not None and "chat " in meta_cl_both and "code (sub) " in meta_cl_both, "claude no_sub shows chat + code (sub)")
+    check(meta_sub is not None and meta_sub.startswith("↳ last sub "), "other no_sub prefers last sub date")
+    check(meta_sess is not None and meta_sess.startswith("↳ last session "), "other no_sub falls back to last session date")
     check(meta_none == "↳ no active plan", "no_sub fallback when no history")
 
     # 9. Active Codex resolution (AltTab / Dock / click tracking)

@@ -157,6 +157,7 @@ ctrl + shift - t [
 
 ctrl + shift - p : open_or_focus "Photos"
 ctrl + shift - a : killall AltTab &> /dev/null; sleep 1; open_or_focus "AltTab"   # restart AltTab when it misses windows (Firefox)
+ctrl + shift + cmd - a : ~/bin/ai_usage click toggle   # toggle AI agent status / quota dropdown
 # ChatGPT: switch account profile; Finder: open the selected file in Shottr
 ctrl + shift + cmd - s [
     "ChatGPT" : ~/bin/chatgpt_switch   # switch ChatGPT account profile
