@@ -33,10 +33,12 @@ import os
 import re
 import select
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
 from typing import Any
 
 # ── Colours (matching lib/common.sh) ─────────────────────────────────────────
@@ -52,19 +54,29 @@ COLOR_CRIT = "0xffd45500"  # 0% < left <= 5% (dark-orange)
 COLOR_ALERT = "0xfffc5753" # 0% limit reached (red)
 COLOR_WHITE = "0xffffffff"
 
-# Popup geometry (Chivo Mono 16.0 = 9.60 px/char, 13.5 = 8.10 px/char)
+# Popup geometry (Chivo Mono 16.0 = 9.60 px/char, 14.5 = 8.70 px/char, 13.5 = 8.10 px/char)
 POPUP_COL2_WIDTH = 16
 POPUP_MAIN_CHAR_PX = 9.6
+POPUP_PROJ_CHAR_PX = 8.7
 POPUP_META_CHAR_PX = 8.1
 POPUP_TEXT_X = 31     # icon.padding_left (12) + ● (8.5) + icon.padding_right (10) ≈ 31
+POPUP_CACHE_X = 48    # nested indent for Claude / Gemini / Codex cache rows
 POPUP_DIV_INSET = 12  # matches background.padding_left/right=12 on ai.popup.div_*
+PROJ_SLOTS = 8        # pre-registered ai.popup.proj_0..7 rows
 
 # ── Paths & constants ────────────────────────────────────────────────────────
 HOME = os.path.expanduser("~")
 CACHE_DIR = os.environ.get("AI_BAR_DIR", "/tmp/ai_bar")
+STATE_DIR = os.environ.get(
+    "AI_BAR_STATE_DIR",
+    os.path.join(HOME, "Library", "Application Support", "ai-bar"),
+)
 USAGE_FILE = os.path.join(CACHE_DIR, "usage.json")
+STORAGE_FILE = os.path.join(CACHE_DIR, "storage.json")
+UI_STATE_FILE = os.path.join(CACHE_DIR, "ui_state.json")
 SIG_FILE = os.path.join(CACHE_DIR, "last_render.sig")
 LOCK_FILE = os.path.join(CACHE_DIR, "fetch.lock")
+LAST_SUB_FILE = os.path.join(STATE_DIR, "last_sub.json")
 
 PROFILES_DIR = os.environ.get(
     "CHATGPT_PROFILES_DIR",
@@ -95,6 +107,7 @@ AGY_BIN_CANDIDATES = [
 ]
 
 CACHE_TTL = 300          # background quota refresh every 5 min
+STORAGE_TTL = 1800       # background disk-usage scan every 30 min
 NO_SUB_TTL = 1800        # unsubscribed / signed-out accounts back off to 30 min
 POPUP_REFRESH_TTL = 60   # re-fetch when clicking open if cache > 60 s old
 HOOK_WORK_TTL = 900      # auto-expire stuck working hook after 15 min
@@ -178,6 +191,389 @@ def parse_iso_timestamp(value: Any) -> float | None:
 
 def clamp_pct(value: float) -> int:
     return max(0, min(100, int(round(value))))
+
+
+def read_ui_state() -> dict[str, Any]:
+    raw = read_json(UI_STATE_FILE, {})
+    if not isinstance(raw, dict):
+        raw = {}
+    return {
+        "storage_open": bool(raw.get("storage_open", True)),
+        "caches_open": bool(raw.get("caches_open", False)),
+        "proj_page": max(0, int(raw.get("proj_page") or 0)),
+    }
+
+
+def save_ui_state(state: dict[str, Any]) -> None:
+    try:
+        ensure_cache_dir()
+        atomic_write_json(UI_STATE_FILE, state)
+    except OSError:
+        pass
+
+
+def read_last_sub() -> dict[str, float]:
+    raw = read_json(LAST_SUB_FILE, {})
+    if not isinstance(raw, dict):
+        return {}
+    out: dict[str, float] = {}
+    for k, v in raw.items():
+        if k in ALL_AGENTS and isinstance(v, (int, float)):
+            out[k] = float(v)
+    return out
+
+
+def record_last_sub(agents: dict[str, Any], now: float) -> None:
+    cur = read_last_sub()
+    changed = False
+    for key, res in agents.items():
+        if key in ALL_AGENTS and isinstance(res, dict) and res.get("ok"):
+            # Refresh once per hour so we don't churn Application Support on every 5-min fetch
+            if key not in cur or (now - cur[key]) >= 3600:
+                cur[key] = now
+                changed = True
+    if changed:
+        try:
+            atomic_write_json(LAST_SUB_FILE, cur, indent=2)
+        except OSError:
+            pass
+
+
+# ── Project & agent-cache disk usage discovery (background, cached 30 min) ───
+CONTAINER_EXCLUDES = frozenset(
+    os.path.normpath(p)
+    for p in (
+        "/",
+        HOME,
+        os.path.join(HOME, "Developer"),
+        os.path.join(HOME, "Developer", "APPS"),
+        os.path.join(HOME, "Desktop"),
+        os.path.join(HOME, "Documents"),
+        os.path.join(HOME, "Downloads"),
+        os.path.join(HOME, "Library"),
+        os.path.join(HOME, "bin"),
+        "/tmp",
+        "/private/tmp",
+        "/Volumes",
+    )
+)
+WORKTREE_MARKERS = ("/.claude/worktrees/", "/.codex/worktrees/", "/Documents/Codex/")
+
+AGENT_CACHE_ROOTS = (
+    HOME,
+    os.path.join(HOME, "Library", "Application Support"),
+    os.path.join(HOME, "Library", "Caches"),
+    os.path.join(HOME, "Library", "Logs"),
+    os.path.join(HOME, "Library", "Containers"),
+    os.path.join(HOME, "Library", "Group Containers"),
+    os.path.join(HOME, "Library", "HTTPStorages"),
+    os.path.join(HOME, "Library", "WebKit"),
+    os.path.join(HOME, ".cache"),
+    os.path.join(HOME, ".local", "share"),
+    os.path.join(HOME, ".local", "state"),
+    os.path.join(HOME, "Documents"),
+)
+AGENT_CACHE_PROVIDERS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("cl", "Claude", ("claude", "anthropic")),
+    ("ag", "Gemini", ("antigravity", "gemini")),
+    ("cx", "Codex", ("codex", "chatgpt", "openai")),
+)
+
+
+def normalize_project_paths(
+    raw_paths: list[str],
+    existing_check: Any = os.path.isdir,
+) -> list[str]:
+    """Filter container/worktree/missing paths and deduplicate nested subpaths."""
+    cleaned: set[str] = set()
+    for p in raw_paths:
+        if not isinstance(p, str) or not p.strip():
+            continue
+        norm = os.path.normpath(os.path.expanduser(p.strip()))
+        if norm in CONTAINER_EXCLUDES:
+            continue
+        if any(m in norm for m in WORKTREE_MARKERS):
+            continue
+        if not existing_check(norm):
+            continue
+        cleaned.add(norm)
+
+    # Sort shortest-first so parent projects suppress nested sub-directories
+    # (e.g. keep ~/Developer/APPS/MEDIAKEYS and drop .../MEDIAKEYS/sub/sub).
+    ordered = sorted(cleaned, key=lambda s: (len(s), s))
+    deduped: list[str] = []
+    for path in ordered:
+        if any(path == parent or path.startswith(parent + os.sep) for parent in deduped):
+            continue
+        deduped.append(path)
+    return deduped
+
+
+def _decode_file_uri(uri: str) -> str | None:
+    if not isinstance(uri, str) or not uri.startswith("file://"):
+        return None
+    parsed = urllib.parse.urlparse(uri)
+    path = urllib.parse.unquote(parsed.path)
+    return path if path else None
+
+
+def discover_project_paths() -> list[str]:
+    raw: list[str] = []
+
+    # 1. Claude (~/.claude.json + ~/.claude/projects/*/*.jsonl)
+    cj = read_json(os.path.join(HOME, ".claude.json"), {})
+    if isinstance(cj, dict) and isinstance(cj.get("projects"), dict):
+        raw.extend(cj["projects"].keys())
+
+    cl_proj = os.path.join(HOME, ".claude", "projects")
+    if os.path.isdir(cl_proj):
+        for entry in os.listdir(cl_proj):
+            pdir = os.path.join(cl_proj, entry)
+            if not os.path.isdir(pdir):
+                continue
+            for fn in os.listdir(pdir):
+                if not fn.endswith(".jsonl"):
+                    continue
+                try:
+                    with open(os.path.join(pdir, fn), "rb") as f:
+                        for _ in range(10):
+                            line = f.readline()
+                            if not line:
+                                break
+                            o = json.loads(line)
+                            if isinstance(o.get("cwd"), str) and o["cwd"]:
+                                raw.append(o["cwd"])
+                                break
+                except (OSError, ValueError):
+                    continue
+                break
+
+    # 2. Codex (primary + secondary: state_5.sqlite project_roots & threads.cwd + recent sessions)
+    for ch in (PRIMARY_CODEX_HOME, SECONDARY_CODEX_HOME):
+        db = os.path.join(ch, "state_5.sqlite")
+        if os.path.isfile(db):
+            try:
+                con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
+                for q in (
+                    "SELECT DISTINCT path FROM project_roots WHERE path IS NOT NULL",
+                    "SELECT DISTINCT cwd FROM threads WHERE cwd IS NOT NULL",
+                ):
+                    try:
+                        for (val,) in con.execute(q).fetchall():
+                            if isinstance(val, str) and val:
+                                raw.append(val)
+                    except sqlite3.Error:
+                        pass
+                con.close()
+            except sqlite3.Error:
+                pass
+        gs = read_json(os.path.join(ch, ".codex-global-state.json"), {})
+        if isinstance(gs, dict) and isinstance(gs.get("local-projects"), dict):
+            for proj in gs["local-projects"].values():
+                if isinstance(proj, dict) and isinstance(proj.get("rootPaths"), list):
+                    raw.extend(r for r in proj["rootPaths"] if isinstance(r, str))
+
+    # 3. Antigravity (app + CLI conversation_summaries.db workspace_uris)
+    for sub in ("antigravity", "antigravity-cli"):
+        db = os.path.join(HOME, ".gemini", sub, "conversation_summaries.db")
+        if not os.path.isfile(db):
+            continue
+        try:
+            con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
+            for (uris_raw,) in con.execute(
+                "SELECT DISTINCT workspace_uris FROM conversation_summaries "
+                "WHERE workspace_uris IS NOT NULL AND workspace_uris != ''"
+            ).fetchall():
+                try:
+                    uris = json.loads(uris_raw)
+                except ValueError:
+                    continue
+                if isinstance(uris, list):
+                    for u in uris:
+                        p = _decode_file_uri(u)
+                        if p:
+                            raw.append(p)
+            con.close()
+        except sqlite3.Error:
+            pass
+
+    return normalize_project_paths(raw)
+
+
+def _du_bytes(path: str, timeout: float = 10.0) -> int | None:
+    try:
+        proc = subprocess.run(
+            ["du", "-sk", path],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+        for line in proc.stdout.splitlines():
+            parts = line.split("\t", 1)
+            if parts and parts[0].isdigit():
+                return int(parts[0]) * 1024
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return None
+
+
+def _du_bytes_batch(paths: list[str], timeout: float = 15.0) -> dict[str, int]:
+    if not paths:
+        return {}
+    sizes: dict[str, int] = {}
+    try:
+        proc = subprocess.run(
+            ["du", "-sk", *paths],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+        for line in proc.stdout.splitlines():
+            parts = line.split("\t", 1)
+            if len(parts) == 2 and parts[0].isdigit():
+                sizes[parts[1]] = int(parts[0]) * 1024
+    except (OSError, subprocess.TimeoutExpired):
+        for p in paths:
+            b = _du_bytes(p, timeout=8.0)
+            if b is not None:
+                sizes[p] = b
+    return sizes
+
+
+def scan_last_sessions() -> dict[str, float]:
+    out: dict[str, float] = {}
+    # Claude: newest .jsonl under ~/.claude/projects
+    cl_proj = os.path.join(HOME, ".claude", "projects")
+    if os.path.isdir(cl_proj):
+        newest = 0.0
+        for root, _, files in os.walk(cl_proj):
+            for fn in files:
+                if fn.endswith(".jsonl"):
+                    try:
+                        mt = os.path.getmtime(os.path.join(root, fn))
+                        if mt > newest:
+                            newest = mt
+                    except OSError:
+                        pass
+        if newest > 0:
+            out["cl"] = newest
+
+    # Codex primary & secondary
+    for key, ch in (("x1", PRIMARY_CODEX_HOME), ("x2", SECONDARY_CODEX_HOME)):
+        sdir = os.path.join(ch, "sessions")
+        if os.path.isdir(sdir):
+            newest = 0.0
+            for root, _, files in os.walk(sdir):
+                for fn in files:
+                    if fn.endswith(".jsonl"):
+                        try:
+                            mt = os.path.getmtime(os.path.join(root, fn))
+                            if mt > newest:
+                                newest = mt
+                        except OSError:
+                            pass
+            if newest > 0:
+                out[key] = newest
+
+    # Antigravity
+    ag_newest = 0.0
+    for sub in ("antigravity", "antigravity-cli"):
+        db = os.path.join(HOME, ".gemini", sub, "conversation_summaries.db")
+        if os.path.isfile(db):
+            try:
+                mt = os.path.getmtime(db)
+                if mt > ag_newest:
+                    ag_newest = mt
+            except OSError:
+                pass
+    if ag_newest > 0:
+        out["ag"] = ag_newest
+    return out
+
+
+def scan_storage() -> dict[str, Any]:
+    project_paths = discover_project_paths()
+    proj_set = set(project_paths)
+
+    # Measure projects (per-path timeout protects against slow external /Volumes drives)
+    projects: list[dict[str, Any]] = []
+    local_projs = [p for p in project_paths if not p.startswith("/Volumes/")]
+    ext_projs = [p for p in project_paths if p.startswith("/Volumes/")]
+    proj_sizes = _du_bytes_batch(local_projs, timeout=15.0)
+    for p in ext_projs:
+        b = _du_bytes(p, timeout=8.0)
+        if b is not None:
+            proj_sizes[p] = b
+    for p in project_paths:
+        b = proj_sizes.get(p)
+        if b is None:
+            continue
+        name = os.path.basename(p.rstrip("/")) or p
+        projects.append({"path": p, "name": name, "bytes": b})
+    projects.sort(key=lambda item: (-item["bytes"], item["name"].lower()))
+
+    # Discover provider cache/app-data directories across standard macOS roots
+    cache_dirs_by_prov: dict[str, list[str]] = {k: [] for k, _, _ in AGENT_CACHE_PROVIDERS}
+    seen_cache_paths: set[str] = set()
+    for root in AGENT_CACHE_ROOTS:
+        if not os.path.isdir(root):
+            continue
+        try:
+            entries = os.listdir(root)
+        except OSError:
+            continue
+        for entry in entries:
+            full = os.path.normpath(os.path.join(root, entry))
+            if full in seen_cache_paths or full in proj_set:
+                continue
+            if any(full.startswith(p + os.sep) for p in proj_set):
+                continue
+            if not os.path.isdir(full) or os.path.islink(full):
+                continue
+            low = entry.lower()
+            for pkey, _pname, tokens in AGENT_CACHE_PROVIDERS:
+                if any(tok in low for tok in tokens):
+                    cache_dirs_by_prov[pkey].append(full)
+                    seen_cache_paths.add(full)
+                    break
+
+    all_cache_paths = sorted(seen_cache_paths)
+    cache_sizes = _du_bytes_batch(all_cache_paths, timeout=15.0)
+
+    caches: dict[str, dict[str, Any]] = {}
+    caches_total = 0
+    for pkey, pname, _tokens in AGENT_CACHE_PROVIDERS:
+        paths = cache_dirs_by_prov[pkey]
+        total = 0
+        top_path = ""
+        top_bytes = -1
+        for p in paths:
+            b = cache_sizes.get(p, 0)
+            total += b
+            if b > top_bytes:
+                top_bytes = b
+                top_path = p
+        caches[pkey] = {"name": pname, "bytes": total, "top_path": top_path}
+        caches_total += total
+
+    projects_total = sum(p["bytes"] for p in projects)
+    return {
+        "scanned_at": time.time(),
+        "projects": projects,
+        "projects_total": projects_total,
+        "caches": caches,
+        "caches_total": caches_total,
+        "grand_total": projects_total + caches_total,
+        "last_sessions": scan_last_sessions(),
+    }
+
+
+def needs_storage_refresh(storage: dict[str, Any] | None, ttl: int, now: float) -> bool:
+    if not isinstance(storage, dict) or not storage.get("scanned_at"):
+        return True
+    return (now - float(storage["scanned_at"])) >= ttl
 
 
 # ── Local labels & active Codex profile (outside git) ────────────────────────
@@ -654,8 +1050,11 @@ def fetch_all(force: bool = False, update_bar: bool = True) -> dict[str, Any]:
 
     try:
         existing = read_json(USAGE_FILE, {}) or {}
+        existing_storage = read_json(STORAGE_FILE, {}) or {}
         now = time.time()
-        if not force and existing.get("fetched_at") and (now - float(existing["fetched_at"])) < CACHE_TTL:
+        quota_fresh = not force and existing.get("fetched_at") and (now - float(existing["fetched_at"])) < CACHE_TTL
+        want_storage = force or needs_storage_refresh(existing_storage, STORAGE_TTL, now)
+        if quota_fresh and not want_storage:
             return existing
 
         old_agents = existing.get("agents") or {}
@@ -668,21 +1067,24 @@ def fetch_all(force: bool = False, update_bar: bool = True) -> dict[str, Any]:
         }
         agents: dict[str, Any] = dict(old_agents) if isinstance(old_agents, dict) else {}
         to_run: dict[str, tuple[Any, tuple[Any, ...]]] = {}
-        for key in active_agents:
-            prev = old_agents.get(key) if isinstance(old_agents, dict) else None
-            # Back off unsubscribed / signed-out accounts to 30 min unless --force
-            if (
-                not force
-                and isinstance(prev, dict)
-                and is_no_sub(prev)
-                and prev.get("observed_at")
-                and (now - float(prev["observed_at"])) < NO_SUB_TTL
-            ):
-                continue
-            to_run[key] = fetchers[key]
+        if not quota_fresh:
+            for key in active_agents:
+                prev = old_agents.get(key) if isinstance(old_agents, dict) else None
+                # Back off unsubscribed / signed-out accounts to 30 min unless --force
+                if (
+                    not force
+                    and isinstance(prev, dict)
+                    and is_no_sub(prev)
+                    and prev.get("observed_at")
+                    and (now - float(prev["observed_at"])) < NO_SUB_TTL
+                ):
+                    continue
+                to_run[key] = fetchers[key]
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, len(to_run))) as pool:
+        workers = max(1, len(to_run) + (1 if want_storage else 0))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
             futs = {key: pool.submit(fn, *fargs) for key, (fn, fargs) in to_run.items()}
+            storage_fut = pool.submit(scan_storage) if want_storage else None
             for key, fut in futs.items():
                 try:
                     res = fut.result(timeout=20)
@@ -700,9 +1102,19 @@ def fetch_all(force: bool = False, update_bar: bool = True) -> dict[str, Any]:
                     agents[key] = kept
                 else:
                     agents[key] = res
+            if storage_fut is not None:
+                try:
+                    storage_payload = storage_fut.result(timeout=30)
+                    atomic_write_json(STORAGE_FILE, storage_payload)
+                except Exception:
+                    pass
 
-        payload = {"fetched_at": time.time(), "agents": agents}
-        atomic_write_json(USAGE_FILE, payload)
+        if not quota_fresh:
+            record_last_sub(agents, time.time())
+            payload = {"fetched_at": time.time(), "agents": agents}
+            atomic_write_json(USAGE_FILE, payload)
+        else:
+            payload = existing
         if update_bar:
             render(force=True)
         return payload
@@ -967,23 +1379,66 @@ def is_limit_reached(quota: dict[str, Any] | None, now: float) -> bool:
     return False
 
 
-def compute_pace_fast(win: dict[str, Any] | None, now: float) -> bool:
+def window_pace(win: dict[str, Any] | None, now: float) -> float | None:
+    """Return burn-rate multiple (used_frac / elapsed_frac) for an active window.
+    1.0 means exact linear pace to finish at 0% on reset; >1.0 is faster than linear.
+    """
     if not window_active(win, now):
-        return False
+        return None
     assert win is not None
     resets = win.get("resets_at")
     mins = win.get("mins")
     if resets is None or not mins:
-        return False
+        return None
     total_sec = float(mins) * 60.0
     remaining_sec = float(resets) - now
     if remaining_sec <= 0 or remaining_sec >= total_sec:
+        return None
+    used_frac = (100.0 - float(win["left"])) / 100.0
+    if used_frac <= 0:
+        return 0.0
+    elapsed_frac = max(0.05, 1.0 - (remaining_sec / total_sec))
+    return used_frac / elapsed_frac
+
+
+def compute_pace_fast(win: dict[str, Any] | None, now: float) -> bool:
+    pace = window_pace(win, now)
+    if pace is None or not isinstance(win, dict):
         return False
     used_frac = (100.0 - float(win["left"])) / 100.0
-    if used_frac < 0.25 or int(win["left"]) <= 0:
-        return False
-    elapsed_frac = max(0.05, 1.0 - (remaining_sec / total_sec))
-    return (used_frac / elapsed_frac) >= 1.4
+    return used_frac >= 0.25 and int(win["left"]) > 0 and pace >= 1.4
+
+
+def format_bytes(num_bytes: int | float) -> str:
+    b = max(0.0, float(num_bytes))
+    gb = 1024.0 ** 3
+    mb = 1024.0 ** 2
+    kb = 1024.0
+    if b >= gb:
+        return f"{b / gb:.1f} GB"
+    if b >= mb:
+        val = b / mb
+        return f"{val:.0f} MB" if val >= 10 else f"{val:.1f} MB"
+    if b >= kb:
+        return f"{b / kb:.0f} KB"
+    return f"{int(b)} B"
+
+
+def format_short_date(ts: float | None, now: float) -> str:
+    if ts is None:
+        return ""
+    dt = datetime.datetime.fromtimestamp(float(ts))
+    if abs(now - float(ts)) < 330 * 86400:
+        return dt.strftime("%b %d").replace(" 0", " ")
+    return dt.strftime("%Y-%m-%d")
+
+
+def format_storage_line(label: str, size_str: str, total_chars: int) -> str:
+    max_lbl = max(4, total_chars - len(size_str) - 2)
+    if len(label) > max_lbl:
+        label = label[: max_lbl - 1] + "…"
+    pad = max(2, total_chars - len(label) - len(size_str))
+    return f"{label}{' ' * pad}{size_str}"
 
 
 def window_tier(win: dict[str, Any] | None, now: float) -> int:
@@ -1148,6 +1603,8 @@ def build_agent_rows(
     quota: dict[str, Any] | None,
     now: float,
     col1: int = 15,
+    last_sub_at: float | None = None,
+    last_session_at: float | None = None,
 ) -> tuple[str, str, str, str | None, str]:
     color = bar_color_for(is_open, activity, quota, now)
     st = activity.get("state") or "idle"
@@ -1178,14 +1635,16 @@ def build_agent_rows(
         meta_parts.append(f"{verb}{dur}{proj}")
 
     if isinstance(quota, dict) and quota.get("ok"):
-        # Pace warnings
-        fast = []
-        if compute_pace_fast(quota.get("w5"), now):
-            fast.append("5h")
-        if compute_pace_fast(quota.get("w7"), now):
-            fast.append("7d")
-        if fast:
-            meta_parts.append(f"pace fast ({'/'.join(fast)})")
+        # Always-on burn-rate readout for active quota accounts
+        pace_bits: list[str] = []
+        p5 = window_pace(quota.get("w5"), now)
+        p7 = window_pace(quota.get("w7"), now)
+        if p5 is not None:
+            pace_bits.append(f"5h {p5:.1f}×")
+        if p7 is not None:
+            pace_bits.append(f"7d {p7:.1f}×")
+        if pace_bits:
+            meta_parts.append("pace " + " · ".join(pace_bits))
         # Codex banked resets
         banked = int(quota.get("banked_resets") or 0)
         if banked > 0:
@@ -1203,6 +1662,13 @@ def build_agent_rows(
             meta_parts.append(f"{sub['name']} {format_window(sub, now, prefix='7d', pad=False)}")
         if quota.get("stale_error"):
             meta_parts.append("cached (refresh failed)")
+    elif is_no_sub(quota):
+        if last_sub_at is not None:
+            meta_parts.append(f"last sub {format_short_date(last_sub_at, now)}")
+        elif last_session_at is not None:
+            meta_parts.append(f"last session {format_short_date(last_session_at, now)}")
+        else:
+            meta_parts.append("no active plan")
 
     if st == "waiting":
         meta_color = COLOR_WARN
@@ -1238,6 +1704,12 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
     quotas = cache.get("agents") if isinstance(cache, dict) else {}
     if not isinstance(quotas, dict):
         quotas = {}
+    storage = read_json(STORAGE_FILE, {}) or {}
+    if not isinstance(storage, dict):
+        storage = {}
+    last_subs = read_last_sub()
+    last_sessions = storage.get("last_sessions") if isinstance(storage.get("last_sessions"), dict) else {}
+    ui = read_ui_state()
 
     running, codex_pids = detect_running_state()
     activities = collect_activities(running, now)
@@ -1248,15 +1720,25 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
     titles = agent_titles(labels, active_codex)
     col1 = popup_col1_width(titles, agents)
     header = popup_header_text(col1)
+    table_chars = col1 + POPUP_COL2_WIDTH + 16  # matches full main row width (e.g. 47 chars)
 
     sb_args: list[str] = ["--set", "ai.popup.header", f"label={header}"]
     sig_parts: list[str] = [header]
-    max_right_px = POPUP_TEXT_X + len(header) * POPUP_MAIN_CHAR_PX
+    max_right_px = POPUP_TEXT_X + table_chars * POPUP_MAIN_CHAR_PX
 
     for key in agents:
         q = quotas.get(key)
+        lsess = last_sessions.get(key)
         color, label_color, main_label, meta_label, meta_color = build_agent_rows(
-            key, titles[key], running[key], activities[key], q, now, col1=col1
+            key,
+            titles[key],
+            running[key],
+            activities[key],
+            q,
+            now,
+            col1=col1,
+            last_sub_at=last_subs.get(key),
+            last_session_at=float(lsess) if isinstance(lsess, (int, float)) else None,
         )
         font_style = bar_font_style_for(running[key], q)
         line_draw, line_color, line_y = bar_line_for(q, now)
@@ -1292,6 +1774,73 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
             [key, color, font_style, label_color, f"{line_draw}:{line_color}:{line_y}", main_label, meta_label or "", meta_color]
         )
 
+    # ── Storage section (collapsible projects + nested collapsible agent caches) ─
+    storage_open = ui["storage_open"]
+    caches_open = ui["caches_open"]
+    proj_chars = max(40, int(round((max_right_px - POPUP_TEXT_X) / POPUP_PROJ_CHAR_PX)))
+    cache_chars = max(36, int(round((max_right_px - POPUP_CACHE_X) / POPUP_PROJ_CHAR_PX)))
+
+    if storage.get("scanned_at"):
+        grand_str = format_bytes(storage.get("grand_total") or 0)
+        hdr_label = format_storage_line("STORAGE", grand_str, table_chars)
+        projects = storage.get("projects") if isinstance(storage.get("projects"), list) else []
+        caches = storage.get("caches") if isinstance(storage.get("caches"), dict) else {}
+        caches_total = int(storage.get("caches_total") or 0)
+    else:
+        hdr_label = format_storage_line("STORAGE", "scanning…", table_chars)
+        projects = []
+        caches = {}
+        caches_total = 0
+
+    hdr_icon = "▾" if storage_open else "▸"
+    sb_args.extend(["--set", "ai.popup.storage_hdr", f"icon={hdr_icon}", f"label={hdr_label}"])
+    sig_parts.extend(["st", hdr_icon, hdr_label, str(caches_open), str(ui["proj_page"])])
+
+    total_pages = max(1, (len(projects) + PROJ_SLOTS - 1) // PROJ_SLOTS) if projects else 1
+    page = ui["proj_page"] % total_pages
+    page_items = projects[page * PROJ_SLOTS : (page + 1) * PROJ_SLOTS]
+
+    if storage_open and storage.get("scanned_at"):
+        for idx in range(PROJ_SLOTS):
+            item_name = f"ai.popup.proj_{idx}"
+            if idx < len(page_items):
+                p = page_items[idx]
+                line = format_storage_line(str(p.get("name") or "?"), format_bytes(p.get("bytes") or 0), proj_chars)
+                sb_args.extend(["--set", item_name, "drawing=on", f"label={line}"])
+                sig_parts.append(line)
+            else:
+                sb_args.extend(["--set", item_name, "drawing=off"])
+
+        if len(projects) > PROJ_SLOTS:
+            other_cnt = len(projects) - len(page_items)
+            other_bytes = sum(int(p.get("bytes") or 0) for p in projects) - sum(int(p.get("bytes") or 0) for p in page_items)
+            more_lbl = f"↳ {other_cnt} more ({format_bytes(other_bytes)}) · page {page + 1}/{total_pages}"
+            sb_args.extend(["--set", "ai.popup.proj_more", "drawing=on", f"label={more_lbl}"])
+            sig_parts.append(more_lbl)
+        else:
+            sb_args.extend(["--set", "ai.popup.proj_more", "drawing=off"])
+
+        c_icon = "▾" if caches_open else "▸"
+        c_hdr = format_storage_line("Agent data", format_bytes(caches_total), cache_chars)
+        sb_args.extend(["--set", "ai.popup.caches_hdr", "drawing=on", f"icon={c_icon}", f"label={c_hdr}"])
+        sig_parts.extend([c_icon, c_hdr])
+
+        for pkey, pname, _tokens in AGENT_CACHE_PROVIDERS:
+            c_item = f"ai.popup.cache_{pkey}"
+            if caches_open:
+                cinfo = caches.get(pkey) if isinstance(caches.get(pkey), dict) else {}
+                c_line = format_storage_line(pname, format_bytes(cinfo.get("bytes") or 0), cache_chars)
+                sb_args.extend(["--set", c_item, "drawing=on", f"label={c_line}"])
+                sig_parts.append(c_line)
+            else:
+                sb_args.extend(["--set", c_item, "drawing=off"])
+    else:
+        for idx in range(PROJ_SLOTS):
+            sb_args.extend(["--set", f"ai.popup.proj_{idx}", "drawing=off"])
+        sb_args.extend(["--set", "ai.popup.proj_more", "drawing=off", "--set", "ai.popup.caches_hdr", "drawing=off"])
+        for pkey, _pname, _tokens in AGENT_CACHE_PROVIDERS:
+            sb_args.extend(["--set", f"ai.popup.cache_{pkey}", "drawing=off"])
+
     fetched_at = cache.get("fetched_at")
     if footer_override:
         footer = footer_override
@@ -1310,6 +1859,9 @@ def render(force: bool = False, footer_override: str | None = None) -> None:
         [
             "--set",
             "ai.popup.div_top",
+            f"width={div_width}",
+            "--set",
+            "ai.popup.div_mid",
             f"width={div_width}",
             "--set",
             "ai.popup.div_bot",
@@ -1376,7 +1928,8 @@ def needs_refresh(cache: dict[str, Any], ttl: int, now: float) -> bool:
 def cmd_tick() -> None:
     now = time.time()
     cache = read_json(USAGE_FILE, {}) or {}
-    if needs_refresh(cache, CACHE_TTL, now):
+    storage = read_json(STORAGE_FILE, {}) or {}
+    if needs_refresh(cache, CACHE_TTL, now) or needs_storage_refresh(storage, STORAGE_TTL, now):
         spawn_background_fetch(force=False)
     render(force=False)
 
@@ -1461,9 +2014,13 @@ def cmd_click(action: str) -> None:
         else:
             render(force=True)
             subprocess.run([sb, "--set", anchor, "popup.drawing=on"], check=False)
+            now = time.time()
             cache = read_json(USAGE_FILE, {}) or {}
-            if needs_refresh(cache, POPUP_REFRESH_TTL, time.time()):
+            storage = read_json(STORAGE_FILE, {}) or {}
+            if needs_refresh(cache, POPUP_REFRESH_TTL, now):
                 spawn_background_fetch(force=True)
+            elif needs_storage_refresh(storage, STORAGE_TTL, now):
+                spawn_background_fetch(force=False)
         return
 
     if action == "refresh":
@@ -1471,7 +2028,32 @@ def cmd_click(action: str) -> None:
         spawn_background_fetch(force=True)
         return
 
-    # Row actions: close popup first, then focus / switch
+    # In-popup toggles (keep popup open)
+    if action == "storage":
+        ui = read_ui_state()
+        ui["storage_open"] = not ui["storage_open"]
+        save_ui_state(ui)
+        render(force=True)
+        return
+
+    if action == "caches":
+        ui = read_ui_state()
+        ui["caches_open"] = not ui["caches_open"]
+        save_ui_state(ui)
+        render(force=True)
+        return
+
+    if action == "proj_page":
+        ui = read_ui_state()
+        storage = read_json(STORAGE_FILE, {}) or {}
+        projects = storage.get("projects") if isinstance(storage.get("projects"), list) else []
+        total_pages = max(1, (len(projects) + PROJ_SLOTS - 1) // PROJ_SLOTS) if projects else 1
+        ui["proj_page"] = (ui["proj_page"] + 1) % total_pages
+        save_ui_state(ui)
+        render(force=True)
+        return
+
+    # Row actions: close popup first, then focus / switch / reveal in Finder
     subprocess.run([sb, "--set", anchor, "popup.drawing=off"], check=False)
     if action == "claude":
         subprocess.Popen([os.path.join(HOME, "bin", "open_or_focus"), "Claude"], start_new_session=True)
@@ -1481,6 +2063,29 @@ def cmd_click(action: str) -> None:
         subprocess.Popen([os.path.join(HOME, "bin", "chatgpt_switch"), "primary"], start_new_session=True)
     elif action == "x2":
         subprocess.Popen([os.path.join(HOME, "bin", "chatgpt_switch"), "secondary"], start_new_session=True)
+    elif action.startswith("proj_"):
+        try:
+            idx = int(action.split("_", 1)[1])
+        except ValueError:
+            return
+        ui = read_ui_state()
+        storage = read_json(STORAGE_FILE, {}) or {}
+        projects = storage.get("projects") if isinstance(storage.get("projects"), list) else []
+        total_pages = max(1, (len(projects) + PROJ_SLOTS - 1) // PROJ_SLOTS) if projects else 1
+        page = ui["proj_page"] % total_pages
+        pos = page * PROJ_SLOTS + idx
+        if 0 <= pos < len(projects):
+            path = projects[pos].get("path")
+            if isinstance(path, str) and os.path.isdir(path):
+                subprocess.Popen(["/usr/bin/open", path], start_new_session=True)
+    elif action.startswith("cache_"):
+        pkey = action.split("_", 1)[1]
+        storage = read_json(STORAGE_FILE, {}) or {}
+        caches = storage.get("caches") if isinstance(storage.get("caches"), dict) else {}
+        cinfo = caches.get(pkey) if isinstance(caches.get(pkey), dict) else {}
+        path = cinfo.get("top_path")
+        if isinstance(path, str) and os.path.isdir(path):
+            subprocess.Popen(["/usr/bin/open", path], start_new_session=True)
 
 
 def cmd_status() -> None:
@@ -1489,6 +2094,11 @@ def cmd_status() -> None:
     quotas = cache.get("agents") if isinstance(cache, dict) else {}
     if not isinstance(quotas, dict):
         quotas = {}
+    storage = read_json(STORAGE_FILE, {}) or {}
+    if not isinstance(storage, dict):
+        storage = {}
+    last_subs = read_last_sub()
+    last_sessions = storage.get("last_sessions") if isinstance(storage.get("last_sessions"), dict) else {}
     running, codex_pids = detect_running_state()
     activities = collect_activities(running, now)
     labels = read_codex_labels()
@@ -1496,6 +2106,7 @@ def cmd_status() -> None:
     agents = enabled_agents()
     titles = agent_titles(labels, active_codex)
     col1 = popup_col1_width(titles, agents)
+    table_chars = col1 + POPUP_COL2_WIDTH + 16
     color_names = {
         COLOR_ALERT: "RED",
         COLOR_CRIT: "D-ORNG",
@@ -1508,8 +2119,17 @@ def cmd_status() -> None:
     print(f"              {popup_header_text(col1)}")
     for key in agents:
         q = quotas.get(key)
+        lsess = last_sessions.get(key)
         color, _lc, main, meta, _mc = build_agent_rows(
-            key, titles[key], running[key], activities[key], q, now, col1=col1
+            key,
+            titles[key],
+            running[key],
+            activities[key],
+            q,
+            now,
+            col1=col1,
+            last_sub_at=last_subs.get(key),
+            last_session_at=float(lsess) if isinstance(lsess, (int, float)) else None,
         )
         font_style = bar_font_style_for(running[key], q)
         line_draw, _lcol, line_y = bar_line_for(q, now)
@@ -1522,6 +2142,16 @@ def cmd_status() -> None:
         print(f"[{color_names.get(color, color):<6}{deco}] {main}")
         if meta:
             print(f"              {meta}")
+    if storage.get("scanned_at"):
+        print("              " + "─" * table_chars)
+        print("              " + format_storage_line("STORAGE", format_bytes(storage.get("grand_total") or 0), table_chars))
+        for p in storage.get("projects") or []:
+            print("                " + format_storage_line(str(p.get("name") or "?"), format_bytes(p.get("bytes") or 0), table_chars - 2))
+        caches = storage.get("caches") if isinstance(storage.get("caches"), dict) else {}
+        print("                " + format_storage_line("Agent data", format_bytes(storage.get("caches_total") or 0), table_chars - 2))
+        for pkey, pname, _tokens in AGENT_CACHE_PROVIDERS:
+            cinfo = caches.get(pkey) if isinstance(caches.get(pkey), dict) else {}
+            print("                  " + format_storage_line(pname, format_bytes(cinfo.get("bytes") or 0), table_chars - 4))
     fetched = cache.get("fetched_at")
     if fetched:
         print(f"cache age: {int(now - float(fetched))}s ({USAGE_FILE})")
@@ -1892,7 +2522,21 @@ def run_self_test() -> None:
     _c_ag, _lc_ag, _m_ag, meta_ag, _mc_ag = build_agent_rows(
         "ag", "Antigravity", True, {"state": "idle"}, ag_ok, now, col1=15
     )
-    check(meta_ag is None, "agy 3P sub-line stays hidden while commented out")
+    check(meta_ag is not None and "pace " in meta_ag and "3P" not in meta_ag, "agy shows always-on pace without 3P")
+
+    # 8b. Always-on free / no-sub date line (prefers last sub over last session)
+    _c1, _lc1, _m1, meta_sub, _mc1 = build_agent_rows(
+        "cl", "Claude", False, {"state": "idle"}, cl_out, now, col1=15, last_sub_at=now - 86400, last_session_at=now - 86400 * 10
+    )
+    _c2, _lc2, _m2, meta_sess, _mc2 = build_agent_rows(
+        "cl", "Claude", False, {"state": "idle"}, cl_out, now, col1=15, last_sub_at=None, last_session_at=now - 86400 * 10
+    )
+    _c3, _lc3, _m3, meta_none, _mc3 = build_agent_rows(
+        "cl", "Claude", False, {"state": "idle"}, cl_out, now, col1=15, last_sub_at=None, last_session_at=None
+    )
+    check(meta_sub is not None and meta_sub.startswith("↳ last sub "), "no_sub prefers last sub date")
+    check(meta_sess is not None and meta_sess.startswith("↳ last session "), "no_sub falls back to last session date")
+    check(meta_none == "↳ no active plan", "no_sub fallback when no history")
 
     # 9. Active Codex resolution (AltTab / Dock / click tracking)
     pids = {"primary": {"101"}, "secondary": {"202"}}
@@ -1900,6 +2544,32 @@ def run_self_test() -> None:
     check(resolve_codex_active("202", pids, "primary") == "secondary", "front secondary overrides saved primary")
     check(resolve_codex_active("999", pids, "secondary") == "secondary", "non-ChatGPT front keeps last-used Codex")
     check(resolve_codex_active(None, pids, "primary") == "primary", "unknown front keeps last-used Codex")
+
+    # 10. Burn-rate calculation, byte formatting, and project path normalization
+    check(abs((window_pace(fast_win, now) or 0.0) - 2.5) < 0.01, "window_pace computes 2.5x")
+    check(window_pace({"left": 100, "resets_at": now + 10000, "mins": 300}, now) == 0.0, "window_pace 0% used -> 0.0x")
+    check(format_bytes(0) == "0 B", "format_bytes 0 B")
+    check(format_bytes(712 * 1024) == "712 KB", "format_bytes KB")
+    check(format_bytes(44 * 1024 * 1024) == "44 MB", "format_bytes MB")
+    check(format_bytes(int(21.0 * (1024 ** 3))) == "21.0 GB", "format_bytes GB")
+    sl = format_storage_line("rea-work", "21.0 GB", 47)
+    check(len(sl) == 47 and sl.startswith("rea-work") and sl.endswith("21.0 GB"), "storage line right-aligns to exact width")
+    normed = normalize_project_paths(
+        [
+            HOME,
+            os.path.join(HOME, "Developer"),
+            os.path.join(HOME, "Developer", "APPS", "MEDIAKEYS"),
+            os.path.join(HOME, "Developer", "APPS", "MEDIAKEYS", "sub", "nested"),
+            os.path.join(HOME, ".config", ".claude", "worktrees", "abc"),
+            os.path.join(HOME, ".config"),
+            "/Volumes/UnmountedDrive/oldproj",
+        ],
+        existing_check=lambda p: not p.startswith("/Volumes/"),
+    )
+    check(
+        normed == sorted([os.path.join(HOME, ".config"), os.path.join(HOME, "Developer", "APPS", "MEDIAKEYS")], key=lambda s: (len(s), s)),
+        "normalize_project_paths filters traps/worktrees/missing and deduplicates nested",
+    )
 
     print(f"ai_usage self-test: {passed}/{passed} passed")
 

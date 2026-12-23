@@ -202,6 +202,108 @@ for _key in "${_AI_AGENTS[@]}"; do
                --set "ai.popup.${_key}_meta" "${AI_POPUP_META[@]}"
 done
 
+sketchybar --add item ai.popup.div_mid_gap1 "popup.${_AI_ANCHOR}" \
+           --set ai.popup.div_mid_gap1 "${AI_POPUP_SPACER[@]}" background.height=4 \
+           --add item ai.popup.div_mid "popup.${_AI_ANCHOR}" \
+           --set ai.popup.div_mid "${AI_POPUP_DIV[@]}" \
+           --add item ai.popup.div_mid_gap2 "popup.${_AI_ANCHOR}" \
+           --set ai.popup.div_mid_gap2 "${AI_POPUP_SPACER[@]}" background.height=4 \
+           --add item ai.popup.storage_hdr "popup.${_AI_ANCHOR}" \
+           --set ai.popup.storage_hdr icon="▾" \
+                                      icon.font="SF Mono:Medium:13.0" \
+                                      icon.color=0xff737373 \
+                                      icon.padding_left=12 \
+                                      icon.padding_right=10 \
+                                      icon.y_offset=0 \
+                                      label="STORAGE                            scanning…" \
+                                      label.font="Chivo Mono:Medium:16.0" \
+                                      label.color=0xff737373 \
+                                      label.padding_left=0 \
+                                      label.padding_right=16 \
+                                      label.y_offset=0 \
+                                      y_offset=0 \
+                                      background.drawing=on \
+                                      background.color=0x00000000 \
+                                      background.height=28 \
+                                      click_script="$PLUGIN_DIR/click_ai.sh storage" \
+                                      updates=off
+
+AI_POPUP_PROJ=(
+    icon.drawing=off
+    label.font="Chivo Mono:Regular:14.5"
+    label.color="$COLOR_TEXT"
+    label.padding_left=31
+    label.padding_right=16
+    label.y_offset=0
+    y_offset=0
+    background.drawing=on
+    background.color=0x00000000
+    background.height=24
+    drawing=off
+    updates=off
+)
+
+for _p in 0 1 2 3 4 5 6 7; do
+    sketchybar --add item "ai.popup.proj_${_p}" "popup.${_AI_ANCHOR}" \
+               --set "ai.popup.proj_${_p}" "${AI_POPUP_PROJ[@]}" \
+                                           click_script="$PLUGIN_DIR/click_ai.sh proj_${_p}"
+done
+
+sketchybar --add item ai.popup.proj_more "popup.${_AI_ANCHOR}" \
+           --set ai.popup.proj_more icon.drawing=off \
+                                    label.font="Chivo Mono:Regular:13.5" \
+                                    label.color=0xff8a8a8a \
+                                    label.padding_left=31 \
+                                    label.padding_right=16 \
+                                    label.y_offset=0 \
+                                    y_offset=0 \
+                                    background.drawing=on \
+                                    background.color=0x00000000 \
+                                    background.height=22 \
+                                    click_script="$PLUGIN_DIR/click_ai.sh proj_page" \
+                                    drawing=off \
+                                    updates=off \
+           --add item ai.popup.caches_hdr "popup.${_AI_ANCHOR}" \
+           --set ai.popup.caches_hdr icon="▸" \
+                                     icon.font="SF Mono:Medium:12.0" \
+                                     icon.color=0xff8a8a8a \
+                                     icon.padding_left=31 \
+                                     icon.padding_right=9 \
+                                     icon.y_offset=0 \
+                                     label.font="Chivo Mono:Regular:14.5" \
+                                     label.color=0xff9a9a9a \
+                                     label.padding_left=0 \
+                                     label.padding_right=16 \
+                                     label.y_offset=0 \
+                                     y_offset=0 \
+                                     background.drawing=on \
+                                     background.color=0x00000000 \
+                                     background.height=24 \
+                                     click_script="$PLUGIN_DIR/click_ai.sh caches" \
+                                     drawing=off \
+                                     updates=off
+
+AI_POPUP_CACHE=(
+    icon.drawing=off
+    label.font="Chivo Mono:Regular:14.5"
+    label.color=0xff8a8a8a
+    label.padding_left=48
+    label.padding_right=16
+    label.y_offset=0
+    y_offset=0
+    background.drawing=on
+    background.color=0x00000000
+    background.height=22
+    drawing=off
+    updates=off
+)
+
+for _ck in cl ag cx; do
+    sketchybar --add item "ai.popup.cache_${_ck}" "popup.${_AI_ANCHOR}" \
+               --set "ai.popup.cache_${_ck}" "${AI_POPUP_CACHE[@]}" \
+                                             click_script="$PLUGIN_DIR/click_ai.sh cache_${_ck}"
+done
+
 sketchybar --add item ai.popup.div_bot_gap "popup.${_AI_ANCHOR}" \
            --set ai.popup.div_bot_gap "${AI_POPUP_SPACER[@]}" background.height=6 \
            --add item ai.popup.div_bot "popup.${_AI_ANCHOR}" \
@@ -228,5 +330,5 @@ sketchybar --add item ai.popup.div_bot_gap "popup.${_AI_ANCHOR}" \
            --add item ai.popup.pad_bottom "popup.${_AI_ANCHOR}" \
            --set ai.popup.pad_bottom "${AI_POPUP_SPACER[@]}" background.height=6
 
-unset _AI_AGENTS _AI_COUNT _AI_ANCHOR _AI_CTRL _i _key _item _glyph _extra _click _init
-unset AI_POPUP_ROW AI_POPUP_META AI_POPUP_SPACER AI_POPUP_DIV
+unset _AI_AGENTS _AI_COUNT _AI_ANCHOR _AI_CTRL _i _key _item _glyph _extra _click _init _p _ck
+unset AI_POPUP_ROW AI_POPUP_META AI_POPUP_SPACER AI_POPUP_DIV AI_POPUP_PROJ AI_POPUP_CACHE
