@@ -615,8 +615,8 @@ two are hidden by the notch) ·
   Antigravity (blue working, yellow waiting, orange / dark-orange / red for
   `≤ 10 %` / `≤ 5 %` / `0 %` remaining, underlined when weekly, Bold when open
   with an active sub, Regular when closed or free) [click: dropdown with `5h` /
-  `7d` remaining quotas, reset times, pace warnings, clickable rows, and
-  `Refresh` (`ai_usage`)]
+  `7d` remaining quotas, reset times, live burn rates, collapsible project &
+  agent cache storage, clickable rows, and `Refresh` (`ai_usage`)]
 - **_Envelope_ / XX**: new mail / [Thunderbird](https://www.thunderbird.net/)
   not running [click: open Thunderbird]
 - **CAM**: [Logi Tune](https://www.logitech.com/en-us/video-collaboration/software/logi-tune-software.html) [click: open / focus]
