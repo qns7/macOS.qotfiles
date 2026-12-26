@@ -7,7 +7,7 @@
 # CLIs and hooks (never reading tokens or Keychain secrets directly).
 #
 # Commands:
-#   ai_usage tick                   fast bar update (~10 ms); triggers async
+#   ai_usage tick [--force-bar]     fast bar update (~10 ms); triggers async
 #                                   quota refresh if cache is stale (> 5 min)
 #   ai_usage fetch [--force] [--no-bar]
 #                                   parallel quota fetch for all 5 accounts
@@ -2124,13 +2124,13 @@ def needs_refresh(cache: dict[str, Any], ttl: int, now: float) -> bool:
     return False
 
 
-def cmd_tick() -> None:
+def cmd_tick(force_bar: bool = False) -> None:
     now = time.time()
     cache = read_json(USAGE_FILE, {}) or {}
     storage = read_json(STORAGE_FILE, {}) or {}
     if needs_refresh(cache, CACHE_TTL, now) or needs_storage_refresh(storage, STORAGE_TTL, now):
         spawn_background_fetch(force=False)
-    render(force=False)
+    render(force=force_bar)
 
 
 def cmd_hook(agent: str, state: str) -> None:
@@ -2841,7 +2841,7 @@ def run_self_test() -> None:
 def main() -> None:
     args = sys.argv[1:]
     if not args or args[0] == "tick":
-        cmd_tick()
+        cmd_tick(force_bar="--force-bar" in args)
     elif args[0] == "wake":
         spawn_background_fetch(force=True)
     elif args[0] == "fetch":

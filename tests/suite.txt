@@ -242,8 +242,9 @@ sketchybar/plugins/click_logi.sh base EXPECT='^open -a Logi Tune$' EXPECT='^skhd
 sketchybar/plugins/click_logi.sh base PGREP_RUNNING=LogiTune EXPECT='^open -a Logi Tune$' EXPECT='tell application "Logi Tune" to activate' NOT='^sleep 3\.7$'
 # hung/restarting coreaudiod: exit cleanly without blanking the audio item
 sketchybar/plugins/audio.sh base AUDIO_FAIL=1 NOT='^sketchybar --set'
-# ai bar plugins: fast tick, front_app_switched closes popup, system_woke forces refresh, click delegates cleanly
+# ai bar plugins: fast tick, reload forces redraw, front_app_switched closes popup, system_woke forces refresh, click delegates cleanly
 sketchybar/plugins/ai.sh base EXPECT='^ai_usage tick$'
+sketchybar/plugins/ai.sh base SENDER=forced EXPECT='^ai_usage tick --force-bar$' NOT='^ai_usage tick$'
 sketchybar/plugins/ai.sh base SENDER=front_app_switched EXPECT='^ai_usage click close$' NOT='^ai_usage tick$'
 sketchybar/plugins/ai.sh base SENDER=system_woke EXPECT='^ai_usage wake$'
 sketchybar/plugins/click_ai.sh base EXPECT='^ai_usage click toggle$'

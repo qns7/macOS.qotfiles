@@ -17,6 +17,12 @@ case "${SENDER:-}" in
         ai_usage wake
         exit 0
         ;;
+    forced)
+        # sketchybar --reload / --update recreates ai_* items in default dim
+        # state; force a bar redraw even if /tmp/ai_bar/last_render.sig matches.
+        ai_usage tick --force-bar
+        exit 0
+        ;;
 esac
 
 ai_usage tick
