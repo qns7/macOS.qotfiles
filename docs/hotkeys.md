@@ -177,7 +177,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl - d` |  | `mouse_dock` — replaces "forward delete" |
 | `ctrl + alt - d` |  | `pgrep -fl "DeepL.app" >/dev/null && open_or_focus ~/Applications/De…` |
 | `ctrl + alt + cmd - d` |  | `open_folder ~/Downloads` |
-| `ctrl - f` |  | `open_or_focus "Firefox"; sleep 0.07; still_focused Firefox \|\| { mou…` — replaces "character forward" |
+| `ctrl - f` |  | `k=$(mouse_guard keys 2>/dev/null); open_or_focus "Firefox"; sleep 0…` — replaces "character forward" |
 | `ctrl + cmd - f` | in TV | `skhd -k "fn - f"` |
 | `ctrl + cmd - f` | elsewhere | *passes through* |
 | `ctrl + alt - f` |  | `open_or_focus "Freeform"` |

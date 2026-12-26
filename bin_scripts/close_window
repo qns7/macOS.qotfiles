@@ -27,6 +27,7 @@ START_DISPLAY=$(yabai -m query --displays --display 2>/dev/null | jq -r '.index 
 mouse_anchor
 
 skhd -k "cmd - w"
+key_anchor   # ignore our own synthetic cmd - w; keep MOUSE_ANCHOR from before it
 
 front_window_gone() {
     [[ $(yabai -m query --windows --window "$FRONT_WINDOW_ID" 2>/dev/null | jq -r '."is-visible"') != true ]]

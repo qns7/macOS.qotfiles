@@ -18,8 +18,7 @@
 source "$HOME/.config/lib/common.sh"
 mouse_anchor
 
-ANCHOR_PREFIX=""
-[[ "${MOUSE_ANCHOR:-}" =~ ^-?[0-9]+,-?[0-9]+$ ]] && ANCHOR_PREFIX="MOUSE_ANCHOR=$MOUSE_ANCHOR "
+ANCHOR_PREFIX=$(anchor_env_prefix)
 
 yabai -m signal --remove finder_open_once 2> /dev/null   # one left from an interrupted run
 # shellcheck disable=SC2016  # $YABAI_WINDOW_ID is filled in by yabai when the signal fires

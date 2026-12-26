@@ -132,6 +132,9 @@ focus_window() {
         yabai -m space --focus "$space" 2>/dev/null
         wait_until space_is_current "$space"
         sleep 0.05
+        # User already switched away via mouse or keyboard (e.g. cmd+tab / alt+tab):
+        # skip forcing focus and centring back to this window.
+        mouse_idle || return 0
     fi
 
     yabai -m window --focus "$id" 2>/dev/null
@@ -158,8 +161,8 @@ focus_window() {
         if (( centered )) && is_ready "$id"; then
             exit 0
         fi
-        # User already moved the mouse (which may itself have shifted focus via
-        # focus_follows_mouse): don't pull focus or cursor back.
+        # User already moved the mouse or pressed a key (e.g. cmd+tab / alt+tab):
+        # don't pull focus or cursor back.
         mouse_idle || exit 0
         if ! is_ready "$id"; then
             yabai -m window --focus "$id" 2>/dev/null
@@ -197,8 +200,10 @@ is_menu_bar_app() {
     [[ "$(app_type)" == *'"UIElement"'* ]]
 }
 arm_open_watched() {
-    local anchor_prefix=""
-    [[ "${MOUSE_ANCHOR:-}" =~ ^-?[0-9]+,-?[0-9]+$ ]] && anchor_prefix="MOUSE_ANCHOR=$MOUSE_ANCHOR "
+    local anchor_prefix guard_args=""
+    anchor_prefix=$(anchor_env_prefix)
+    [[ "${MOUSE_ANCHOR:-}" =~ ^-?[0-9]+,-?[0-9]+$ ]] && guard_args+="--anchor $MOUSE_ANCHOR "
+    [[ "${KEY_ANCHOR:-}" =~ ^[0-9]+$ ]] && guard_args+="--key-anchor $KEY_ANCHOR "
     yabai -m signal --remove "open_or_focus_once" 2>/dev/null
     echo $$ > "$ONCE_OWNER"
     # shellcheck disable=SC2016  # $YABAI_WINDOW_ID is filled in by yabai when the signal fires
@@ -208,8 +213,10 @@ arm_open_watched() {
         label="open_or_focus_once" \
         action='yabai -m signal --remove open_or_focus_once; \
                 sleep 0.1; \
-                yabai -m window --focus $YABAI_WINDOW_ID; \
-                '"${anchor_prefix}"'$HOME/bin/cliclick_focus $YABAI_WINDOW_ID'
+                if [ ! -x "$HOME/bin/mouse_guard" ] || "$HOME/bin/mouse_guard" ok '"${guard_args}"'--threshold '"$MOUSE_MOVE_THRESHOLD"'; then \
+                    yabai -m window --focus $YABAI_WINDOW_ID; \
+                    '"${anchor_prefix}"'$HOME/bin/cliclick_focus $YABAI_WINDOW_ID; \
+                fi'
     # app not found: don't leave the signal waiting for the next window
     if ! open -a "$APP"; then
         yabai -m signal --remove "open_or_focus_once" 2>/dev/null
@@ -255,6 +262,7 @@ focus_no_ax_window() {
         yabai -m space --focus "$space" 2>/dev/null
         wait_until space_is_current "$space"
         sleep 0.05
+        mouse_idle || return 0
     fi
 
     if is_regular_app; then
@@ -287,6 +295,9 @@ focus_no_ax_window() {
 if [[ -n "$COLD_START" ]] && ! pgrep "$APP" > /dev/null; then
     open -a "$APP"
     sleep "$COLD_START"
+    # User already moved mouse or pressed a key (e.g. cmd+tab) while waiting:
+    # let them stay where they are instead of pulling focus/mouse back.
+    mouse_idle || exit 0
 fi
 
 # ── find a window of the app ────────────────────────────────────────────────

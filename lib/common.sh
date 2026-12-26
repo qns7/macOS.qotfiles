@@ -154,10 +154,11 @@ display_center() {
 # of or above the main one) from being read as a relative move.
 cliclick_at() { cliclick "$1:=${2%,*},=${2#*,}"; }
 
-# ── mouse guard (suppress automatic centring when the user moved the mouse) ──
+# ── input guard (suppress automatic centring/focus on user mouse or key input) ─
 # Distance threshold in screen points from the anchor taken when a hotkey or
 # script started: small bumps / trackball desk vibration (1–5 px) are ignored;
-# intentional moves (30–300+ px) suppress automatic centring.
+# intentional moves (30–300+ px), held buttons, or any new hardware keyDown
+# (e.g. cmd+tab / alt+tab) suppress automatic centring and delayed focus pulls.
 MOUSE_MOVE_THRESHOLD=20
 
 # mouse_pos — current cursor position "x,y" (~3 ms via mouse_guard, fallback cliclick).
@@ -169,20 +170,62 @@ mouse_pos() {
     fi
 }
 
-# mouse_anchor [x,y] — snapshot and export MOUSE_ANCHOR (default: current cursor
-# position). Call at the start of a script that auto-centres later, and again
-# right after any intentional cursor warp it performs itself.
+# key_count — current HID keyDown counter (~3 ms via mouse_guard; empty if unavailable).
+key_count() {
+    if command -v mouse_guard >/dev/null 2>&1; then
+        mouse_guard keys
+    fi
+}
+
+# key_anchor [count] — snapshot and export KEY_ANCHOR (default: current HID
+# keyDown counter). Call right after a script sends a synthetic key itself
+# (skhd -k) so its own keypress never suppresses the follow-up centring.
+key_anchor() {
+    KEY_ANCHOR="${1:-$(key_count)}"
+    export KEY_ANCHOR
+}
+
+# mouse_anchor [x,y] — snapshot and export MOUSE_ANCHOR (cursor position) and
+# KEY_ANCHOR (HID keyDown count) in one mouse_guard call. Call at the start of
+# a script that auto-centres later, and again right after any intentional cursor
+# warp it performs itself. When an explicit x,y is passed, preserves an existing
+# KEY_ANCHOR so earlier keyboard input still suppresses.
 mouse_anchor() {
-    MOUSE_ANCHOR="${1:-$(mouse_pos)}"
-    export MOUSE_ANCHOR
+    if [[ -n "${1:-}" ]]; then
+        MOUSE_ANCHOR="$1"
+        [[ -n "${KEY_ANCHOR:-}" ]] || KEY_ANCHOR=$(key_count)
+    elif command -v mouse_guard >/dev/null 2>&1; then
+        local state
+        state=$(mouse_guard state)
+        if [[ "$state" == *" "* ]]; then
+            MOUSE_ANCHOR="${state%% *}"
+            KEY_ANCHOR="${state#* }"
+        else
+            MOUSE_ANCHOR="$state"
+        fi
+    else
+        MOUSE_ANCHOR=$(cliclick p: | tr -d '[:space:]')
+    fi
+    export MOUSE_ANCHOR KEY_ANCHOR
+}
+
+# anchor_env_prefix — validated "MOUSE_ANCHOR=... KEY_ANCHOR=... " string for
+# embedding into one-shot yabai signal actions.
+anchor_env_prefix() {
+    local p=""
+    [[ "${MOUSE_ANCHOR:-}" =~ ^-?[0-9]+,-?[0-9]+$ ]] && p+="MOUSE_ANCHOR=$MOUSE_ANCHOR "
+    [[ "${KEY_ANCHOR:-}" =~ ^[0-9]+$ ]] && p+="KEY_ANCHOR=$KEY_ANCHOR "
+    printf '%s' "$p"
 }
 
 # mouse_idle — true (0) if the user has NOT moved the mouse ≥ MOUSE_MOVE_THRESHOLD
-# since MOUSE_ANCHOR and is not holding a mouse button (when MOUSE_ANCHOR is unset,
-# falls back to macOS HID timers via mouse_guard).
+# since MOUSE_ANCHOR, has NOT pressed a new key since KEY_ANCHOR, and is not
+# holding a mouse button (when anchors are unset, falls back to HID timers).
 mouse_idle() {
     if command -v mouse_guard >/dev/null 2>&1; then
-        mouse_guard ok ${MOUSE_ANCHOR:+--anchor "$MOUSE_ANCHOR"} --threshold "$MOUSE_MOVE_THRESHOLD"
+        mouse_guard ok ${MOUSE_ANCHOR:+--anchor "$MOUSE_ANCHOR"} \
+            ${KEY_ANCHOR:+--key-anchor "$KEY_ANCHOR"} \
+            --threshold "$MOUSE_MOVE_THRESHOLD"
         return $?
     fi
     # Fallback without Command Line Tools / mouse_guard: check anchor distance via cliclick.
@@ -195,13 +238,14 @@ mouse_idle() {
     (( dx * dx + dy * dy < MOUSE_MOVE_THRESHOLD * MOUSE_MOVE_THRESHOLD ))
 }
 
-# mouse_move_if_idle <x,y> — atomically check mouse_idle and move the cursor to
-# x,y (~3 ms via mouse_guard, fallback cliclick). Returns 0 if moved, 1 if
-# suppressed. Updates MOUSE_ANCHOR when it moves.
+# mouse_move_if_idle <x,y> — atomically check mouse_idle (pointer, buttons,
+# keyboard) and move the cursor to x,y (~3 ms via mouse_guard, fallback
+# cliclick). Returns 0 if moved, 1 if suppressed. Updates MOUSE_ANCHOR on move.
 mouse_move_if_idle() {
     local pos=$1
     if command -v mouse_guard >/dev/null 2>&1; then
         mouse_guard move --if-ok ${MOUSE_ANCHOR:+--anchor "$MOUSE_ANCHOR"} \
+            ${KEY_ANCHOR:+--key-anchor "$KEY_ANCHOR"} \
             --threshold "$MOUSE_MOVE_THRESHOLD" "$pos" || return 1
     else
         mouse_idle || return 1

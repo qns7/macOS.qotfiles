@@ -1,14 +1,40 @@
 #!/bin/bash
 # fake mouse_guard: shares the fake mouse in .mouse.sh (MOUSE_POS,
-# MOUSE_USER_MOVE) plus MOUSE_BUTTON_DOWN=1 and MOUSE_HID_MOVED=1.
+# MOUSE_USER_MOVE) plus MOUSE_BUTTON_DOWN=1, MOUSE_HID_MOVED=1,
+# MOUSE_KEY_COUNT=<n> (direct count), and MOUSE_USER_KEY=<N> (bumps key count
+# from 100 to 101 on the Nth key read).
 source "$(dirname "$0")/.mouse.sh"
+
+KEYS_FILE="$LOG.keys"
+KREADS_FILE="$LOG.kreads"
+
+user_keys() {
+    [[ -n "${MOUSE_USER_KEY:-}" ]] || return 0
+    local n
+    n=$(( $(cat "$KREADS_FILE" 2>/dev/null || echo 0) + 1 ))
+    echo "$n" > "$KREADS_FILE"
+    [[ $n == "$MOUSE_USER_KEY" ]] && echo 101 > "$KEYS_FILE"
+    return 0
+}
+
+key_count_now() {
+    if [[ -s "$KEYS_FILE" ]]; then
+        cat "$KEYS_FILE"
+    else
+        echo "${MOUSE_KEY_COUNT:-100}"
+    fi
+}
 
 sub=${1:-}
 shift || true
 
 check_ok() {
-    local anchor=$1 threshold=$2 cur cx cy ax ay dx dy
+    local anchor=$1 key_anchor=$2 threshold=$3 cur cx cy ax ay dx dy
     [[ "${MOUSE_BUTTON_DOWN:-0}" == 1 ]] && return 1
+    if [[ -n "$key_anchor" && "$key_anchor" =~ ^[0-9]+$ ]]; then
+        user_keys
+        [[ "$(key_count_now)" != "$key_anchor" ]] && return 1
+    fi
     if [[ -n "$anchor" && "$anchor" == *,* ]]; then
         user_moves
         cur=$(mouse_pos)
@@ -29,11 +55,25 @@ case "$sub" in
         mouse_pos
         exit 0
         ;;
+    keys)
+        echo "mouse_guard keys" >> "$LOG"
+        user_keys
+        key_count_now
+        exit 0
+        ;;
+    state)
+        echo "mouse_guard state" >> "$LOG"
+        user_moves
+        user_keys
+        echo "$(mouse_pos) $(key_count_now)"
+        exit 0
+        ;;
     ok|move)
-        anchor="" threshold=20 if_ok=0 buttons_only=0 target=""
+        anchor="" key_anchor="" threshold=20 if_ok=0 buttons_only=0 target=""
         while (( $# > 0 )); do
             case "$1" in
                 --anchor)       anchor=${2:-}; shift 2 ;;
+                --key-anchor)   key_anchor=${2:-}; shift 2 ;;
                 --threshold)    threshold=${2:-20}; shift 2 ;;
                 --if-ok)        if_ok=1; shift ;;
                 --buttons-only) buttons_only=1; shift ;;
@@ -46,11 +86,11 @@ case "$sub" in
                 [[ "${MOUSE_BUTTON_DOWN:-0}" == 1 ]] && exit 1
                 exit 0
             fi
-            echo "mouse_guard ok${anchor:+ --anchor $anchor} --threshold $threshold" >> "$LOG"
-            check_ok "$anchor" "$threshold"
+            echo "mouse_guard ok${anchor:+ --anchor $anchor}${key_anchor:+ --key-anchor $key_anchor} --threshold $threshold" >> "$LOG"
+            check_ok "$anchor" "$key_anchor" "$threshold"
             exit $?
         fi
-        if (( if_ok )) && ! check_ok "$anchor" "$threshold"; then
+        if (( if_ok )) && ! check_ok "$anchor" "$key_anchor" "$threshold"; then
             echo "mouse_guard suppressed $target" >> "$LOG"
             exit 1
         fi

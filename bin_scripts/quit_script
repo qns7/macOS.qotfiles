@@ -54,6 +54,7 @@ case "$CURRENT_APP_ALT" in
         # --one (ctrl + alt - q) quits only the frontmost instance.
         if (( QUIT_ONE )); then
             skhd -k "cmd - q"
+            key_anchor
         else
             FRONT_PID=$(jq -r '.pid // empty' <<< "$FRONT_WINDOW")
             [[ -n "$FRONT_PID" ]] && chatgpt_save_active "$(chatgpt_pid_profile "$FRONT_PID")"
@@ -64,6 +65,7 @@ case "$CURRENT_APP_ALT" in
         ;;
     "Finder")                                # close the window, Finder stays
         skhd -k "cmd - w"
+        key_anchor
         ;;
     "LogiTune")
         sketchybar --set logi icon.color="$COLOR_DIM"
@@ -125,6 +127,7 @@ case "$CURRENT_APP_ALT" in
             killall Resolve
         else
             skhd -k "cmd - q"
+            key_anchor
         fi
         ;;
 esac

@@ -260,6 +260,7 @@ if [[ "$ACTION" == "status" ]]; then
 fi
 
 # ── lock (prevent double-trigger races) ──────────────────────────────────────
+mouse_anchor
 if ! mkdir "$LOCK" 2>/dev/null; then
     sleep 0.15
     lock_pid=$(cat "$LOCK/pid" 2>/dev/null || true)
@@ -384,6 +385,7 @@ focus_window_id() {
         yabai -m space --focus "$space" 2>/dev/null
         wait_until space_is_current "$space"
         sleep 0.05
+        mouse_idle || return 0
     fi
 
     yabai -m window --focus "$id" 2>/dev/null
@@ -414,6 +416,7 @@ focus_no_ax_window() {
         yabai -m space --focus "$space" 2>/dev/null
         wait_until space_is_current "$space"
         sleep 0.05
+        mouse_idle || return 0
     fi
 
     activate_pid "$pid"
@@ -425,7 +428,7 @@ focus_no_ax_window() {
         pos=$(display_center "$display")
     fi
     [[ -z "$pos" ]] && pos=$(display_center "${display:-}")
-    [[ -n "$pos" ]] && cliclick_at m "$pos"
+    [[ -n "$pos" ]] && { mouse_move_if_idle "$pos" || true; }
 }
 
 # find_pid_window <pid> — print the best window id (AX-accessible, non-minimized)
@@ -618,7 +621,7 @@ launch_profile() {
     LAUNCHED_WID=""
     if poll 60 0.25 target_window_ready "$profile"; then
         yabai -m window "$LAUNCHED_WID" --grid 1:1:0:0:1:1 2>/dev/null || true
-        focus_window_id "$LAUNCHED_WID" || true
+        mouse_idle && focus_window_id "$LAUNCHED_WID" || true
     fi
     HUD_DONE=1
 }
@@ -648,7 +651,7 @@ launch_all_profiles() {
             yabai -m window "$wid" --grid 1:1:0:0:1:1 2>/dev/null || true
         done
         [[ -n "$LAUNCHED_WID" ]] && yabai -m window "$LAUNCHED_WID" --grid 1:1:0:0:1:1 2>/dev/null || true
-        [[ -n "$LAUNCHED_WID" ]] && focus_window_id "$LAUNCHED_WID" || true
+        [[ -n "$LAUNCHED_WID" ]] && mouse_idle && focus_window_id "$LAUNCHED_WID" || true
     else
         detect_instances
         for p in $o1 $o2; do
@@ -658,7 +661,7 @@ launch_all_profiles() {
         done
         if target_window_ready "$active"; then
             yabai -m window "$LAUNCHED_WID" --grid 1:1:0:0:1:1 2>/dev/null || true
-            focus_window_id "$LAUNCHED_WID" || true
+            mouse_idle && focus_window_id "$LAUNCHED_WID" || true
         fi
     fi
     HUD_DONE=1
@@ -685,7 +688,7 @@ switch_to_profile() {
             LAUNCHED_WID=""
             if poll 60 0.25 target_window_ready "$target"; then
                 yabai -m window "$LAUNCHED_WID" --grid 1:1:0:0:1:1 2>/dev/null || true
-                focus_window_id "$LAUNCHED_WID" || true
+                mouse_idle && focus_window_id "$LAUNCHED_WID" || true
             fi
             HUD_DONE=1
         else
@@ -797,10 +800,10 @@ case "$ACTION" in
                         yabai -m window "$wid" --grid 1:1:0:0:1:1 2>/dev/null || true
                     done
                     [[ -n "$LAUNCHED_WID" ]] && yabai -m window "$LAUNCHED_WID" --grid 1:1:0:0:1:1 2>/dev/null || true
-                    [[ -n "$LAUNCHED_WID" ]] && focus_window_id "$LAUNCHED_WID" || true
+                    [[ -n "$LAUNCHED_WID" ]] && mouse_idle && focus_window_id "$LAUNCHED_WID" || true
                 elif target_window_ready "${stopped[0]}"; then
                     yabai -m window "$LAUNCHED_WID" --grid 1:1:0:0:1:1 2>/dev/null || true
-                    focus_window_id "$LAUNCHED_WID" || true
+                    mouse_idle && focus_window_id "$LAUNCHED_WID" || true
                 fi
                 HUD_DONE=1
             fi

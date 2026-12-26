@@ -41,7 +41,9 @@ bin_scripts/cliclick_focus base MOUSE_ANCHOR=400,300 MOUSE_POS=410,310 EXPECT='^
 bin_scripts/cliclick_focus base MOUSE_ANCHOR=400,300 MOUSE_POS=500,300 EXPECT='^mouse_guard suppressed 1280,720$' NOT='^mouse_guard move ' EXPECT='^mouse at 500,300 \(not moved\)$' EXPECT='^exit 0$'
 bin_scripts/cliclick_focus base MOUSE_POS=400,300 MOUSE_BUTTON_DOWN=1 EXPECT='^mouse_guard suppressed 1280,720$' NOT='^mouse_guard move ' EXPECT='^mouse at 400,300 \(not moved\)$' EXPECT='^exit 0$'
 bin_scripts/cliclick_focus base MOUSE_POS=400,300 MOUSE_HID_MOVED=1 EXPECT='^mouse_guard suppressed 1280,720$' NOT='^mouse_guard move ' EXPECT='^mouse at 400,300 \(not moved\)$' EXPECT='^exit 0$'
-bin_scripts/cliclick_focus base ARGS='--force 806' MOUSE_ANCHOR=400,300 MOUSE_POS=500,300 MOUSE_BUTTON_DOWN=1 EXPECT='^mouse_guard move 3460,603$' EXPECT='^mouse at 3460,603$'
+# mouse_guard keyDown guard: any new key (e.g. cmd+tab / alt+tab) suppresses automatic centring; --force still centres
+bin_scripts/cliclick_focus base MOUSE_ANCHOR=400,300 MOUSE_POS=400,300 KEY_ANCHOR=100 MOUSE_KEY_COUNT=101 EXPECT='^mouse_guard suppressed 1280,720$' NOT='^mouse_guard move ' EXPECT='^mouse at 400,300 \(not moved\)$' EXPECT='^exit 0$'
+bin_scripts/cliclick_focus base ARGS='--force 806' MOUSE_ANCHOR=400,300 MOUSE_POS=500,300 MOUSE_BUTTON_DOWN=1 KEY_ANCHOR=100 MOUSE_KEY_COUNT=101 EXPECT='^mouse_guard move 3460,603$' EXPECT='^mouse at 3460,603$'
 # still_focused: guards delayed post-open skhd follow-ups (matches focused app + no button held; aborts on wrong app, lsappinfo mismatch, button held, or empty space)
 bin_scripts/still_focused base ARGS=Firefox EXPECT='^exit 0$'
 bin_scripts/still_focused base ARGS=Finder EXPECT='^exit 1$'
@@ -109,6 +111,13 @@ bin_scripts/open_or_focus noax ARGS=WhatsApp LSAPPINFO_TYPE=UIElement MOUSE_POS=
 bin_scripts/open_or_focus base ARGS=Firefox LSAPPINFO_FRONT_PID=99999 EXPECT='^open -a Firefox$' EXPECT='^yabai -m window --focus 503$' EXPECT='^cliclick_focus 503$'
 # mouse_guard: user moves mouse right after pressing app hotkey → centring suppressed (and +0.3 s retry doesn't yank either)
 bin_scripts/open_or_focus base ARGS=Firefox LSAPPINFO_FRONT_PID=99999 MOUSE_POS=400,300 MOUSE_USER_MOVE=2:100,100 NOT='^cliclick_focus 503$' EXPECT='^mouse at 100,100$'
+# mouse_guard keyDown: user presses cmd+tab / alt+tab during cross-space switch or cold-start → aborts focus and centring
+bin_scripts/open_or_focus otherspace ARGS=ChatGPT MOUSE_POS=400,300 MOUSE_USER_KEY=2 EXPECT='^yabai -m space --focus 2$' NOT='^yabai -m window --focus 279$' NOT='^cliclick_focus' EXPECT='^mouse at 400,300 \(not moved\)$'
+bin_scripts/open_or_focus base ARGS=Firefox LSAPPINFO_FRONT_PID=99999 MOUSE_POS=400,300 MOUSE_USER_KEY=2 NOT='^cliclick_focus 503$' EXPECT='^mouse at 400,300 \(not moved\)$'
+bin_scripts/open_or_focus empty ARGS='--cold-start 1 Pages' IS_RUNNING=false MOUSE_POS=400,300 MOUSE_USER_KEY=2 EXPECT='^open -a Pages$' NOT='label=open_or_focus_once' NOT='^cliclick_focus' EXPECT='^mouse at 400,300 \(not moved\)$'
+# mouse_guard keyDown: auto-centring scripts (win_grid, close_window) suppress centring on new keypress, while close_window re-anchors after its own skhd -k
+bin_scripts/win_grid base ARGS=left MOUSE_POS=400,300 MOUSE_USER_KEY=2 EXPECT='^cliclick_focus \(suppressed\)$' EXPECT='^mouse at 400,300 \(not moved\)$'
+bin_scripts/close_window base YABAI_AFTER='cmd - w' YABAI_GONE=503 YABAI_FOCUS=705 MOUSE_POS=400,300 MOUSE_USER_KEY=3 NOT='^cliclick_focus' EXPECT='^mouse at 400,300 \(not moved\)$'
 # mouse_guard: noax path respects user mouse move during the 0.15 s raise wait
 bin_scripts/open_or_focus noax ARGS=Claude MOUSE_POS=3460,603 MOUSE_USER_MOVE=2:100,100 EXPECT='^mouse_guard suppressed 1280,720$' NOT='^mouse_guard move ' EXPECT='^mouse at 100,100$'
 # mouse_guard: move_current_window_to_display suppresses both centres if moved early, or only the 2nd if moved during sleep 0.21
@@ -150,6 +159,7 @@ bin_scripts/chatgpt_switch chatgpt ARGS=tertiary PS_LINES='2797 1 /Applications/
 bin_scripts/chatgpt_switch chatgpt PS_LINES='2797 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT' EXPECT='^display_watcher --hud switching ChatGPT · secondary --hud-done ChatGPT · secondary --hud-dim 0\.73 --hud-current-space --hud-timeout 30 --hud-display BD0F0441-710F-46A8-8E7F-6DD95CA85A78$' EXPECT='^open -n --env CODEX_HOME=.* --env CODEX_ELECTRON_USER_DATA_PATH=.* /Applications/ChatGPT\.app --args --user-data-dir='
 # chatgpt_switch focus (ctrl - 1): both running with default primary active → focuses primary window 279; only secondary running → focuses 280; neither running → cold-starts all 3 in concurrent mode (or only primary in single mode)
 bin_scripts/chatgpt_switch chatgpt ARGS=focus PS_LINES='2797 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT\n2808 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT --user-data-dir=@SECONDARY_UD@' EXPECT='^cliclick_focus 279$' NOT='^open '
+bin_scripts/chatgpt_switch chatgpt ARGS=focus MOUSE_POS=400,300 MOUSE_USER_KEY=2 PS_LINES='2797 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT\n2808 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT --user-data-dir=@SECONDARY_UD@' EXPECT='^cliclick_focus 279 \(suppressed\)$' EXPECT='^mouse at 400,300 \(not moved\)$'
 bin_scripts/chatgpt_switch chatgpt ARGS=focus PS_LINES='2808 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT --user-data-dir=@SECONDARY_UD@' EXPECT='^yabai -m space --focus 2$' EXPECT='^yabai -m window --focus 280$' NOT='^open '
 bin_scripts/chatgpt_switch empty ARGS=focus EXPECT='^open -n --env CODEX_HOME=.*codex-secondary .*--user-data-dir=.*secondary/user-data$' EXPECT='^open -n --env CODEX_HOME=.*codex-tertiary .*--user-data-dir=.*tertiary/user-data$' EXPECT='^open -n /Applications/ChatGPT\.app$' EXPECT='^display_watcher --hud starting ChatGPT · primary \+ secondary \+ tertiary --hud-done ChatGPT · primary \+ secondary \+ tertiary --hud-dim 0\.73 --hud-current-space --hud-timeout 30 '
 bin_scripts/chatgpt_switch empty ARGS=focus CHATGPT_SWITCH_MODE=single EXPECT='^open -a /Applications/ChatGPT\.app$' EXPECT='^display_watcher --hud switching ChatGPT · primary ' NOT='--user-data-dir='

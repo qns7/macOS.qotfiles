@@ -85,8 +85,8 @@ ctrl - d : mouse_dock   # replaces "forward delete"
     ctrl + alt - d : pgrep -fl "DeepL.app" >/dev/null && open_or_focus ~/Applications/DeepL.app || (open_or_focus ~/Applications/DeepL.app && sleep 0.73 && still_focused DeepL && { yabai -m window --move abs:0:0; sleep 0.1; yabai -m window --resize abs:1737:1073; sleep 0.1; skhd -k "fn + ctrl - c"; sleep 0.73; ~/bin/cliclick_focus && sleep 0.37 && still_focused DeepL && skhd -k "cmd - r"; })
     ctrl + alt + cmd - d :  open_folder ~/Downloads
 
-# Firefox twice: the first call doesn't always get the window to the front (skip the 2nd if already focused or mouse moved)
-ctrl - f : open_or_focus "Firefox"; sleep 0.07; still_focused Firefox || { mouse_guard ok && open_or_focus "Firefox"; }   # replaces "character forward"
+# Firefox twice: the first call doesn't always get the window to the front (skip the 2nd if already focused, mouse moved, or a key was pressed)
+ctrl - f : k=$(mouse_guard keys 2>/dev/null); open_or_focus "Firefox"; sleep 0.07; still_focused Firefox || { mouse_guard ok ${k:+--key-anchor "$k"} && open_or_focus "Firefox"; }   # replaces "character forward"
     ctrl + cmd - f [   # in TV: fn - f; elsewhere macOS native fullscreen
         "TV" : skhd -k "fn - f"
         * ~

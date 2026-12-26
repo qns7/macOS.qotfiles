@@ -13,6 +13,7 @@ source "$HOME/.config/lib/common.sh"
 mouse_anchor
 
 skhd -k "hyper - d"
+key_anchor
 sleep 0.37
 # shellcheck disable=SC2015  # intended: also click the desktop if yabai --focus fails
 yabai -m window --focus mouse && cliclick_focus || { mouse_idle && cliclick_at c "$(display_center)"; }

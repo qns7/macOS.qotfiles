@@ -14,6 +14,7 @@ fi
 
 if (( ! force )); then
     if ! "$(dirname "$0")/mouse_guard" ok ${MOUSE_ANCHOR:+--anchor "$MOUSE_ANCHOR"} \
+            ${KEY_ANCHOR:+--key-anchor "$KEY_ANCHOR"} \
             --threshold "${MOUSE_MOVE_THRESHOLD:-20}"; then
         echo "cliclick_focus${raw_args:+ $raw_args} (suppressed)" >> "$LOG"
         exit 0

@@ -9,9 +9,10 @@
 #
 # Unless --force is passed (manual centring hotkeys: ctrl - <, rcmd - n),
 # automatic centring is suppressed if the user already moved the mouse since
-# MOUSE_ANCHOR (or is holding a mouse button, or — without an anchor — moved
-# the HID pointer more recently than the last key/click). Suppressed calls
-# exit 0 so caller && / || chains keep working.
+# MOUSE_ANCHOR, pressed a new key since KEY_ANCHOR (e.g. cmd+tab / alt+tab),
+# or is holding a mouse button (or — without an anchor — moved the HID pointer
+# more recently than the last key/click). Suppressed calls exit 0 so caller
+# && / || chains keep working.
 #
 # Finder's Quick Look panel (space bar preview) is reported by yabai with a
 # 0×0 frame at 0,0, which sent the mouse to the top-left corner. Such a
