@@ -9,7 +9,7 @@
 # Commands:
 #   ai_usage tick [--force-bar]     fast bar update (~10 ms); triggers async
 #                                   quota refresh if cache is stale (> 5 min)
-#   ai_usage fetch [--force] [--no-bar]
+#   ai_usage fetch [--force|--force-quota] [--no-bar]
 #                                   parallel quota fetch for all 5 accounts
 #   ai_usage render [--force]       redraw bar items + open ai_panel from cache
 #   ai_usage hook <claude|agy> <working|waiting|idle>
@@ -24,6 +24,7 @@
 from __future__ import annotations
 
 import concurrent.futures
+import contextlib
 import datetime
 import fcntl
 import glob
@@ -1067,7 +1068,29 @@ def fetch_agy() -> dict[str, Any]:
         return {"ok": False, "error": str(exc), "observed_at": now}
 
 
-def fetch_all(force: bool = False, update_bar: bool = True) -> dict[str, Any]:
+def should_fetch_agent_quota(
+    prev: dict[str, Any] | None,
+    now: float,
+    force: bool = False,
+    force_quota: bool = False,
+) -> bool:
+    """Return True if this agent should be queried in fetch_all().
+    force=True queries every agent (including unsubscribed backoff).
+    force_quota=True refreshes active accounts while still respecting NO_SUB_TTL.
+    """
+    if force:
+        return True
+    if (
+        isinstance(prev, dict)
+        and is_no_sub(prev)
+        and prev.get("observed_at")
+        and (now - float(prev["observed_at"])) < NO_SUB_TTL
+    ):
+        return False
+    return True
+
+
+def fetch_all(force: bool = False, update_bar: bool = True, force_quota: bool = False) -> dict[str, Any]:
     ensure_cache_dir()
     lock_fd = open(LOCK_FILE, "w", encoding="utf-8")
     try:
@@ -1080,7 +1103,11 @@ def fetch_all(force: bool = False, update_bar: bool = True) -> dict[str, Any]:
         existing = read_json(USAGE_FILE, {}) or {}
         existing_storage = read_json(STORAGE_FILE, {}) or {}
         now = time.time()
-        quota_fresh = not force and existing.get("fetched_at") and (now - float(existing["fetched_at"])) < CACHE_TTL
+        quota_fresh = (
+            not (force or force_quota)
+            and existing.get("fetched_at")
+            and (now - float(existing["fetched_at"])) < CACHE_TTL
+        )
         want_storage = force or needs_storage_refresh(existing_storage, STORAGE_TTL, now)
         if quota_fresh and not want_storage:
             return existing
@@ -1099,14 +1126,7 @@ def fetch_all(force: bool = False, update_bar: bool = True) -> dict[str, Any]:
         if not quota_fresh:
             for key in active_agents:
                 prev = old_agents.get(key) if isinstance(old_agents, dict) else None
-                # Back off unsubscribed / signed-out accounts to 30 min unless --force
-                if (
-                    not force
-                    and isinstance(prev, dict)
-                    and is_no_sub(prev)
-                    and prev.get("observed_at")
-                    and (now - float(prev["observed_at"])) < NO_SUB_TTL
-                ):
+                if not should_fetch_agent_quota(prev, now, force=force, force_quota=force_quota):
                     continue
                 to_run[key] = fetchers[key]
 
@@ -1156,35 +1176,40 @@ def fetch_all(force: bool = False, update_bar: bool = True) -> dict[str, Any]:
 
 
 # ── Local process & live activity detection (fast path, ~5-15 ms) ────────────
-def detect_running_state() -> tuple[dict[str, bool], dict[str, set[str]]]:
+def _exe_matches(args: str, exe: str) -> bool:
+    return args == exe or args.startswith(exe + " ")
+
+
+def parse_ps_running_state(
+    ps_output: str,
+    my_pid: str = "",
+    sec_user_data: str | None = None,
+    tert_user_data: str | None = None,
+) -> tuple[dict[str, bool], dict[str, set[str]]]:
     running = {k: False for k in ALL_AGENTS}
     codex_pids: dict[str, set[str]] = {p: set() for p in CODEX_PROFILES}
-    try:
-        out = subprocess.run(
-            ["ps", "-axo", "pid=,args="],
-            capture_output=True,
-            text=True,
-            timeout=3,
-            check=False,
-        ).stdout
-    except OSError:
-        return running, codex_pids
+    sec_flag = f"--user-data-dir={SECONDARY_USER_DATA if sec_user_data is None else sec_user_data}"
+    tert_flag = f"--user-data-dir={TERTIARY_USER_DATA if tert_user_data is None else tert_user_data}"
 
-    my_pid = str(os.getpid())
-    sec_flag = f"--user-data-dir={SECONDARY_USER_DATA}"
-    tert_flag = f"--user-data-dir={TERTIARY_USER_DATA}"
-    for raw in out.splitlines():
-        line = raw.strip()
-        if not line:
+    claude_exe = "/Applications/Claude.app/Contents/MacOS/Claude"
+    chatgpt_exe = "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT"
+    agy_exe = "/Applications/Antigravity.app/Contents/MacOS/Antigravity"
+
+    rows: list[tuple[str, str, str]] = []
+    children_by_ppid: dict[str, list[str]] = {}
+    for raw in ps_output.splitlines():
+        parts = raw.strip().split(None, 2)
+        if len(parts) < 3:
             continue
-        parts = line.split(None, 1)
-        if len(parts) < 2:
-            continue
-        pid, args = parts
+        pid, ppid, args = parts
         if pid == my_pid or "ai_usage" in args:
             continue
+        rows.append((pid, ppid, args))
+        children_by_ppid.setdefault(ppid, []).append(args)
+
+    for pid, _ppid, args in rows:
         # Claude Desktop or interactive Claude Code CLI (exclude our --print get_usage probe)
-        if "/Applications/Claude.app/Contents/MacOS/Claude" in args:
+        if _exe_matches(args, claude_exe):
             running["cl"] = True
         elif (
             args.startswith("/opt/homebrew/bin/claude")
@@ -1195,11 +1220,15 @@ def detect_running_state() -> tuple[dict[str, bool], dict[str, set[str]]]:
             running["cl"] = True
 
         # ChatGPT / Codex primary, secondary, or tertiary main app process
-        if "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT" in args:
-            if tert_flag in args:
+        if _exe_matches(args, chatgpt_exe):
+            combined = args
+            kids = children_by_ppid.get(pid)
+            if kids and tert_flag not in combined and sec_flag not in combined:
+                combined = combined + "\n" + "\n".join(kids)
+            if tert_flag in combined:
                 running["x3"] = True
                 codex_pids["tertiary"].add(pid)
-            elif sec_flag in args:
+            elif sec_flag in combined:
                 running["x2"] = True
                 codex_pids["secondary"].add(pid)
             else:
@@ -1207,7 +1236,7 @@ def detect_running_state() -> tuple[dict[str, bool], dict[str, set[str]]]:
                 codex_pids["primary"].add(pid)
 
         # Antigravity App or interactive agy CLI (exclude `agy usage`)
-        if "/Applications/Antigravity.app/Contents/MacOS/Antigravity" in args:
+        if _exe_matches(args, agy_exe):
             running["ag"] = True
         elif (
             args.startswith("/opt/homebrew/bin/agy")
@@ -1219,42 +1248,77 @@ def detect_running_state() -> tuple[dict[str, bool], dict[str, set[str]]]:
     return running, codex_pids
 
 
+def detect_running_state() -> tuple[dict[str, bool], dict[str, set[str]]]:
+    try:
+        out = subprocess.run(
+            ["ps", "-axo", "pid=,ppid=,args="],
+            capture_output=True,
+            text=True,
+            timeout=3,
+            check=False,
+        ).stdout
+    except OSError:
+        return {k: False for k in ALL_AGENTS}, {p: set() for p in CODEX_PROFILES}
+    return parse_ps_running_state(out, my_pid=str(os.getpid()))
+
+
 def detect_running_apps() -> dict[str, bool]:
     running, _pids = detect_running_state()
     return running
 
 
-def read_hook_activity(agent: str, is_open: bool, now: float) -> dict[str, Any]:
-    path = os.path.join(CACHE_DIR, f"hooks.{agent}.json")
-    data = read_json(path, {}) or {}
-    sessions = data.get("sessions") if isinstance(data, dict) else {}
-    if not isinstance(sessions, dict) or not sessions:
-        return {"state": "idle"}
+@contextlib.contextmanager
+def _hook_lock(agent: str):
+    """Serialize read-modify-write access to hooks.<agent>.json."""
+    ensure_cache_dir()
+    lock_path = os.path.join(CACHE_DIR, f"hooks.{agent}.lock")
+    fd = open(lock_path, "w", encoding="utf-8")
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        except OSError:
+            pass
+        fd.close()
 
+
+def read_hook_activity(agent: str, is_open: bool, now: float) -> dict[str, Any]:
     # If neither app nor CLI is running, stale hook entries are dead
     if not is_open:
         return {"state": "idle"}
 
+    path = os.path.join(CACHE_DIR, f"hooks.{agent}.json")
+    if not os.path.isfile(path):
+        return {"state": "idle"}
+
     active: list[dict[str, Any]] = []
-    dirty = False
-    kept: dict[str, Any] = {}
-    for sid, info in sessions.items():
-        if not isinstance(info, dict):
-            dirty = True
-            continue
-        st = info.get("state")
-        updated = float(info.get("updated_at") or info.get("started_at") or 0)
-        ttl = HOOK_WAIT_TTL if st == "waiting" else HOOK_WORK_TTL
-        if st in ("working", "waiting") and (now - updated) <= ttl:
-            kept[sid] = info
-            active.append(info)
-        else:
-            dirty = True
-    if dirty:
-        try:
-            atomic_write_json(path, {"sessions": kept})
-        except OSError:
-            pass
+    with _hook_lock(agent):
+        data = read_json(path, {}) or {}
+        sessions = data.get("sessions") if isinstance(data, dict) else {}
+        if not isinstance(sessions, dict) or not sessions:
+            return {"state": "idle"}
+
+        dirty = False
+        kept: dict[str, Any] = {}
+        for sid, info in sessions.items():
+            if not isinstance(info, dict):
+                dirty = True
+                continue
+            st = info.get("state")
+            updated = float(info.get("updated_at") or info.get("started_at") or 0)
+            ttl = HOOK_WAIT_TTL if st == "waiting" else HOOK_WORK_TTL
+            if st in ("working", "waiting") and (now - updated) <= ttl:
+                kept[sid] = info
+                active.append(info)
+            else:
+                dirty = True
+        if dirty:
+            try:
+                atomic_write_json(path, {"sessions": kept})
+            except OSError:
+                pass
     if not active:
         return {"state": "idle"}
 
@@ -1322,34 +1386,63 @@ def parse_codex_session_tail(lines: list[bytes], mtime: float, now: float) -> di
     return {"state": state, "started_at": started_at, "project": project, "has_lifecycle": has_lifecycle}
 
 
+def discover_recent_codex_rollouts(codex_home: str, now: float) -> list[tuple[float, str]]:
+    """Return recently modified Codex rollout files newest-first.
+    Checks today/yesterday's YYYY/MM/DD session dirs plus the latest threads in
+    state_5.sqlite so resumed multi-day threads (created >= 2 days ago) are caught.
+    """
+    raw_paths: list[str] = []
+    sess_dir = os.path.join(codex_home, "sessions")
+    if os.path.isdir(sess_dir):
+        dt_now = datetime.datetime.fromtimestamp(now)
+        for delta in (0, 1):
+            d = dt_now - datetime.timedelta(days=delta)
+            day_dir = os.path.join(sess_dir, f"{d.year:04d}", f"{d.month:02d}", f"{d.day:02d}")
+            if os.path.isdir(day_dir):
+                raw_paths.extend(glob.glob(os.path.join(day_dir, "*.jsonl")))
+
+    db_path = os.path.join(codex_home, "state_5.sqlite")
+    if os.path.isfile(db_path):
+        try:
+            con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=1)
+            for (rp,) in con.execute(
+                "SELECT rollout_path FROM threads "
+                "WHERE archived = 0 AND rollout_path IS NOT NULL AND rollout_path != '' "
+                "ORDER BY updated_at DESC LIMIT 5"
+            ).fetchall():
+                if isinstance(rp, str) and rp:
+                    raw_paths.append(rp)
+            con.close()
+        except sqlite3.Error:
+            pass
+
+    seen: set[str] = set()
+    candidates: list[tuple[float, str]] = []
+    for p in raw_paths:
+        real = os.path.realpath(p)
+        if real in seen:
+            continue
+        seen.add(real)
+        try:
+            mt = os.path.getmtime(p)
+            if (now - mt) <= 7200:
+                candidates.append((mt, p))
+        except OSError:
+            continue
+    candidates.sort(reverse=True)
+    return candidates
+
+
 def read_codex_activity(codex_home: str, is_open: bool, now: float) -> dict[str, Any]:
     if not is_open:
         return {"state": "idle"}
-    sess_dir = os.path.join(codex_home, "sessions")
-    if not os.path.isdir(sess_dir):
-        return {"state": "idle"}
-    # Only walk today's and yesterday's YYYY/MM/DD folders for speed (< 1 ms)
-    dt_now = datetime.datetime.now()
-    candidates: list[tuple[float, str]] = []
-    for delta in (0, 1):
-        d = dt_now - datetime.timedelta(days=delta)
-        day_dir = os.path.join(sess_dir, f"{d.year:04d}", f"{d.month:02d}", f"{d.day:02d}")
-        if not os.path.isdir(day_dir):
-            continue
-        for p in glob.glob(os.path.join(day_dir, "*.jsonl")):
-            try:
-                mt = os.path.getmtime(p)
-                if (now - mt) <= 7200:
-                    candidates.append((mt, p))
-            except OSError:
-                continue
+    candidates = discover_recent_codex_rollouts(codex_home, now)
     if not candidates:
         return {"state": "idle"}
 
     # Check up to 3 most recently modified rollout files (in case multiple tabs exist).
     # Expand the tail read (64 KB -> 512 KB -> 2 MB -> 8 MB) only if a long turn
     # pushed task_started beyond the initial 64 KB window.
-    candidates.sort(reverse=True)
     for mt, path in candidates[:3]:
         try:
             size = os.path.getsize(path)
@@ -2093,10 +2186,12 @@ def render(force: bool = False, footer_override: str | None = None, write_panel:
             signal_panel()
 
 
-def spawn_background_fetch(force: bool = False) -> None:
+def spawn_background_fetch(force: bool = False, force_quota: bool = False) -> None:
     cmd = [sys.executable, os.path.abspath(__file__), "fetch"]
     if force:
         cmd.append("--force")
+    elif force_quota:
+        cmd.append("--force-quota")
     subprocess.Popen(
         cmd,
         stdin=subprocess.DEVNULL,
@@ -2157,26 +2252,27 @@ def cmd_hook(agent: str, state: str) -> None:
         cwd = str(payload["workspacePaths"][0])
 
     path = os.path.join(CACHE_DIR, f"hooks.{agent}.json")
-    data = read_json(path, {}) or {}
-    sessions = data.get("sessions") if isinstance(data, dict) and isinstance(data.get("sessions"), dict) else {}
-
-    if state == "idle":
-        sessions.pop(sid, None)
-    else:
-        existing = sessions.get(sid) if isinstance(sessions.get(sid), dict) else {}
-        sessions[sid] = {
-            "state": state,
-            "started_at": float(existing.get("started_at") or now),
-            "updated_at": now,
-            "cwd": cwd or existing.get("cwd") or "",
-        }
-
     try:
-        atomic_write_json(path, {"sessions": sessions})
+        with _hook_lock(agent):
+            data = read_json(path, {}) or {}
+            sessions = data.get("sessions") if isinstance(data, dict) and isinstance(data.get("sessions"), dict) else {}
+
+            if state == "idle":
+                sessions.pop(sid, None)
+            else:
+                existing = sessions.get(sid) if isinstance(sessions.get(sid), dict) else {}
+                sessions[sid] = {
+                    "state": state,
+                    "started_at": float(existing.get("started_at") or now),
+                    "updated_at": now,
+                    "cwd": cwd or existing.get("cwd") or "",
+                }
+            atomic_write_json(path, {"sessions": sessions})
     except OSError:
         return
 
-    # If a turn just finished, trigger an immediate bar update (+ quota refresh if > 30 s old)
+    # If a turn just finished, trigger an immediate bar update (+ active-quota
+    # refresh if > 30 s old, keeping NO_SUB_TTL and 30-min STORAGE_TTL intact)
     sb = shutil.which("sketchybar") or "/opt/homebrew/bin/sketchybar"
     try:
         subprocess.Popen(
@@ -2191,7 +2287,7 @@ def cmd_hook(agent: str, state: str) -> None:
     if state == "idle":
         cache = read_json(USAGE_FILE, {}) or {}
         if needs_refresh(cache, 30, now):
-            spawn_background_fetch(force=True)
+            spawn_background_fetch(force_quota=True)
 
 
 def open_panel() -> None:
@@ -2237,7 +2333,7 @@ def cmd_click(action: str) -> None:
         cache = read_json(USAGE_FILE, {}) or {}
         storage = read_json(STORAGE_FILE, {}) or {}
         if needs_refresh(cache, POPUP_REFRESH_TTL, now):
-            spawn_background_fetch(force=True)
+            spawn_background_fetch(force_quota=True)
         elif needs_storage_refresh(storage, STORAGE_TTL, now):
             spawn_background_fetch(force=False)
         return
@@ -2835,6 +2931,45 @@ def run_self_test() -> None:
     p_closed_kinds = [r["kind"] for r in p_rows_closed]
     check("storage_hdr" in p_closed_kinds and "proj" not in p_closed_kinds and "cache" not in p_closed_kinds, "collapsed storage hides proj and cache rows")
 
+    # 12. force_quota respects NO_SUB_TTL while full force overrides it
+    check(not should_fetch_agent_quota(cl_out, now + 60, force=False, force_quota=True), "force_quota skips fresh no_sub")
+    check(should_fetch_agent_quota(cl_out, now + NO_SUB_TTL + 1, force=False, force_quota=True), "force_quota retries expired no_sub")
+    check(should_fetch_agent_quota(cl_out, now + 60, force=True, force_quota=False), "full force overrides no_sub backoff")
+    check(should_fetch_agent_quota(healthy_q, now + 60, force=False, force_quota=True), "force_quota refreshes active accounts")
+
+    # 13. Process matching: ignores shell args mentioning app paths; detects child --user-data-dir
+    ps_sample = "\n".join(
+        [
+            "100 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT",
+            "200 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT",
+            "201 200 /Applications/ChatGPT.app/Contents/Frameworks/Helper --user-data-dir=/tmp/sec-ud",
+            "300 1 /usr/bin/grep /Applications/Claude.app/Contents/MacOS/Claude /tmp/log",
+            "400 1 /Applications/Antigravity.app/Contents/MacOS/Antigravity --flag",
+        ]
+    )
+    run_map, cpids = parse_ps_running_state(ps_sample, my_pid="999", sec_user_data="/tmp/sec-ud", tert_user_data="/tmp/tert-ud")
+    check(not run_map["cl"], "grep mentioning Claude binary does not mark Claude running")
+    check(run_map["x1"] and cpids["primary"] == {"100"}, "primary ChatGPT detected")
+    check(run_map["x2"] and cpids["secondary"] == {"200"}, "secondary ChatGPT detected via child --user-data-dir")
+    check(run_map["ag"], "Antigravity main binary detected")
+
+    # 14. Multi-day Codex thread discovery via state_5.sqlite
+    with tempfile.TemporaryDirectory(prefix="ai-bar-test-") as td:
+        old_day = os.path.join(td, "sessions", "2026", "01", "01")
+        os.makedirs(old_day)
+        old_rollout = os.path.join(old_day, "rollout-old.jsonl")
+        with open(old_rollout, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps({"timestamp": now - 10, "type": "event_msg", "payload": {"type": "task_started"}}) + "\n")
+        os.utime(old_rollout, (now - 10, now - 10))
+        db = os.path.join(td, "state_5.sqlite")
+        con = sqlite3.connect(db)
+        con.execute("CREATE TABLE threads (rollout_path TEXT, archived INTEGER, updated_at INTEGER)")
+        con.execute("INSERT INTO threads VALUES (?, 0, ?)", (old_rollout, int(now - 10)))
+        con.commit()
+        con.close()
+        found = discover_recent_codex_rollouts(td, now)
+        check(len(found) == 1 and os.path.realpath(found[0][1]) == os.path.realpath(old_rollout), "discovers resumed multi-day Codex thread via sqlite")
+
     print(f"ai_usage self-test: {passed}/{passed} passed")
 
 
@@ -2843,9 +2978,13 @@ def main() -> None:
     if not args or args[0] == "tick":
         cmd_tick(force_bar="--force-bar" in args)
     elif args[0] == "wake":
-        spawn_background_fetch(force=True)
+        spawn_background_fetch(force_quota=True)
     elif args[0] == "fetch":
-        fetch_all(force="--force" in args, update_bar="--no-bar" not in args)
+        fetch_all(
+            force="--force" in args,
+            update_bar="--no-bar" not in args,
+            force_quota="--force-quota" in args,
+        )
     elif args[0] == "render":
         render(force="--force" in args)
     elif args[0] == "hook" and len(args) >= 3:
