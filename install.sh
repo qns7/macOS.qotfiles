@@ -58,18 +58,33 @@ done
 HAS_CLT=0
 xcode-select -p > /dev/null 2>&1 && HAS_CLT=1
 
-echo "swift tools (sources; built here if missing or source changed)"
+echo "swift tools (sources; built here if missing or source content changed)"
 build_swift() {
-    local rel="$1" bin="$2" name tmpdir tmp
+    local rel="$1" bin="$2" name tmpdir tmp src_hash stamp need_build=0
     name="$(basename "$bin")"
+    stamp="$bin.sha256"
     link "$rel" "$bin.swift"
-    if [[ ! -x "$bin" || "$bin.swift" -nt "$bin" ]]; then
+    # Track source content hash instead of mtime alone: git checkout / pull
+    # bumps .swift mtimes without changing content, which would otherwise
+    # rebuild display_watcher, change its ad-hoc CDHash, and break Accessibility.
+    src_hash=$(shasum -a 256 "$bin.swift" | awk '{print $1}')
+    if [[ ! -x "$bin" ]]; then
+        need_build=1
+    elif [[ -f "$stamp" ]]; then
+        [[ "$(cat "$stamp" 2>/dev/null)" != "$src_hash" ]] && need_build=1
+    elif [[ "$bin.swift" -nt "$bin" ]]; then
+        need_build=1
+    else
+        printf '%s\n' "$src_hash" > "$stamp"
+    fi
+    if (( need_build )); then
         tmpdir=$(mktemp -d "$(dirname "$bin")/.build.XXXXXX")
         tmp="$tmpdir/$name"
         if (( HAS_CLT )) && swiftc -O "$bin.swift" -o "$tmp" \
             && codesign --force --sign - --identifier "com.q.$name" "$tmp" 2>/dev/null \
             && mv -f "$tmp" "$bin"; then
             rmdir "$tmpdir" 2>/dev/null || true
+            printf '%s\n' "$src_hash" > "$stamp"
             echo "  built      $bin"
             if [[ "$name" == "display_watcher" ]]; then
                 echo "  note: remove (-) and re-add (+) display_watcher in Privacy & Security -> Accessibility (ad-hoc rebuild changes its CDHash; toggling alone keeps the old hash)"
@@ -99,14 +114,29 @@ if [[ -x "$HOME/Developer/APPS/ai_panel/ai_panel" ]]; then
     ln -sfn "$HOME/Developer/APPS/ai_panel/ai_panel" "$HOME/bin/ai_panel"
 fi
 
-echo "DeskLight.app (built with the Command Line Tools if missing or source changed)"
-DESKLIGHT_BIN="$HOME/Developer/APPS/DeskLight/DeskLight.app/Contents/MacOS/DeskLight"
-if [[ ! -x "$DESKLIGHT_BIN" \
-   || "$REPO/tools/DeskLight/DeskLight.swift" -nt "$DESKLIGHT_BIN" \
-   || "$REPO/tools/DeskLight/Info.plist" -nt "$DESKLIGHT_BIN" \
-   || "$REPO/tools/DeskLight/build.sh" -nt "$DESKLIGHT_BIN" ]]; then
-    if (( HAS_CLT )); then
-        "$REPO/tools/DeskLight/build.sh" "$HOME/Developer/APPS/DeskLight"
+echo "DeskLight.app (built with the Command Line Tools if missing or source content changed)"
+DESKLIGHT_DIR="$HOME/Developer/APPS/DeskLight"
+DESKLIGHT_BIN="$DESKLIGHT_DIR/DeskLight.app/Contents/MacOS/DeskLight"
+DESKLIGHT_STAMP="$DESKLIGHT_DIR/DeskLight.sha256"
+DESKLIGHT_HASH=$(shasum -a 256 \
+    "$REPO/tools/DeskLight/DeskLight.swift" \
+    "$REPO/tools/DeskLight/Info.plist" \
+    "$REPO/tools/DeskLight/build.sh" | shasum -a 256 | awk '{print $1}')
+DESKLIGHT_NEED=0
+if [[ ! -x "$DESKLIGHT_BIN" ]]; then
+    DESKLIGHT_NEED=1
+elif [[ -f "$DESKLIGHT_STAMP" ]]; then
+    [[ "$(cat "$DESKLIGHT_STAMP" 2>/dev/null)" != "$DESKLIGHT_HASH" ]] && DESKLIGHT_NEED=1
+elif [[ "$REPO/tools/DeskLight/DeskLight.swift" -nt "$DESKLIGHT_BIN" \
+     || "$REPO/tools/DeskLight/Info.plist" -nt "$DESKLIGHT_BIN" \
+     || "$REPO/tools/DeskLight/build.sh" -nt "$DESKLIGHT_BIN" ]]; then
+    DESKLIGHT_NEED=1
+else
+    printf '%s\n' "$DESKLIGHT_HASH" > "$DESKLIGHT_STAMP"
+fi
+if (( DESKLIGHT_NEED )); then
+    if (( HAS_CLT )) && "$REPO/tools/DeskLight/build.sh" "$DESKLIGHT_DIR"; then
+        printf '%s\n' "$DESKLIGHT_HASH" > "$DESKLIGHT_STAMP"
     else
         echo "  NOT BUILT  DeskLight.app — needs swiftc (xcode-select --install)"
     fi
