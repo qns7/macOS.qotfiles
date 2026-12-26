@@ -58,6 +58,11 @@ bin_scripts/place_on_mouse_display base YABAI_WINDOW_ID=503
 bin_scripts/place_on_mouse_display base YABAI_WINDOW_ID=503 PS_ETIME=00:03 MOUSE_POS=3460,603 EXPECT='^yabai -m window 503 --display 2$' EXPECT='^yabai -m window --focus 503$' EXPECT='^cliclick_focus 503$'
 # fresh launch on the mouse's display already: the app's own size and place are kept
 bin_scripts/place_on_mouse_display base YABAI_WINDOW_ID=503 PS_ETIME=00:03 NOT='^yabai -m window 503 ' NOT='^cliclick_focus'
+# fresh launch on the right display but hanging off-screen (958): maximised into bounds
+bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=958 PS_ETIME=00:03 EXPECT='^yabai -m window 958 --grid 1:1:0:0:1:1$' EXPECT='^yabai -m window --focus 958$' NOT='^yabai -m window 958 --display '
+# fresh launch moved to target, but user pressed a key / moved mouse while waiting: still placed, focus & mouse not yanked
+bin_scripts/place_on_mouse_display base YABAI_WINDOW_ID=503 PS_ETIME=00:03 MOUSE_POS=3460,603 MOUSE_USER_KEY=2 EXPECT='^yabai -m window 503 --display 2$' NOT='^yabai -m window --focus 503$' NOT='^cliclick_focus'
+bin_scripts/place_on_mouse_display base YABAI_WINDOW_ID=503 PS_ETIME=00:03 MOUSE_POS=3460,603 MOUSE_HID_MOVED=1 EXPECT='^yabai -m window 503 --display 2$' NOT='^yabai -m window --focus 503$' NOT='^cliclick_focus'
 # review 2026-12-11: the window closes right after it appeared — nothing moved, focused or followed
 bin_scripts/place_on_mouse_display base YABAI_WINDOW_ID=503 YABAI_AFTER='sleep 0.1' YABAI_GONE=503 NOT='^yabai -m window 503 ' NOT='^yabai -m window --focus 503$' NOT='^cliclick_focus'
 bin_scripts/place_on_mouse_display displayrule YABAI_WINDOW_ID=950

@@ -48,13 +48,18 @@ MAX_AGE=10                                # seconds after launch that windows co
 ID="${YABAI_WINDOW_ID:-}"
 [[ -n "$ID" ]] || exit 0
 # First thing: open_or_focus moves the mouse onto the new window 0.1 s after
-# it appears, so the mouse must be read before that.
+# it appears, so the mouse must be read before that. Snapshot KEY_ANCHOR too
+# (without MOUSE_ANCHOR, so mouse still uses HID timers and isn't falsely
+# tripped by open_or_focus_once's synthetic cursor move).
 MOUSE_DISPLAY=$(yabai -m query --displays --display mouse 2>/dev/null | jq -r '.index // empty')
+key_anchor
 WIN=$(yabai -m query --windows --window "$ID" 2>/dev/null) || exit 0
 PID=$(jq -r '.pid' <<<"$WIN")
 APP=$(jq -r '.app' <<<"$WIN")
 # DeskLight places itself at the centre of the built-in display: never move or maximise it.
 [[ "$APP" == "DeskLight" ]] && exit 0
+# custom_wake positions and lowers TotalMix FX itself: don't yank focus while it runs.
+[[ "$APP" == "TotalMix FX" && -d /tmp/custom_wake.lock ]] && exit 0
 FIXED=$(fixed_size "$APP" "$(jq -r '.title' <<<"$WIN")")   # "w h" or empty
 
 # wait_until_placed — wait until the app has finished placing the window
@@ -72,8 +77,10 @@ wait_until_placed() {
     echo "$frame"
 }
 
-# focus_and_follow — after moving the window: focus it, mouse onto it.
+# focus_and_follow — after moving the window: focus it, mouse onto it
+# (skipped if the user already moved the mouse or pressed a key while waiting).
 focus_and_follow() {
+    mouse_idle || return 0
     yabai -m window --focus "$ID" 2>/dev/null
     cliclick_focus "$ID"
 }
@@ -181,9 +188,13 @@ FRAME=$(wait_until_placed) || exit 0
 
 FROM=$(jq -r '.display' <<<"$FRAME")
 [[ -n "$TARGET" ]] || TARGET=$FROM   # fixed-size window of a running app
-[[ "$FROM" == "$TARGET" && -z "$FIXED" ]] && exit 0
+# Keep the app's own size/position only when already wholly inside TARGET
+# (fresh launches that restore an oversized/off-screen frame still get maximised).
+if [[ -z "$FIXED" ]] && window_on_display "$ID" "$TARGET" && window_fully_on_display "$ID" "$TARGET"; then
+    exit 0
+fi
 
-if [[ "$FROM" != "$TARGET" ]]; then
+if ! window_on_display "$ID" "$TARGET"; then
     yabai -m window "$ID" --display "$TARGET" 2>/dev/null
     sleep 0.1
 fi
