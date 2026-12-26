@@ -1,0 +1,41 @@
+#!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# still_focused <app> — exit 0 if <app> is still the frontmost focused window
+#                       and no mouse button is currently held down.
+#
+# Guards delayed post-open skhd follow-ups (e.g. ctrl + alt - t opening Trash
+# and centring it 0.73 s later, or DeepL cold-start resizing and reloading):
+# if focus_follows_mouse shifted focus to another app while waiting, or the
+# user is clicking / dragging, the delayed follow-up aborts instead of acting
+# on the wrong window.
+#
+# Called by: skhd/ctrl_hotkeys, skhd/fn_hotkeys.
+# ─────────────────────────────────────────────────────────────────────────────
+source "$HOME/.config/lib/common.sh"
+
+WANT="${1:-}"
+[[ -n "$WANT" ]] || exit 1
+
+# Never resize, centre, or send keys while the user is clicking or dragging.
+if command -v mouse_guard >/dev/null 2>&1; then
+    mouse_guard ok --buttons-only || exit 1
+fi
+
+norm() { tr '[:upper:]' '[:lower:]' <<<"${1#$'\xe2\x80\x8e'}"; }
+WANT_NORM=$(norm "$WANT")
+
+# Check yabai's focused window first.
+YABAI_APP=$(yabai -m query --windows --window 2>/dev/null | jq -r '.app // empty')
+[[ -n "$YABAI_APP" && "$(norm "$YABAI_APP")" == "$WANT_NORM" ]] || exit 1
+
+# Cross-check macOS's real frontmost app (catches apps yabai can't track focus
+# for, such as has-ax-reference: false windows or Logi Tune).
+ASN=$(lsappinfo front 2>/dev/null)
+if [[ -n "$ASN" ]]; then
+    FRONT_NAME=$(lsappinfo info -only name "$ASN" 2>/dev/null | sed -n 's/.*"LSDisplayName"="\([^"]*\)".*/\1/p')
+    if [[ -n "$FRONT_NAME" && "$(norm "$FRONT_NAME")" != "$WANT_NORM" ]]; then
+        exit 1
+    fi
+fi
+
+exit 0

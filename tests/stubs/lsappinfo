@@ -4,17 +4,22 @@
 # Set LSAPPINFO_PREFIX_200E=1 to simulate an app whose display name has a
 # leading U+200E (WhatsApp): plain -app queries print nothing, only the
 # U+200E-prefixed query succeeds.
-# Set LSAPPINFO_FRONT_PID=<pid> to answer `lsappinfo front` / `info -only pid`
-# with that PID (simulating a different frontmost app than yabai thinks).
+# Set LSAPPINFO_FRONT_PID=<pid> / LSAPPINFO_FRONT_NAME=<name> to answer
+# `lsappinfo front` / `info -only pid|name` (simulating a different frontmost
+# app than yabai thinks).
 echo "lsappinfo $*" >> "$LOG"
 case "${1:-}" in
     front)
-        [[ -n "${LSAPPINFO_FRONT_PID:-}" ]] && echo "ASN:0x0-0x1:"
+        [[ -n "${LSAPPINFO_FRONT_PID:-}" || -n "${LSAPPINFO_FRONT_NAME:-}" ]] && echo "ASN:0x0-0x1:"
         exit 0
         ;;
     info)
         if [[ "$*" == *"-only pid"* ]]; then
             [[ -n "${LSAPPINFO_FRONT_PID:-}" ]] && echo "\"pid\"=$LSAPPINFO_FRONT_PID"
+            exit 0
+        fi
+        if [[ "$*" == *"-only name"* ]]; then
+            [[ -n "${LSAPPINFO_FRONT_NAME:-}" ]] && echo "\"LSDisplayName\"=\"$LSAPPINFO_FRONT_NAME\""
             exit 0
         fi
         ;;

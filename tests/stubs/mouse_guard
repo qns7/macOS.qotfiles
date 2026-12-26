@@ -30,16 +30,22 @@ case "$sub" in
         exit 0
         ;;
     ok|move)
-        anchor="" threshold=20 if_ok=0 target=""
+        anchor="" threshold=20 if_ok=0 buttons_only=0 target=""
         while (( $# > 0 )); do
             case "$1" in
-                --anchor)    anchor=${2:-}; shift 2 ;;
-                --threshold) threshold=${2:-20}; shift 2 ;;
-                --if-ok)     if_ok=1; shift ;;
-                *)           target=$1; shift ;;
+                --anchor)       anchor=${2:-}; shift 2 ;;
+                --threshold)    threshold=${2:-20}; shift 2 ;;
+                --if-ok)        if_ok=1; shift ;;
+                --buttons-only) buttons_only=1; shift ;;
+                *)              target=$1; shift ;;
             esac
         done
         if [[ "$sub" == ok ]]; then
+            if (( buttons_only )); then
+                echo "mouse_guard ok --buttons-only" >> "$LOG"
+                [[ "${MOUSE_BUTTON_DOWN:-0}" == 1 ]] && exit 1
+                exit 0
+            fi
             echo "mouse_guard ok${anchor:+ --anchor $anchor} --threshold $threshold" >> "$LOG"
             check_ok "$anchor" "$threshold"
             exit $?

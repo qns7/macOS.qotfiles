@@ -42,6 +42,12 @@ bin_scripts/cliclick_focus base MOUSE_ANCHOR=400,300 MOUSE_POS=500,300 EXPECT='^
 bin_scripts/cliclick_focus base MOUSE_POS=400,300 MOUSE_BUTTON_DOWN=1 EXPECT='^mouse_guard suppressed 1280,720$' NOT='^mouse_guard move ' EXPECT='^mouse at 400,300 \(not moved\)$' EXPECT='^exit 0$'
 bin_scripts/cliclick_focus base MOUSE_POS=400,300 MOUSE_HID_MOVED=1 EXPECT='^mouse_guard suppressed 1280,720$' NOT='^mouse_guard move ' EXPECT='^mouse at 400,300 \(not moved\)$' EXPECT='^exit 0$'
 bin_scripts/cliclick_focus base ARGS='--force 806' MOUSE_ANCHOR=400,300 MOUSE_POS=500,300 MOUSE_BUTTON_DOWN=1 EXPECT='^mouse_guard move 3460,603$' EXPECT='^mouse at 3460,603$'
+# still_focused: guards delayed post-open skhd follow-ups (matches focused app + no button held; aborts on wrong app, lsappinfo mismatch, button held, or empty space)
+bin_scripts/still_focused base ARGS=Firefox EXPECT='^exit 0$'
+bin_scripts/still_focused base ARGS=Finder EXPECT='^exit 1$'
+bin_scripts/still_focused base ARGS=Firefox LSAPPINFO_FRONT_NAME=Claude EXPECT='^exit 1$'
+bin_scripts/still_focused base ARGS=Firefox MOUSE_BUTTON_DOWN=1 EXPECT='^exit 1$'
+bin_scripts/still_focused empty ARGS=Finder EXPECT='^exit 1$'
 bin_scripts/quicklook_mouse quicklook YABAI_WINDOW_ID=862
 bin_scripts/quicklook_mouse base YABAI_WINDOW_ID=874
 bin_scripts/quicklook_mouse base ARGS=app_switched

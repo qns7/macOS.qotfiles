@@ -18,7 +18,7 @@
 //
 // Usage:
 //   mouse_guard pos
-//   mouse_guard ok [--anchor X,Y] [--threshold N]
+//   mouse_guard ok [--buttons-only] [--anchor X,Y] [--threshold N]
 //   mouse_guard move [--if-ok] [--anchor X,Y] [--threshold N] X,Y
 //   mouse_guard --self-test
 //
@@ -126,7 +126,7 @@ func moveCursor(to target: Point) {
 
 enum Command: Equatable {
     case pos
-    case ok(anchor: Point?, threshold: Double)
+    case ok(anchor: Point?, threshold: Double, buttonsOnly: Bool)
     case move(target: Point, ifOk: Bool, anchor: Point?, threshold: Double)
     case selfTest
 }
@@ -144,6 +144,7 @@ func parseArgs(_ args: [String]) -> Command? {
         var anchor: Point? = nil
         var threshold: Double = defaultThreshold
         var ifOk = false
+        var buttonsOnly = false
         var positional: [String] = []
         var i = 0
         while i < rest.count {
@@ -161,13 +162,17 @@ func parseArgs(_ args: [String]) -> Command? {
                 guard sub == "move" else { return nil }
                 ifOk = true
                 i += 1
+            case "--buttons-only":
+                guard sub == "ok" else { return nil }
+                buttonsOnly = true
+                i += 1
             default:
                 positional.append(rest[i])
                 i += 1
             }
         }
         if sub == "ok" {
-            return positional.isEmpty ? .ok(anchor: anchor, threshold: threshold) : nil
+            return positional.isEmpty ? .ok(anchor: anchor, threshold: threshold, buttonsOnly: buttonsOnly) : nil
         } else {
             guard positional.count == 1, let target = parsePoint(positional[0]) else { return nil }
             return .move(target: target, ifOk: ifOk, anchor: anchor, threshold: threshold)
@@ -215,18 +220,19 @@ func runSelfTest() -> Int32 {
 
     // Argument parsing
     check("args pos", parseArgs(["pos"]) == .pos)
-    check("args ok default", parseArgs(["ok"]) == .ok(anchor: nil, threshold: defaultThreshold))
-    check("args ok anchor+threshold", parseArgs(["ok", "--anchor", "-100,200", "--threshold", "15"]) == .ok(anchor: Point(x: -100, y: 200), threshold: 15))
+    check("args ok default", parseArgs(["ok"]) == .ok(anchor: nil, threshold: defaultThreshold, buttonsOnly: false))
+    check("args ok buttons-only", parseArgs(["ok", "--buttons-only"]) == .ok(anchor: nil, threshold: defaultThreshold, buttonsOnly: true))
+    check("args ok anchor+threshold", parseArgs(["ok", "--anchor", "-100,200", "--threshold", "15"]) == .ok(anchor: Point(x: -100, y: 200), threshold: 15, buttonsOnly: false))
     check("args move if-ok", parseArgs(["move", "--if-ok", "--anchor", "10,20", "1280,720"]) == .move(target: Point(x: 1280, y: 720), ifOk: true, anchor: Point(x: 10, y: 20), threshold: defaultThreshold))
     check("args move force", parseArgs(["move", "-1280,720"]) == .move(target: Point(x: -1280, y: 720), ifOk: false, anchor: nil, threshold: defaultThreshold))
-    check("args bad rejected", parseArgs(["bad"]) == nil && parseArgs(["move"]) == nil && parseArgs(["ok", "--if-ok"]) == nil)
+    check("args bad rejected", parseArgs(["bad"]) == nil && parseArgs(["move"]) == nil && parseArgs(["ok", "--if-ok"]) == nil && parseArgs(["move", "--buttons-only", "0,0"]) == nil)
 
     print("mouse_guard --self-test: \(passed)/\(passed + failed) passed")
     return failed == 0 ? 0 : 1
 }
 
 guard let cmd = parseArgs(Array(CommandLine.arguments.dropFirst())) else {
-    fputs("usage: mouse_guard pos | ok [--anchor X,Y] [--threshold N] | move [--if-ok] [--anchor X,Y] [--threshold N] X,Y | --self-test\n", stderr)
+    fputs("usage: mouse_guard pos | ok [--buttons-only] [--anchor X,Y] [--threshold N] | move [--if-ok] [--anchor X,Y] [--threshold N] X,Y | --self-test\n", stderr)
     exit(2)
 }
 
@@ -235,7 +241,10 @@ case .pos:
     guard let p = currentCursorPoint() else { exit(1) }
     print(formatPoint(p))
     exit(0)
-case let .ok(anchor, threshold):
+case let .ok(anchor, threshold, buttonsOnly):
+    if buttonsOnly {
+        exit(isAnyMouseButtonDown() ? 1 : 0)
+    }
     exit(shouldAllowCentering(snapshot: liveSnapshot(), anchor: anchor, threshold: threshold) ? 0 : 1)
 case let .move(target, ifOk, anchor, threshold):
     if ifOk && !shouldAllowCentering(snapshot: liveSnapshot(), anchor: anchor, threshold: threshold) {

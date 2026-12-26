@@ -832,6 +832,7 @@ it does and who calls it.
 | `del_empty_spaces` | remove every space that has no real windows left |
 | `cycle_fullscreens_or_del_empty_spaces` | one key, two jobs: go to the next native-fullscreen space, or — if there are none — remove all empty spaces |
 | `cliclick_focus [--force] [window id]` | move the mouse to the centre of a window (default: the focused one); skips automatic centring via `mouse_guard` if you already moved the mouse (`--force` for manual hotkeys `ctrl - <` / `rcmd - n`) |
+| `still_focused <app>` | exit 0 if `<app>` is still frontmost (checked against both yabai and `lsappinfo`) and no mouse button is held — guards delayed post-open `skhd` follow-ups |
 | `mouse_dock` | show the Dock by moving the mouse to it, then bring the mouse back |
 | `mouse_display` | print the index of the display the mouse is on |
 | `quicklook_mouse` | mouse to the centre while Finder's Quick Look is open, back when it closes (yabai signal) |
