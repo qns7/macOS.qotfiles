@@ -29,6 +29,20 @@ jobs:
           shellcheck --version | sed -n 2p
       - name: Static checks
         run: tests/lint.sh
+      - name: Tool self-tests (Python + Swift)
+        run: |
+          python3 bin_scripts/ai_usage --self-test
+          python3 bin_scripts/chatgpt_handover --self-test
+          TMP_SWIFT=$(mktemp -d)
+          trap 'rm -rf "$TMP_SWIFT"' EXIT
+          for src in \
+            tools/display_watcher/display_watcher.swift \
+            tools/mouse_guard/mouse_guard.swift \
+            tools/DeskLight/DeskLight.swift; do
+            name=$(basename "$src" .swift)
+            swiftc -Onone "$src" -o "$TMP_SWIFT/$name"
+            "$TMP_SWIFT/$name" --self-test
+          done
       - name: Pinned behaviour (tests/suite.txt)
         # the runner's home has no ~/bin or ~/.config: nothing real is reachable
         # (checked locally with an empty HOME: same 233 checks, 76 expectations)

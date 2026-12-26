@@ -4,7 +4,7 @@
 # nothing; also runs on GitHub (.github/workflows/checks.yml).
 #
 #   1. bash -n and shellcheck on every tracked shell script; zsh -n,
-#      Python and Node syntax for the others
+#      Python, Node, and Swift (-typecheck) syntax for the others
 #   2. scripts started with launchd's short PATH (sketchybar plugins, launch
 #      agents) that call one of our ~/bin scripts by bare name must load
 #      lib/common.sh first — the PATH there has no ~/bin
@@ -13,6 +13,7 @@
 #      at negative coordinates
 #   4. JSON and plist files parse
 #   5. no $(yabai … | jq …) || … — that || tests jq, not yabai
+#   6. docs/hotkeys.md matches skhd/ and karabiner/karabiner.json
 #
 # Exit 1 if anything fails. Works with macOS's /bin/bash 3.2.
 # ─────────────────────────────────────────────────────────────────────────────
@@ -38,16 +39,19 @@ if command -v shellcheck > /dev/null; then
 else
     fail "shellcheck not installed"
 fi
-# the other interpreters: zsh, Python (parsed, no __pycache__ written), Node
+# the other interpreters: zsh, Python (parsed, no __pycache__ written), Node, Swift
+has_swiftc=0
+xcode-select -p > /dev/null 2>&1 && command -v swiftc > /dev/null 2>&1 && has_swiftc=1
 for f in $(git ls-files); do
     [[ -f "$f" ]] || continue
     case "$f:$(head -1 "$f")" in
         zsh_configs/.z*:*|*'#!'*zsh*) zsh -n "$f" || fail "zsh -n $f" ;;
         *.py:*|*'#!'*python*)       python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$f" || fail "python syntax $f" ;;
         *'#!'*node*)                if command -v node > /dev/null; then node --check "$f" || fail "node --check $f"; fi ;;
+        *.swift:*)                  if (( has_swiftc )); then swiftc -typecheck "$f" || fail "swiftc -typecheck $f"; fi ;;
     esac
 done
-done_check "syntax + shellcheck: $(wc -l < "$LIST" | tr -d ' ') shell files; zsh / Python / Node syntax"
+done_check "syntax + shellcheck: $(wc -l < "$LIST" | tr -d ' ') shell files; zsh / Python / Node / Swift syntax"
 
 # ── 2. bare ~/bin names under launchd's PATH ────────────────────────────────
 names=$(git ls-files bin_scripts | sed 's#.*/##; s/\.applescript$//; s/\.sh$//' | paste -sd '|' -)
@@ -143,6 +147,10 @@ if [[ -n "$bad" ]]; then
     failed=1 section=1
 fi
 done_check "yabai's exit status not hidden behind jq"
+
+# ── 6. docs/hotkeys.md is up to date ────────────────────────────────────────
+python3 tools/hotkeys_doc.py --check || fail "docs/hotkeys.md out of sync with skhd/ or karabiner/"
+done_check "docs/hotkeys.md matches skhd/ and karabiner/"
 
 (( failed )) && { echo "── lint: FAILED"; exit 1; }
 echo "── lint: all checks passed"

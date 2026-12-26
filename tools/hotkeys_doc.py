@@ -8,6 +8,7 @@
 # ─────────────────────────────────────────────────────────────────────────────
 import json
 import re
+import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -124,7 +125,15 @@ def main():
             src = s["from"].get("key_code")
             dst = s["to"][0].get("key_code") or s["to"][0].get("apple_vendor_top_case_key_code")
             out.append(f"- `{src}` → `{dst}`")
-    (REPO / "docs" / "hotkeys.md").write_text("\n".join(out) + "\n")
+    generated = "\n".join(out) + "\n"
+    target = REPO / "docs" / "hotkeys.md"
+    if "--check" in sys.argv[1:]:
+        current = target.read_text() if target.exists() else ""
+        if current != generated:
+            print("docs/hotkeys.md is out of date — run: python3 tools/hotkeys_doc.py", file=sys.stderr)
+            sys.exit(1)
+        return
+    target.write_text(generated)
 
 
 if __name__ == "__main__":
