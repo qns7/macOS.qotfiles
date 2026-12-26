@@ -672,7 +672,7 @@ two are hidden by the notch) ·
 | [BetterDisplay](https://betterdisplay.pro/) | display control: resolutions, DDC brightness, colour |
 | [BatFi](https://micropixels.software/apps/batfi) | battery charge limit |
 | [Handy](https://handy.computer/) | speech to text, on the Mac (formerly I used [TypeWhisper](https://github.com/TypeWhisper/typewhisper-mac) and still have it installed — thanks [Quinn](https://www.youtube.com/@snazzy) for both) |
-| [ProNotes](https://www.pronotes.app/) | Apple Notes add-on |
+| [ProNotes](https://www.pronotes.app/) | Apple Notes add-on *(currently uninstalled; settings kept in `app_settings/`)* |
 | [Folder Preview](https://apps.apple.com/de/app/folder-preview/id6698876601?l=en-GB&mt=12) | Quick Look for folders |
 | [AdGuard for Safari](https://adguard.com/adguard-safari/overview.html) | ad blocking in Safari |
 | [KeyboardCleanTool](https://folivora.ai/keyboardcleantool/) | locks the keyboard for cleaning (KC in the bar) |

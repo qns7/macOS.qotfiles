@@ -210,8 +210,8 @@ APPS = [
            r"^(Paddle-|allowLicensing|showProLicense|connected@|lastConnected@|lastUnseen@|firstAdded@"
            r"|appDisconnected@|isUnavailable@|update(Found|Version|Build)|buildNumber|appAlreadyLaunched"
            r"|settings(PaneId|DisplayPaneSelectedTagID|DisplayGroupPaneSelectedTagID)|sheetSizeSaveEntries"
-           r"|value@(hardware|combined)Brightness|displayConfigurationId)",
-           why="displays — minus licence, connection state and current brightness",
+           r"|value@(hardware|combined)Brightness|value@blueLight-|displayConfigurationId)",
+           why="displays — minus licence, connection state and current brightness/blue-light",
            sort_json=r"^storedIdentifiers@"),
     Domain("ProNotes", "com.dexterleng.ProNotes", why="Apple Notes add-on"),
     JsonFile("Handy", "Library/Application Support/com.pais.handy/settings_store.json",
