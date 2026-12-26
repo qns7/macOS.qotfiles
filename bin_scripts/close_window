@@ -24,7 +24,7 @@ source "$HOME/.config/lib/common.sh"
 
 FRONT_WINDOW_ID=$(yabai -m query --windows --window 2>/dev/null | jq -r '.id // empty')
 START_DISPLAY=$(yabai -m query --displays --display 2>/dev/null | jq -r '.index // empty')
-MOUSE_BEFORE=$(cliclick p: | tr -d '[:space:]')
+mouse_anchor
 
 skhd -k "cmd - w"
 
@@ -53,16 +53,20 @@ focus_on_start_display() {
        "$(yabai -m query --windows --window 2>/dev/null | jq -r '.display // empty')" == "$START_DISPLAY" ]]
 }
 
-if (( closed == 0 )) && [[ "$(cliclick p: | tr -d '[:space:]')" == "$MOUSE_BEFORE" ]]; then
+if (( closed == 0 )) && mouse_idle; then
     poll 8 0.02 focus_moved   # usually at once: the focus moves as the window goes
     if focus_on_start_display; then
         cliclick_focus
+        mouse_anchor
         sleep 0.07
         sketchybar --trigger space_refresh
-        yabai -m window --focus mouse >/dev/null 2>&1 || true
-        cliclick_focus
+        if mouse_idle; then
+            yabai -m window --focus mouse >/dev/null 2>&1 || true
+            cliclick_focus
+        fi
     else
         center_cursor_on_display "$START_DISPLAY"
+        mouse_anchor
         if visible_space_is_empty "$START_DISPLAY"; then
             reveal_desktop   # the closed window was the last one on this space
         else

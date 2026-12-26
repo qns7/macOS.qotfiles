@@ -122,7 +122,7 @@ check_script() {
         echo "mouse at $(cat "$WORK/$v.log.mouse" 2>/dev/null || echo "$start_pos (not moved)")" >> "$WORK/$v.log"
     done
 
-    actions() { grep -vE '^(yabai -m query|pgrep |ps |sketchybar --query|cliclick p|SwitchAudioSource -c|mouse_display)' "$1"; }
+    actions() { grep -vE '^(yabai -m query|pgrep |ps |sketchybar --query|cliclick p|SwitchAudioSource -c|mouse_display|mouse_guard (pos|ok))' "$1"; }
     if diff -q "$WORK/old.log" "$WORK/new.log" > /dev/null; then
         echo "SAME  $file [$scen] ($(wc -l < "$WORK/new.log" | tr -d ' ') steps)"
     elif diff -q <(actions "$WORK/old.log") <(actions "$WORK/new.log") > /dev/null; then

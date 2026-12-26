@@ -186,7 +186,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl + shift + cmd - h` | in ChatGPT | `~/bin/chatgpt_handover` |
 | `ctrl + shift + cmd - h` | elsewhere | *passes through* |
 | `ctrl - 0x29` |  | *blocked* |
-| `ctrl - 0x32` |  | `~/bin/cliclick_focus` |
+| `ctrl - 0x32` |  | `~/bin/cliclick_focus --force` |
 | `ctrl + cmd - 0x32` |  | screenshot options (skhdrc) |
 | `ctrl + alt - 0x32` |  | *blocked* |
 | `ctrl + alt + cmd - 0x32` |  | *blocked* |

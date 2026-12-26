@@ -14,6 +14,7 @@
 #           ctrl + alt - q  (ChatGPT-only: quit_script --one)
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
+mouse_anchor
 
 QUIT_ONE=0
 if [[ "${1:-}" == "--one" ]]; then
@@ -145,22 +146,24 @@ focus_moved() {
     [[ -z "$FRONT_WINDOW_ID" || ( -n "$id" && "$id" != "$FRONT_WINDOW_ID" ) ]]
 }
 [[ -n "$FRONT_WINDOW_ID" ]] && poll 12 0.02 front_window_gone
-center_cursor_on_display "$CURRENT_DISPLAY_INDEX"
-PLACED=$(display_center "$CURRENT_DISPLAY_INDEX")
-if visible_space_is_empty "$(mouse_display)"; then
-    # the quit app was the last one on this space: show the desktop
-    sleep 0.37
-    reveal_desktop
-    sleep 0.37
-else
-    # the trace showed the focus already moved when the window went; the
-    # fixed 2 × 0.37 s waits here waited for nothing (at most ~0.4 s)
-    poll 8 0.02 focus_moved
-fi
-# moved on already (the empty-space path takes ~1.5 s — desk trace: you had
-# reopened TextEdit and the mouse was pulled onto it): leave mouse and focus
-if [[ "$(cliclick p: | tr -d '[:space:]')" == "$PLACED" ]]; then
-    safe_cliclick_focus
-    yabai -m window --focus mouse >/dev/null 2>&1 || true
+if mouse_idle; then
+    PLACED=$(display_center "$CURRENT_DISPLAY_INDEX")
+    [[ -n "$PLACED" ]] && cliclick_at m "$PLACED" && mouse_anchor "$PLACED"
+    if visible_space_is_empty "$(mouse_display)"; then
+        # the quit app was the last one on this space: show the desktop
+        sleep 0.37
+        mouse_idle && reveal_desktop
+        sleep 0.37
+    else
+        # the trace showed the focus already moved when the window went; the
+        # fixed 2 × 0.37 s waits here waited for nothing (at most ~0.4 s)
+        poll 8 0.02 focus_moved
+    fi
+    # moved on already (the empty-space path takes ~1.5 s — desk trace: you had
+    # reopened TextEdit and the mouse was pulled onto it): leave mouse and focus
+    if mouse_idle; then
+        safe_cliclick_focus
+        yabai -m window --focus mouse >/dev/null 2>&1 || true
+    fi
 fi
 sketchybar --trigger space_refresh

@@ -16,6 +16,7 @@
 #            in sketchybar
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
+mouse_anchor
 
 VISIBLE=$(yabai -m query --windows | jq 'any(.[]; .app == "SoundID Reference" and ."is-visible")')
 [[ "$VISIBLE" == true ]] || exit 0

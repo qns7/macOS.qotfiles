@@ -1,11 +1,17 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────────────────────────
-# cliclick_focus [window id] — move the mouse to the centre of a window
-#                              (default: the focused window).
+# cliclick_focus [--force] [window id] — move the mouse to the centre of a
+#                                        window (default: the focused window).
 #
 # yabai's focus follows the mouse, so after a keyboard action this puts mouse
 # and focus back together. Without a window (empty space) the mouse goes to
 # the centre of the focused display instead.
+#
+# Unless --force is passed (manual centring hotkeys: ctrl - <, rcmd - n),
+# automatic centring is suppressed if the user already moved the mouse since
+# MOUSE_ANCHOR (or is holding a mouse button, or — without an anchor — moved
+# the HID pointer more recently than the last key/click). Suppressed calls
+# exit 0 so caller && / || chains keep working.
 #
 # Finder's Quick Look panel (space bar preview) is reported by yabai with a
 # 0×0 frame at 0,0, which sent the mouse to the top-left corner. Such a
@@ -19,6 +25,12 @@
 # Called by: most window/space hotkeys (skhd, Karabiner) and many scripts.
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
+
+FORCE=0
+if [[ "${1:-}" == "--force" ]]; then
+    FORCE=1
+    shift
+fi
 
 WIN=$(yabai -m query --windows --window ${1:+"$1"} 2>/dev/null)
 # A window asked for by id that is gone (closed right after it appeared):
@@ -41,5 +53,10 @@ if [[ -n "$POS" ]]; then
 fi
 
 [[ -z "$POS" ]] && POS=$(display_center)
+[[ -n "$POS" ]] || exit 0
 
-cliclick_at m "$POS"
+if (( FORCE )); then
+    mouse_move_force "$POS"
+else
+    mouse_move_if_idle "$POS" || true
+fi

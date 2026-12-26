@@ -176,7 +176,7 @@ here by `install.sh`, so editing either path edits the repo.
 | `launchagents/` | login items: `custom_start`, `display_watcher` (runs `custom_wake` when the Babyface Pro is attached/detached) and the TotalMix feedback listener |
 | `linearmouse/`, `btop/`, `ghostty/`, `mouseless_gh-backup/` | app configs that are plain files |
 | `qmk/` | my Keychron Q1 firmware: `keymap.c` + the compiled `.hex` ([qmk/README.md](qmk/README.md)) |
-| `tools/` | sources: [DragScroll](tools/DragScroll), `capslock_off`, `display_watcher`, `DeskLight`, `ai_panel`, `hotkeys_doc.py` (generates `docs/hotkeys.md`) |
+| `tools/` | sources: [DragScroll](tools/DragScroll), `capslock_off`, `display_watcher`, `mouse_guard`, `DeskLight`, `ai_panel`, `hotkeys_doc.py` (generates `docs/hotkeys.md`) |
 | `tests/` | old-vs-new test kit for scripts and hotkeys, plus static checks that also run on GitHub ([tests/README.md](tests/README.md)) |
 | `CLAUDE.md` (= `GEMINI.md`) | rules for the AI agents working on this repo |
 | `docs/` | [hotkeys.md](docs/hotkeys.md), [sudoers.md](docs/sudoers.md), [chatgpt_profiles.md](docs/chatgpt_profiles.md), [ideas.md](docs/ideas.md) (later work) |
@@ -831,7 +831,7 @@ it does and who calls it.
 | `move_current_app_to_new_space_and_focus` | give the focused app a space of its own and go there |
 | `del_empty_spaces` | remove every space that has no real windows left |
 | `cycle_fullscreens_or_del_empty_spaces` | one key, two jobs: go to the next native-fullscreen space, or — if there are none — remove all empty spaces |
-| `cliclick_focus [window id]` | move the mouse to the centre of a window (default: the focused one) |
+| `cliclick_focus [--force] [window id]` | move the mouse to the centre of a window (default: the focused one); skips automatic centring via `mouse_guard` if you already moved the mouse (`--force` for manual hotkeys `ctrl - <` / `rcmd - n`) |
 | `mouse_dock` | show the Dock by moving the mouse to it, then bring the mouse back |
 | `mouse_display` | print the index of the display the mouse is on |
 | `quicklook_mouse` | mouse to the centre while Finder's Quick Look is open, back when it closes (yabai signal) |

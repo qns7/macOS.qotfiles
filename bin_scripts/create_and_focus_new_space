@@ -9,6 +9,7 @@
 # Bound to: alt + cmd - w  (skhd/window_space_and_display_management)
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
+mouse_anchor
 
 yabai -m space --create
 NEW_SPACE="$(yabai -m query --spaces --display | jq 'map(select(.["is-native-fullscreen"] == false))[-1].index')"

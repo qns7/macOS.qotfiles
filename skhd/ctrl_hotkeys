@@ -104,7 +104,7 @@ ctrl - h : open_or_focus "Helium"   # replaces "backspace"
 ctrl - 0x29 : return
 
 # ── < Y X C V B N M ─────────────────────────────────────────────────────────
-ctrl - 0x32 : ~/bin/cliclick_focus
+ctrl - 0x32 : ~/bin/cliclick_focus --force
     ctrl + cmd - 0x32 : skhd -k "hyper - 0x32"   # screenshot options (skhdrc)
     ctrl + alt - 0x32 : return
     ctrl + alt + cmd - 0x32 : return

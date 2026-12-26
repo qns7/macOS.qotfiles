@@ -13,6 +13,7 @@
 #            skhd shift - f14 (skhd/q1_specific)
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
+mouse_anchor
 
 FRONT_WIN=$(yabai -m query --windows --window 2>/dev/null)
 FRONT_APP=$(jq -r '.app // empty' <<< "$FRONT_WIN")

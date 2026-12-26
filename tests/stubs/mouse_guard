@@ -1,0 +1,59 @@
+#!/bin/bash
+# fake mouse_guard: shares the fake mouse in .mouse.sh (MOUSE_POS,
+# MOUSE_USER_MOVE) plus MOUSE_BUTTON_DOWN=1 and MOUSE_HID_MOVED=1.
+source "$(dirname "$0")/.mouse.sh"
+
+sub=${1:-}
+shift || true
+
+check_ok() {
+    local anchor=$1 threshold=$2 cur cx cy ax ay dx dy
+    [[ "${MOUSE_BUTTON_DOWN:-0}" == 1 ]] && return 1
+    if [[ -n "$anchor" && "$anchor" == *,* ]]; then
+        user_moves
+        cur=$(mouse_pos)
+        cx=${cur%%,*} cy=${cur#*,}
+        ax=${anchor%%,*} ay=${anchor#*,}
+        dx=$((cx - ax)) dy=$((cy - ay))
+        (( dx * dx + dy * dy >= threshold * threshold )) && return 1
+        return 0
+    fi
+    [[ "${MOUSE_HID_MOVED:-0}" == 1 ]] && return 1
+    return 0
+}
+
+case "$sub" in
+    pos)
+        echo "mouse_guard pos" >> "$LOG"
+        user_moves
+        mouse_pos
+        exit 0
+        ;;
+    ok|move)
+        anchor="" threshold=20 if_ok=0 target=""
+        while (( $# > 0 )); do
+            case "$1" in
+                --anchor)    anchor=${2:-}; shift 2 ;;
+                --threshold) threshold=${2:-20}; shift 2 ;;
+                --if-ok)     if_ok=1; shift ;;
+                *)           target=$1; shift ;;
+            esac
+        done
+        if [[ "$sub" == ok ]]; then
+            echo "mouse_guard ok${anchor:+ --anchor $anchor} --threshold $threshold" >> "$LOG"
+            check_ok "$anchor" "$threshold"
+            exit $?
+        fi
+        if (( if_ok )) && ! check_ok "$anchor" "$threshold"; then
+            echo "mouse_guard suppressed $target" >> "$LOG"
+            exit 1
+        fi
+        echo "mouse_guard move $target" >> "$LOG"
+        mouse_move "m:=${target%,*},=${target#*,}"
+        exit 0
+        ;;
+    *)
+        echo "mouse_guard $sub $*" >> "$LOG"
+        exit 2
+        ;;
+esac

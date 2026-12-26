@@ -22,6 +22,7 @@
 # Called by: most app hotkeys in skhd and many scripts.
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
+mouse_anchor
 
 COLD_START=""
 if [[ "${1:-}" == --cold-start ]]; then
@@ -141,12 +142,25 @@ focus_window() {
         wait_until is_ready "$id"
     fi
 
-    is_ready "$id" && cliclick_focus "$id"
+    local centered=0
+    if is_ready "$id" && mouse_idle; then
+        cliclick_focus "$id"
+        mouse_anchor
+        centered=1
+    fi
 
     (
         newest() { [[ "$(cat "$LAST_CALL" 2>/dev/null)" == "$$" ]]; }
         sleep 0.3
         newest || exit 0
+        # Already centred above and still focused: don't yank the mouse a second
+        # time 300 ms later.
+        if (( centered )) && is_ready "$id"; then
+            exit 0
+        fi
+        # User already moved the mouse (which may itself have shifted focus via
+        # focus_follows_mouse): don't pull focus or cursor back.
+        mouse_idle || exit 0
         if ! is_ready "$id"; then
             yabai -m window --focus "$id" 2>/dev/null
             wait_until is_ready "$id"
@@ -183,6 +197,8 @@ is_menu_bar_app() {
     [[ "$(app_type)" == *'"UIElement"'* ]]
 }
 arm_open_watched() {
+    local anchor_prefix=""
+    [[ "${MOUSE_ANCHOR:-}" =~ ^-?[0-9]+,-?[0-9]+$ ]] && anchor_prefix="MOUSE_ANCHOR=$MOUSE_ANCHOR "
     yabai -m signal --remove "open_or_focus_once" 2>/dev/null
     echo $$ > "$ONCE_OWNER"
     # shellcheck disable=SC2016  # $YABAI_WINDOW_ID is filled in by yabai when the signal fires
@@ -193,7 +209,7 @@ arm_open_watched() {
         action='yabai -m signal --remove open_or_focus_once; \
                 sleep 0.1; \
                 yabai -m window --focus $YABAI_WINDOW_ID; \
-                $HOME/bin/cliclick_focus $YABAI_WINDOW_ID'
+                '"${anchor_prefix}"'$HOME/bin/cliclick_focus $YABAI_WINDOW_ID'
     # app not found: don't leave the signal waiting for the next window
     if ! open -a "$APP"; then
         yabai -m signal --remove "open_or_focus_once" 2>/dev/null
@@ -259,7 +275,7 @@ focus_no_ax_window() {
             pos=$(display_center "$display")
         fi
         [[ -z "$pos" ]] && pos=$(display_center "${display:-}")
-        [[ -n "$pos" ]] && cliclick_at m "$pos"
+        [[ -n "$pos" ]] && { mouse_move_if_idle "$pos" || true; }
     fi
 
     # Start the signal-cleanup job only after the parent is done (avoids

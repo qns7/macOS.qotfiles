@@ -29,13 +29,19 @@ bin_scripts/yabai_space_on_display builtin ARGS=next
 bin_scripts/cliclick_focus base
 bin_scripts/cliclick_focus empty
 # Quick Look's 0×0 frame → the display's centre, not the screen's corner
-bin_scripts/cliclick_focus quicklook EXPECT='^cliclick m:=1280,=720$' NOT='^cliclick m:=0,=0$'
+bin_scripts/cliclick_focus quicklook EXPECT='^mouse_guard move 1280,720$' NOT='^mouse_guard move 0,0$'
 # frame left behind on display 1 after a move → centre of the window's own display (2)
-bin_scripts/cliclick_focus staleframe EXPECT='^cliclick m:=3460,=603$' NOT='^cliclick m:=1280,=720$'
+bin_scripts/cliclick_focus staleframe EXPECT='^mouse_guard move 3460,603$' NOT='^mouse_guard move 1280,720$'
 # a window by id (callers: open_or_focus, place_on_mouse_display, …): the centre of that window, not of the focused one
-bin_scripts/cliclick_focus base ARGS=806 EXPECT='^cliclick m:=3460,=603$'
+bin_scripts/cliclick_focus base ARGS=806 EXPECT='^mouse_guard move 3460,603$'
 # review 2026-12-11: asked for a window that is gone (closed right after it appeared) — the mouse stays put
-bin_scripts/cliclick_focus base ARGS=99999 MOUSE_POS=400,300 NOT='^cliclick m:' EXPECT='^mouse at 400,300 \(not moved\)$' EXPECT='^exit 1$'
+bin_scripts/cliclick_focus base ARGS=99999 MOUSE_POS=400,300 NOT='^mouse_guard move ' EXPECT='^mouse at 400,300 \(not moved\)$' EXPECT='^exit 1$'
+# mouse_guard: small jitter (< 20 px) still centres; intentional move / button held / HID move suppresses (exit 0); --force always centres
+bin_scripts/cliclick_focus base MOUSE_ANCHOR=400,300 MOUSE_POS=410,310 EXPECT='^mouse_guard move 1280,720$' EXPECT='^mouse at 1280,720$'
+bin_scripts/cliclick_focus base MOUSE_ANCHOR=400,300 MOUSE_POS=500,300 EXPECT='^mouse_guard suppressed 1280,720$' NOT='^mouse_guard move ' EXPECT='^mouse at 500,300 \(not moved\)$' EXPECT='^exit 0$'
+bin_scripts/cliclick_focus base MOUSE_POS=400,300 MOUSE_BUTTON_DOWN=1 EXPECT='^mouse_guard suppressed 1280,720$' NOT='^mouse_guard move ' EXPECT='^mouse at 400,300 \(not moved\)$' EXPECT='^exit 0$'
+bin_scripts/cliclick_focus base MOUSE_POS=400,300 MOUSE_HID_MOVED=1 EXPECT='^mouse_guard suppressed 1280,720$' NOT='^mouse_guard move ' EXPECT='^mouse at 400,300 \(not moved\)$' EXPECT='^exit 0$'
+bin_scripts/cliclick_focus base ARGS='--force 806' MOUSE_ANCHOR=400,300 MOUSE_POS=500,300 MOUSE_BUTTON_DOWN=1 EXPECT='^mouse_guard move 3460,603$' EXPECT='^mouse at 3460,603$'
 bin_scripts/quicklook_mouse quicklook YABAI_WINDOW_ID=862
 bin_scripts/quicklook_mouse base YABAI_WINDOW_ID=874
 bin_scripts/quicklook_mouse base ARGS=app_switched
@@ -95,6 +101,15 @@ bin_scripts/open_or_focus noax ARGS=Claude MOUSE_POS=3460,603 EXPECT='^open -a C
 bin_scripts/open_or_focus noax ARGS=WhatsApp LSAPPINFO_TYPE=UIElement MOUSE_POS=3460,603 EXPECT='^yabai -m space --focus 2$' EXPECT='to activate' EXPECT='^mouse at 1280,720$' NOT='^open -a'
 # live bug 2026-12-16: switching back from a has-ax-reference: false app (Claude/WhatsApp/Logi Tune) — yabai still thinks Firefox (503) has focus, but lsappinfo front has another PID
 bin_scripts/open_or_focus base ARGS=Firefox LSAPPINFO_FRONT_PID=99999 EXPECT='^open -a Firefox$' EXPECT='^yabai -m window --focus 503$' EXPECT='^cliclick_focus 503$'
+# mouse_guard: user moves mouse right after pressing app hotkey → centring suppressed (and +0.3 s retry doesn't yank either)
+bin_scripts/open_or_focus base ARGS=Firefox LSAPPINFO_FRONT_PID=99999 MOUSE_POS=400,300 MOUSE_USER_MOVE=2:100,100 NOT='^cliclick_focus 503$' EXPECT='^mouse at 100,100$'
+# mouse_guard: noax path respects user mouse move during the 0.15 s raise wait
+bin_scripts/open_or_focus noax ARGS=Claude MOUSE_POS=3460,603 MOUSE_USER_MOVE=2:100,100 EXPECT='^mouse_guard suppressed 1280,720$' NOT='^mouse_guard move ' EXPECT='^mouse at 100,100$'
+# mouse_guard: move_current_window_to_display suppresses both centres if moved early, or only the 2nd if moved during sleep 0.21
+bin_scripts/move_current_window_to_display base ARGS=next MOUSE_POS=400,300 MOUSE_USER_MOVE=2:100,100 NOT='^cliclick_focus' EXPECT='^mouse at 100,100$'
+bin_scripts/move_current_window_to_display base ARGS=next MOUSE_POS=400,300 MOUSE_USER_MOVE=5:3000,500 EXPECT='^cliclick_focus 503$' EXPECT='^cliclick_focus 503 \(suppressed\)$' EXPECT='^mouse at 3000,500$'
+# mouse_guard: change_and_focus_display keeps the initial display jump, suppresses follow-up cliclick_focus if moved
+bin_scripts/change_and_focus_display builtin MOUSE_USER_MOVE=2:3000,500 EXPECT='^cliclick m:=3460,=603$' EXPECT='^cliclick_focus \(suppressed\)$' EXPECT='^mouse at 3000,500$'
 bin_scripts/quit_script base FRONT_APP=Firefox
 # desk trace 2026-12-11: the quit window goes, macOS focuses Claude — no fixed 0.37 s waits, mouse follows the focus
 bin_scripts/quit_script base FRONT_APP=Firefox YABAI_AFTER='cmd - q' YABAI_GONE=503 YABAI_FOCUS=705 NOT='^sleep 0\.37$' EXPECT='^cliclick_focus' EXPECT='^mouse at 1280,720$'
@@ -103,7 +118,9 @@ bin_scripts/quit_script base FRONT_APP=Firefox YABAI_AFTER='cmd - q' YABAI_GONE=
 # last window on the space: desktop click + unhide (review 2026-12-11: hidden apps from AppKit, not the 1.5 s System Events walk), then the focus under the mouse
 bin_scripts/quit_script base FRONT_APP=Firefox YABAI_AFTER='cmd - q' YABAI_GONE='503 705 279 980 874 860 749' EXPECT='if \(app\.hidden\) app\.unhide' NOT='System Events" to set visible' EXPECT='^yabai -m window --focus mouse$'
 # desk trace 2026-12-11: you moved on during the ~1.5 s (reopened TextEdit) — mouse and focus are left alone
-bin_scripts/quit_script base FRONT_APP=Firefox YABAI_AFTER='cmd - q' YABAI_GONE='503 705 279 980 874 860 749' MOUSE_USER_MOVE=1:100,100 EXPECT='^mouse at 100,100$' NOT='^cliclick_focus' NOT='^yabai -m window --focus mouse$' EXPECT='^sketchybar --trigger space_refresh$'
+bin_scripts/quit_script base FRONT_APP=Firefox YABAI_AFTER='cmd - q' YABAI_GONE='503 705 279 980 874 860 749' MOUSE_USER_MOVE=4:100,100 EXPECT='^mouse at 100,100$' NOT='^cliclick_focus' NOT='^yabai -m window --focus mouse$' EXPECT='^sketchybar --trigger space_refresh$'
+# mouse_guard: you moved the mouse while the app was quitting — skip even the initial display centre and desktop click
+bin_scripts/quit_script base FRONT_APP=Firefox YABAI_AFTER='cmd - q' YABAI_GONE='503 705 279 980 874 860 749' MOUSE_POS=400,300 MOUSE_USER_MOVE=2:100,100 EXPECT='^mouse at 100,100$' NOT='^cliclick m:' NOT='^cliclick_focus' NOT='if \(app\.hidden\) app\.unhide' EXPECT='^sketchybar --trigger space_refresh$'
 bin_scripts/quit_script builtin FRONT_APP=Finder
 bin_scripts/quit_script base FRONT_APP=LogiTune
 bin_scripts/quit_script base FRONT_APP=Thunderbird

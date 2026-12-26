@@ -26,5 +26,5 @@ wait_for 15 yabai_ready
 custom_wake
 
 sleep 0.73                   # Karabiner's update agent may still be busy: not waited for
-cliclick_focus
+cliclick_focus --force
 cliclick c:.                 # click the desktop so iTerm doesn't keep focus

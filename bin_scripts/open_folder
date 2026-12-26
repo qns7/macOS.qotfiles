@@ -15,6 +15,12 @@
 #           ctrl + alt - t (--trash)
 # ─────────────────────────────────────────────────────────────────────────────
 
+source "$HOME/.config/lib/common.sh"
+mouse_anchor
+
+ANCHOR_PREFIX=""
+[[ "${MOUSE_ANCHOR:-}" =~ ^-?[0-9]+,-?[0-9]+$ ]] && ANCHOR_PREFIX="MOUSE_ANCHOR=$MOUSE_ANCHOR "
+
 yabai -m signal --remove finder_open_once 2> /dev/null   # one left from an interrupted run
 # shellcheck disable=SC2016  # $YABAI_WINDOW_ID is filled in by yabai when the signal fires
 yabai -m signal --add \
@@ -24,7 +30,7 @@ yabai -m signal --add \
   action='yabai -m signal --remove finder_open_once; \
           yabai -m window --focus $YABAI_WINDOW_ID; \
           yabai -m window $YABAI_WINDOW_ID --grid 1:2:0:0:1:1; \
-          $HOME/bin/cliclick_focus $YABAI_WINDOW_ID'
+          '"${ANCHOR_PREFIX}"'$HOME/bin/cliclick_focus $YABAI_WINDOW_ID'
 
 # no window (e.g. /Volumes/Screenshots not mounted): don't leave the signal
 # armed, or the next Finder window opened by hand would snap left

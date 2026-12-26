@@ -474,7 +474,7 @@
                                         "optional": []
                                     }
                                 },
-                                "to": [{ "shell_command": "$HOME/bin/cliclick_focus" }],
+                                "to": [{ "shell_command": "$HOME/bin/cliclick_focus --force" }],
                                 "type": "basic"
                             },
                             {

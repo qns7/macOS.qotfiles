@@ -14,6 +14,7 @@
 #           (skhd/window_space_and_display_management)
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
+mouse_anchor
 
 case "${1:-}" in
     next|prev) ;;
@@ -35,6 +36,9 @@ if [[ -n "$ID" && -n "$TARGET" ]]; then
 else
     yabai -m window --grid 1:1:0:0:1:1
 fi
-cliclick_focus ${ID:+"$ID"}
-sleep 0.21
-cliclick_focus ${ID:+"$ID"}
+if mouse_idle; then
+    cliclick_focus ${ID:+"$ID"}
+    mouse_anchor
+    sleep 0.21
+    cliclick_focus ${ID:+"$ID"}
+fi

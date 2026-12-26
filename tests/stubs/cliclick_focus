@@ -2,9 +2,25 @@
 # fake cliclick_focus: logs, then moves the fake mouse to the centre of the
 # focused window (or of window $1) — the real script's normal case; its
 # fallbacks (0×0 frames, stale frames) are tested on the script itself.
-echo "cliclick_focus $*" >> "$LOG"
 source "$(dirname "$0")/.mouse.sh"
 source "$(dirname "$0")/.windows.sh"
+
+raw_args="$*"
+force=0
+if [[ "${1:-}" == "--force" ]]; then
+    force=1
+    shift
+fi
+
+if (( ! force )); then
+    if ! "$(dirname "$0")/mouse_guard" ok ${MOUSE_ANCHOR:+--anchor "$MOUSE_ANCHOR"} \
+            --threshold "${MOUSE_MOVE_THRESHOLD:-20}"; then
+        echo "cliclick_focus${raw_args:+ $raw_args} (suppressed)" >> "$LOG"
+        exit 0
+    fi
+fi
+
+echo "cliclick_focus $raw_args" >> "$LOG"
 pos=$(jq -r --arg id "${1:-}" 'first(.[] | select(if $id == "" then ."has-focus" else (.id | tostring) == $id end))
     | select(.frame.w > 0 and .frame.h > 0) | .frame | "=\(.x + .w/2 | floor),=\(.y + .h/2 | floor)"' \
     <(fake_windows) 2>/dev/null)

@@ -11,6 +11,7 @@
 # Bound to: ctrl - b  (skhd/ctrl_hotkeys); also the badge item in sketchybar
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
+mouse_anchor
 
 if ! pgrep -x thunderbird > /dev/null; then
     sketchybar --set front_app icon.color="$COLOR_DIM"

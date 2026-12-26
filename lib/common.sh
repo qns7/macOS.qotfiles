@@ -154,6 +154,76 @@ display_center() {
 # of or above the main one) from being read as a relative move.
 cliclick_at() { cliclick "$1:=${2%,*},=${2#*,}"; }
 
+# ── mouse guard (suppress automatic centring when the user moved the mouse) ──
+# Distance threshold in screen points from the anchor taken when a hotkey or
+# script started: small bumps / trackball desk vibration (1–5 px) are ignored;
+# intentional moves (30–300+ px) suppress automatic centring.
+MOUSE_MOVE_THRESHOLD=20
+
+# mouse_pos — current cursor position "x,y" (~3 ms via mouse_guard, fallback cliclick).
+mouse_pos() {
+    if command -v mouse_guard >/dev/null 2>&1; then
+        mouse_guard pos
+    else
+        cliclick p: | tr -d '[:space:]'
+    fi
+}
+
+# mouse_anchor [x,y] — snapshot and export MOUSE_ANCHOR (default: current cursor
+# position). Call at the start of a script that auto-centres later, and again
+# right after any intentional cursor warp it performs itself.
+mouse_anchor() {
+    MOUSE_ANCHOR="${1:-$(mouse_pos)}"
+    export MOUSE_ANCHOR
+}
+
+# mouse_idle — true (0) if the user has NOT moved the mouse ≥ MOUSE_MOVE_THRESHOLD
+# since MOUSE_ANCHOR and is not holding a mouse button (when MOUSE_ANCHOR is unset,
+# falls back to macOS HID timers via mouse_guard).
+mouse_idle() {
+    if command -v mouse_guard >/dev/null 2>&1; then
+        mouse_guard ok ${MOUSE_ANCHOR:+--anchor "$MOUSE_ANCHOR"} --threshold "$MOUSE_MOVE_THRESHOLD"
+        return $?
+    fi
+    # Fallback without Command Line Tools / mouse_guard: check anchor distance via cliclick.
+    [[ -n "${MOUSE_ANCHOR:-}" && "$MOUSE_ANCHOR" == *,* ]] || return 0
+    local cur cx cy ax ay dx dy
+    cur=$(cliclick p: | tr -d '[:space:]')
+    [[ "$cur" == *,* ]] || return 0
+    cx=${cur%%,*} cy=${cur#*,} ax=${MOUSE_ANCHOR%%,*} ay=${MOUSE_ANCHOR#*,}
+    dx=$((cx - ax)) dy=$((cy - ay))
+    (( dx * dx + dy * dy < MOUSE_MOVE_THRESHOLD * MOUSE_MOVE_THRESHOLD ))
+}
+
+# mouse_move_if_idle <x,y> — atomically check mouse_idle and move the cursor to
+# x,y (~3 ms via mouse_guard, fallback cliclick). Returns 0 if moved, 1 if
+# suppressed. Updates MOUSE_ANCHOR when it moves.
+mouse_move_if_idle() {
+    local pos=$1
+    if command -v mouse_guard >/dev/null 2>&1; then
+        mouse_guard move --if-ok ${MOUSE_ANCHOR:+--anchor "$MOUSE_ANCHOR"} \
+            --threshold "$MOUSE_MOVE_THRESHOLD" "$pos" || return 1
+    else
+        mouse_idle || return 1
+        cliclick_at m "$pos"
+    fi
+    MOUSE_ANCHOR=$pos
+    export MOUSE_ANCHOR
+}
+
+# mouse_move_force <x,y> — unconditional cursor move (~3 ms via mouse_guard,
+# fallback cliclick). Updates MOUSE_ANCHOR.
+mouse_move_force() {
+    local pos=$1
+    if command -v mouse_guard >/dev/null 2>&1; then
+        mouse_guard move "$pos"
+    else
+        cliclick_at m "$pos"
+    fi
+    MOUSE_ANCHOR=$pos
+    export MOUSE_ANCHOR
+}
+
 # window_on_display <window id> <display index> — yabai reports the window's
 # centre inside that display. Its frame lags behind a move to another display
 # (seconds at times), and cliclick_focus would send the mouse to the old place,

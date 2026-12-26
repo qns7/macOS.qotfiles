@@ -27,12 +27,13 @@ else
     TARGET=$(yabai -m query --displays | jq --argjson s "${SOURCE:-0}" \
         '[.[].index] | sort | (map(select(. > $s)) | first) // first')
     center_cursor_on_display "$TARGET"
+    mouse_anchor
     sleep 0.1
     # The mouse already sits at the target display's centre. cliclick_focus
     # follows yabai's focused window, which can still be on the display we
     # just left — so only call it once focus has arrived on the target.
     if visible_space_is_empty "$TARGET"; then
-        reveal_desktop
+        mouse_idle && reveal_desktop
     else
         sleep 0.1
         [[ $(yabai -m query --windows --window 2>/dev/null | jq '.display') == "$TARGET" ]] \

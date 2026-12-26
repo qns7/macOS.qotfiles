@@ -10,6 +10,7 @@
 # Bound to: ctrl + arrows / ü + ä # and fn + I J K L P … (skhd/window_space_…)
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
+mouse_anchor
 
 case "${1:-}" in
     fill)         GRID=1:1:0:0:1:1 ;;
