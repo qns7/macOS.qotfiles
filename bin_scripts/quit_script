@@ -161,7 +161,7 @@ focus_moved() {
 [[ -n "$FRONT_WINDOW_ID" ]] && poll 12 0.02 front_window_gone
 if mouse_idle; then
     PLACED=$(display_center "$CURRENT_DISPLAY_INDEX")
-    [[ -n "$PLACED" ]] && cliclick_at m "$PLACED" && mouse_anchor "$PLACED"
+    [[ -n "$PLACED" ]] && mouse_move_force "$PLACED"
     if visible_space_is_empty "$(mouse_display)"; then
         # the quit app was the last one on this space: show the desktop
         sleep 0.37

@@ -37,7 +37,7 @@ SUBROLE=$(yabai -m query --windows --window "${YABAI_WINDOW_ID:-}" 2>/dev/null |
 
 if [[ "$SUBROLE" == "Quick Look" ]]; then
     [[ -f "$POS_FILE" ]] && exit 0          # already centred for this preview
-    cliclick p > "$POS_FILE"
+    mouse_pos > "$POS_FILE"
     center_cursor_on_display
     exit 0
 fi
@@ -56,7 +56,7 @@ rm -f "$POS_FILE"
 if yabai -m query --windows --window "${YABAI_WINDOW_ID:-}" 2>/dev/null \
     | jq -e --argjson x "${POS%,*}" --argjson y "${POS#*,}" \
         '.frame | $x >= .x and $x < .x + .w and $y >= .y and $y < .y + .h' >/dev/null; then
-    cliclick_at m "$POS"
+    mouse_move_force "$POS"
 else
     cliclick_focus "${YABAI_WINDOW_ID:-}"
 fi

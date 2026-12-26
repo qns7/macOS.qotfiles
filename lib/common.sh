@@ -401,7 +401,7 @@ place_on_display() {
 center_cursor_on_display() {
     local pos
     pos=$(display_center "${1:-}")
-    [[ -n "$pos" ]] && cliclick_at m "$pos"
+    [[ -n "$pos" ]] && mouse_move_force "$pos"
 }
 
 # visible_space_is_empty <display> — no visible windows on the display.
