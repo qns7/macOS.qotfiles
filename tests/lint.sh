@@ -52,7 +52,7 @@ for f in $(git ls-files); do
     esac
 done
 if (( has_swiftc )) && command -v clang > /dev/null 2>&1 && [[ -f tools/DragScroll/DragScroll/main.c ]]; then
-    clang -fsyntax-only -Wall -framework ApplicationServices tools/DragScroll/DragScroll/main.c || fail "clang syntax tools/DragScroll/DragScroll/main.c"
+    clang -fsyntax-only -Wall tools/DragScroll/DragScroll/main.c || fail "clang syntax tools/DragScroll/DragScroll/main.c"
 fi
 done_check "syntax + shellcheck: $(wc -l < "$LIST" | tr -d ' ') shell files; zsh / Python / Node / Swift / C syntax"
 
