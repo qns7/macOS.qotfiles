@@ -1,7 +1,7 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────────────────────────
-# close_soundid — close the SoundID Reference window, then put the focus back
-#                 in order.
+# close_soundid [--hotkey] — close the SoundID Reference window, then put the
+#                            focus back in order.
 #
 # System Events presses the window's own close button (AXCloseButton) through
 # Accessibility: no mouse move, wherever the window is. (yabai's own
@@ -12,15 +12,46 @@
 # SoundID keeps running in the background and keeps processing audio; its
 # window stays in yabai's list, invisible — so only a visible one is closed.
 #
-# Called by: ctrl + cmd - w in SoundID (skhd), custom_wake, the audio item
-#            in sketchybar
+# With --hotkey (ctrl + cmd - w in SoundID Reference), also runs the follow-up
+# centring, mouse-focus and SketchyBar refreshes — suppressing every mouse /
+# focus pull if the user already moved the mouse or pressed a new key.
+#
+# Called by: ctrl + cmd - w in SoundID (skhd, with --hotkey), custom_wake,
+#            the audio item in sketchybar
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 mouse_anchor
+
+HOTKEY=0
+[[ "${1:-}" == "--hotkey" ]] && HOTKEY=1
 
 VISIBLE=$(yabai -m query --windows | jq 'any(.[]; .app == "SoundID Reference" and ."is-visible")')
 [[ "$VISIBLE" == true ]] || exit 0
 
 osascript -e 'tell application "System Events" to tell process "SoundID Reference" to click (first button of window 1 whose subrole is "AXCloseButton")' >/dev/null || exit 1
 sleep 0.1
-cliclick_focus
+if (( ! HOTKEY )); then
+    cliclick_focus
+    exit 0
+fi
+
+if mouse_idle; then
+    cliclick_focus
+    mouse_anchor "$(mouse_pos)"   # keep KEY_ANCHOR from start; update MOUSE_ANCHOR after our own centre
+    sleep 0.37
+    if mouse_idle; then
+        cliclick_focus
+        mouse_anchor "$(mouse_pos)"
+        sleep 0.07
+        sketchybar --trigger space_refresh
+        if mouse_idle; then
+            yabai -m window --focus mouse >/dev/null 2>&1 || true
+        fi
+    else
+        sketchybar --trigger space_refresh
+    fi
+else
+    sketchybar --trigger space_refresh
+fi
+sleep 1.73
+sketchybar --trigger space_refresh

@@ -148,7 +148,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl + alt - q` | elsewhere | *blocked* |
 | `ctrl + alt + cmd - q` |  | *blocked* |
 | `ctrl - w` |  | `open_or_focus "TextEdit"` |
-| `ctrl + cmd - w` | in SoundID Reference | `~/bin/close_soundid; sleep 0.37; ~/bin/cliclick_focus; sleep 0.07; …` |
+| `ctrl + cmd - w` | in SoundID Reference | close SoundID window, then restore mouse/focus |
 | `ctrl + cmd - w` | elsewhere | `~/bin/close_window` |
 | `ctrl + alt - w` |  | `open_or_focus "Pages"` |
 | `ctrl - e` |  | `open_folder ~/Shelf` — replaces "end of line". TODO: odd when both displays have Finder windows |

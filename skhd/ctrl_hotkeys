@@ -37,7 +37,7 @@ ctrl - q : open_or_focus "Notes"
 
 ctrl - w : open_or_focus "TextEdit"
     ctrl + cmd - w [   # close the window, then put mouse and focus back in order
-        "SoundID Reference" : ~/bin/close_soundid; sleep 0.37; ~/bin/cliclick_focus; sleep 0.07; sketchybar --trigger space_refresh; yabai -m window --focus mouse; sleep 1.73; sketchybar --trigger space_refresh
+        "SoundID Reference" : ~/bin/close_soundid --hotkey   # close SoundID window, then restore mouse/focus
         * : ~/bin/close_window
     ]
     ctrl + alt - w : open_or_focus "Pages"
