@@ -37,7 +37,96 @@ alias t="tty-clock -c -C 7 -D"   # big clock
 alias ff="clear; fastfetch"
 alias m="cmatrix -a -b -u 3"
 alias p="btop"
-alias clean="mole clean"
+# clean — run `mole clean`, then print a read-only Time Machine backup &
+# local-snapshot summary (works offline without mounting or sudo; leaves
+# APFS local snapshots intact so unsynced snapshots and the delta baseline
+# aren't lost).
+_tm_status_line() {
+  python3 - <<'PY'
+import os, plistlib, re, subprocess
+from datetime import datetime, timezone
+
+plist_path = "/Library/Preferences/com.apple.TimeMachine.plist"
+if not os.path.exists(plist_path):
+    raise SystemExit(0)
+try:
+    with open(plist_path, "rb") as f:
+        tm = plistlib.load(f)
+except Exception:
+    raise SystemExit(0)
+
+dests = tm.get("Destinations") or []
+if not dests:
+    raise SystemExit(0)
+
+last_ext = None
+ref_snap = None
+last_result = None
+for d in dests:
+    dates = d.get("SnapshotDates") or []
+    if dates:
+        dt = max(dates).replace(tzinfo=timezone.utc).astimezone()
+        if last_ext is None or dt > last_ext:
+            last_ext = dt
+            last_result = d.get("RESULT")
+            r = d.get("ReferenceLocalSnapshotDate")
+            ref_snap = r.replace(tzinfo=timezone.utc).astimezone() if r else None
+
+try:
+    st = subprocess.run(["tmutil", "status"], capture_output=True, text=True, timeout=3).stdout
+    running = bool(re.search(r'(?:^|\s)"?Running"?\s*=\s*1(?:\s*;|$)', st))
+except Exception:
+    running = False
+
+snaps = []
+try:
+    out = subprocess.run(["tmutil", "listlocalsnapshotdates", "/"], capture_output=True, text=True, timeout=5).stdout
+    for line in out.splitlines():
+        line = line.strip()
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}-\d{6}", line):
+            snaps.append(datetime.strptime(line, "%Y-%m-%d-%H%M%S").astimezone())
+except Exception:
+    pass
+
+parts = []
+if running:
+    parts.append("backup running")
+if last_ext is not None:
+    s = f"last external backup {last_ext.strftime('%Y-%m-%d %H:%M')}"
+    if last_result not in (None, 0):
+        s += f" (result {last_result})"
+    parts.append(s)
+else:
+    parts.append("no completed external backup recorded")
+
+n = len(snaps)
+snap_word = "local snapshot" if n == 1 else "local snapshots"
+cutoff = ref_snap or last_ext
+if n == 0:
+    parts.append("0 local snapshots")
+elif running or cutoff is None:
+    parts.append(f"{n} {snap_word}")
+else:
+    unsynced = sum(1 for dt in snaps if dt > cutoff)
+    synced = n - unsynced
+    if unsynced == 0:
+        parts.append(f"{n} {snap_word} (all synced — baseline kept for fast diffs)")
+    elif synced > 0:
+        parts.append(f"{n} {snap_word} ({unsynced} unsynced, {synced} baseline)")
+    else:
+        parts.append(f"{n} {snap_word} ({unsynced} unsynced)")
+
+print("Time Machine: " + " · ".join(parts))
+PY
+}
+
+clean() {
+  mole clean "$@"
+  local rc=$?
+  echo ""
+  _tm_status_line
+  return "$rc"
+}
 alias gc="ghostty +show-config --default --docs > ~/Shelf/ghostty_man_cfg.txt"
 # alias up_fonts="brew upgrade --cask $(brew list --cask | grep '^font-')"
 up_fonts() {

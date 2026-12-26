@@ -195,3 +195,15 @@ revisited instead of rediscovered.
   We won't edit a signed third-party app's `Info.plist`; instead, clicking
   the SketchyBar `CAM` item while orange brings Logi Tune back to the front,
   and `ctrl + cmd - q` quits it when done.
+- **Deleting Time Machine local snapshots in `clean`** (2026-12-26).
+  Checked live on `/Library/Preferences/com.apple.TimeMachine.plist` and
+  `tmutil`: `Destinations.0.RESULT` stays `0` indefinitely after the last
+  completed external backup — even while unplugged with newer unsynced local
+  snapshots on `/System/Volumes/Data` — so gating `tmutil deletelocalsnapshots /`
+  on `RESULT == 0` would wipe unsynced local snapshots. Meanwhile, macOS already
+  prunes older synced snapshots automatically after each external backup,
+  keeping only `ReferenceLocalSnapshotDate` (all `Purgeable: Yes`) for fast
+  APFS incremental diffs, and `mole clean` intentionally treats local snapshots
+  as report-only. Instead, `clean()` in `zsh_configs/.zshrc` prints a read-only
+  Time Machine summary (last external backup + synced/unsynced local snapshot
+  counts) after `mole clean`.
