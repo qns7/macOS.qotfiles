@@ -13,7 +13,7 @@ ctrl - 0x2C : yabai --restart-service   # ctrl + - : restart yabai (= fn - y) wh
 
 # ── window size and position ────────────────────────────────────────────────
 ctrl - up : win_grid fill   # replaces "focus next control"
-ctrl - down : yabai -m window --move abs:0:0; sleep 0.1; yabai -m window --resize abs:1800:1131; sleep 0.1; skhd -k "fn + ctrl - c"; sleep 0.73; ~/bin/cliclick_focus   # 1800 × 1131 (built-in screen without the notch) at 0/0, then centre
+ctrl - down : m=$(mouse_guard pos 2>/dev/null); yabai -m window --move abs:0:0; sleep 0.1; yabai -m window --resize abs:1800:1131; sleep 0.1; skhd -k "fn + ctrl - c"; k=$(mouse_guard keys 2>/dev/null); sleep 0.73; MOUSE_ANCHOR=$m KEY_ANCHOR=$k ~/bin/cliclick_focus   # 1800 × 1131 (built-in screen without the notch) at 0/0, then centre
 ctrl - left : win_grid left
 ctrl - right : win_grid right
 
@@ -27,11 +27,11 @@ ctrl - 0x1E : win_grid top-right
 ctrl - 0x27 : win_grid bottom-left
 ctrl - 0x2A : win_grid bottom-right
 
-ctrl + alt - down : skhd -k "ctrl + fn - c"; sleep 0.37; ~/bin/cliclick_focus   # centre (macOS window management)
+ctrl + alt - down : skhd -k "ctrl + fn - c"; read -r m k <<< "$(mouse_guard state 2>/dev/null)"; sleep 0.37; MOUSE_ANCHOR=$m KEY_ANCHOR=$k ~/bin/cliclick_focus   # centre (macOS window management)
 
 # ── the same on the laptop keyboard: fn + I J K L ───────────────────────────
 fn - i : win_grid fill
-fn - k : yabai -m window --move abs:0:0; sleep 0.1; yabai -m window --resize abs:1800:1131; sleep 0.1; skhd -k "fn + ctrl - c"; sleep 0.37; ~/bin/cliclick_focus   # 1800 × 1131, centred
+fn - k : m=$(mouse_guard pos 2>/dev/null); yabai -m window --move abs:0:0; sleep 0.1; yabai -m window --resize abs:1800:1131; sleep 0.1; skhd -k "fn + ctrl - c"; k=$(mouse_guard keys 2>/dev/null); sleep 0.37; MOUSE_ANCHOR=$m KEY_ANCHOR=$k ~/bin/cliclick_focus   # 1800 × 1131, centred
 fn - j : win_grid left
 fn - l : win_grid right
 
@@ -45,7 +45,7 @@ fn - 0x21 : win_grid top-right
 fn - 0x29 : win_grid bottom-left
 fn - 0x27 : win_grid bottom-right
 
-fn + alt - k : skhd -k "ctrl + fn - c"; sleep 0.37; ~/bin/cliclick_focus   # centre
+fn + alt - k : skhd -k "ctrl + fn - c"; read -r m k <<< "$(mouse_guard state 2>/dev/null)"; sleep 0.37; MOUSE_ANCHOR=$m KEY_ANCHOR=$k ~/bin/cliclick_focus   # centre
 
 # ── spaces ──────────────────────────────────────────────────────────────────
 # previous / next space on this display; without ctrl empty spaces are removed

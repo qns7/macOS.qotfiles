@@ -31,8 +31,8 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `alt + cmd - down` | in Finder | `osascript ~/bin/open_in_new_window.applescript` |
 | `alt + cmd - down` | elsewhere | *passes through* |
 | `alt + cmd - 0x0A` |  | `cliclick m:+0,+1 && cliclick m:+0,-1 && ~/bin/cliclick_focus && skh…` |
-| `alt + cmd - 0x14` |  | `if [[ -f /tmp/mission_control.open ]]; then skhd -k "0xA0"; rm -f /…` |
-| `alt + cmd - tab` |  | `skhd -k "hyper - tab"; sleep 0.07; ~/bin/cliclick_focus; sketchybar…` |
+| `alt + cmd - 0x14` |  | Mission Control |
+| `alt + cmd - tab` |  | next window |
 | `fn + alt - tab` |  | `skhd -k "hyper - tab"; sleep 0.07; win_grid fill; sketchybar --trig…` |
 
 ## Keychron Q1 keys (`skhd/q1_specific`)
@@ -152,8 +152,8 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl + cmd - w` | elsewhere | `~/bin/close_window` |
 | `ctrl + alt - w` |  | `open_or_focus "Pages"` |
 | `ctrl - e` |  | `open_folder ~/Shelf` — replaces "end of line". TODO: odd when both displays have Finder windows |
-| `ctrl + cmd - e` |  | `osascript -e 'tell application "System Events" to tell process "Fin…` |
-| `ctrl + alt - e` |  | `! pgrep -x "Karabiner-Elements" > /dev/null && (open_or_focus "Kara…` |
+| `ctrl + cmd - e` |  | Finder to the front |
+| `ctrl + alt - e` |  | Karabiner-Elements |
 | `ctrl - r` |  | `open_or_focus Reaper` |
 | `ctrl + cmd - r` |  | `open_or_focus "DaVinci Resolve"` — replaces "swap characters" |
 | `ctrl + alt - r` |  | `open_or_focus "Reminders"` |
@@ -174,7 +174,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl + alt - s` |  | `open_or_focus --cold-start 1 "System Settings"` |
 | `ctrl + alt + cmd - s` |  | *blocked* |
 | `ctrl - d` |  | `mouse_dock` — replaces "forward delete" |
-| `ctrl + alt - d` |  | `pgrep -fl "DeepL.app" >/dev/null && open_or_focus ~/Applications/De…` |
+| `ctrl + alt - d` |  | DeepL (web app) |
 | `ctrl + alt + cmd - d` |  | `open_folder ~/Downloads` |
 | `ctrl - f` |  | `k=$(mouse_guard keys 2>/dev/null); open_or_focus "Firefox"; sleep 0…` — replaces "character forward" |
 | `ctrl + cmd - f` | in TV | `skhd -k "fn - f"` |
@@ -199,7 +199,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl + alt + cmd - c` |  | `open_or_focus Calculator` |
 | `ctrl - v` |  | `open_or_focus "Visual Studio Code"` |
 | `ctrl + cmd - v` |  | `open_or_focus "IINA"` |
-| `ctrl + alt - v` |  | `open -a "Windows App"; sleep 0.37; ~/bin/cliclick_focus` |
+| `ctrl + alt - v` |  | Windows App |
 | `ctrl + alt + cmd - v` |  | OBS virtual camera |
 | `ctrl - b` |  | `thunderbird_start` — replaces "character back" |
 | `ctrl + cmd - b` |  | *blocked* |

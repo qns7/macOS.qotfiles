@@ -44,8 +44,8 @@ ctrl - w : open_or_focus "TextEdit"
     # ctrl + alt + cmd - w: app to a new space, see window_space_and_display_management
 
 ctrl - e : open_folder ~/Shelf   # replaces "end of line". TODO: odd when both displays have Finder windows
-    ctrl + cmd - e : osascript -e 'tell application "System Events" to tell process "Finder" to set frontmost to true'; sleep 0.21; ~/bin/cliclick_focus
-    ctrl + alt - e : ! pgrep -x "Karabiner-Elements" > /dev/null && (open_or_focus "Karabiner-Elements"; sleep 0.37; open_or_focus "Karabiner-Elements"; sleep 0.1; still_focused "Karabiner-Elements" && { skhd -k "ctrl - down"; sleep 0.37; still_focused "Karabiner-Elements" && open_or_focus "Karabiner-Elements"; }) || open_or_focus "Karabiner-Elements"
+    ctrl + cmd - e : read -r m k <<< "$(mouse_guard state 2>/dev/null)"; osascript -e 'tell application "System Events" to tell process "Finder" to set frontmost to true'; sleep 0.21; MOUSE_ANCHOR=$m KEY_ANCHOR=$k ~/bin/cliclick_focus   # Finder to the front
+    ctrl + alt - e : if pgrep -x "Karabiner-Elements" >/dev/null; then open_or_focus "Karabiner-Elements"; else k=$(mouse_guard keys 2>/dev/null); open_or_focus "Karabiner-Elements"; sleep 0.37; { [ -z "$k" ] || mouse_guard ok --key-anchor "$k"; } && { open_or_focus "Karabiner-Elements"; sleep 0.1; still_focused "Karabiner-Elements" && { [ -z "$k" ] || mouse_guard ok --key-anchor "$k"; } && { skhd -k "ctrl - down"; sleep 0.37; still_focused "Karabiner-Elements" && open_or_focus "Karabiner-Elements"; }; }; fi   # Karabiner-Elements
 
 ctrl - r : open_or_focus Reaper
     ctrl + cmd - r : open_or_focus "DaVinci Resolve"   # replaces "swap characters"
@@ -81,11 +81,11 @@ ctrl - s : open_or_focus "Safari"
 
 ctrl - d : mouse_dock   # replaces "forward delete"
     # DeepL (web app): if not running, open it at a fixed size, centre it and reload
-    ctrl + alt - d : pgrep -fl "DeepL.app" >/dev/null && open_or_focus ~/Applications/DeepL.app || (open_or_focus ~/Applications/DeepL.app && sleep 0.73 && still_focused DeepL && { yabai -m window --move abs:0:0; sleep 0.1; yabai -m window --resize abs:1737:1073; sleep 0.1; skhd -k "fn + ctrl - c"; sleep 0.73; ~/bin/cliclick_focus && sleep 0.37 && still_focused DeepL && skhd -k "cmd - r"; })
+    ctrl + alt - d : if pgrep -fl "DeepL.app" >/dev/null; then open_or_focus ~/Applications/DeepL.app; else open_or_focus ~/Applications/DeepL.app && sleep 0.73 && still_focused DeepL && { m=$(mouse_guard pos 2>/dev/null); yabai -m window --move abs:0:0; sleep 0.1; yabai -m window --resize abs:1737:1073; sleep 0.1; skhd -k "fn + ctrl - c"; k=$(mouse_guard keys 2>/dev/null); sleep 0.73; MOUSE_ANCHOR=$m KEY_ANCHOR=$k ~/bin/cliclick_focus && sleep 0.37 && still_focused DeepL && [[ -z "$k" || "$(mouse_guard keys 2>/dev/null)" == "$k" ]] && skhd -k "cmd - r"; }; fi   # DeepL (web app)
     ctrl + alt + cmd - d :  open_folder ~/Downloads
 
 # Firefox twice: the first call doesn't always get the window to the front (skip the 2nd if already focused, mouse moved, or a key was pressed)
-ctrl - f : k=$(mouse_guard keys 2>/dev/null); open_or_focus "Firefox"; sleep 0.07; still_focused Firefox || { mouse_guard ok ${k:+--key-anchor "$k"} && open_or_focus "Firefox"; }   # replaces "character forward"
+ctrl - f : k=$(mouse_guard keys 2>/dev/null); open_or_focus "Firefox"; sleep 0.07; still_focused Firefox || { { [ -z "$k" ] || mouse_guard ok --key-anchor "$k"; } && open_or_focus "Firefox"; }   # replaces "character forward"
     ctrl + cmd - f [   # in TV: fn - f; elsewhere macOS native fullscreen
         "TV" : skhd -k "fn - f"
         * ~
@@ -124,7 +124,7 @@ ctrl - c : skhd -k "hyper - o"   # Shottr (hyper - o)
 
 ctrl - v : open_or_focus "Visual Studio Code"
     ctrl + cmd - v : open_or_focus "IINA"
-    ctrl + alt - v : open -a "Windows App"; sleep 0.37; ~/bin/cliclick_focus
+    ctrl + alt - v : read -r m k <<< "$(mouse_guard state 2>/dev/null)"; open -a "Windows App"; sleep 0.37; MOUSE_ANCHOR=$m KEY_ANCHOR=$k ~/bin/cliclick_focus   # Windows App
     ctrl + alt + cmd - v : skhd -k "hyper - v"   # OBS virtual camera
 
 ctrl - b : thunderbird_start   # replaces "character back"

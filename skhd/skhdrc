@@ -80,9 +80,9 @@ alt + cmd - down [   # Finder: open the selected folders in new windows
 alt + cmd - 0x0A : cliclick m:+0,+1 && cliclick m:+0,-1 && ~/bin/cliclick_focus && skhd -k "hyper - 0x0A"
 # Mission Control (0xA0); then show the spaces bar by moving the mouse to the top
 # of the first display. Pressing again while it is open closes it.
-alt + cmd - 0x14 : if [[ -f /tmp/mission_control.open ]]; then skhd -k "0xA0"; rm -f /tmp/mission_control.open; sleep 0.21; cliclick_focus; else skhd -k "0xA0"; sleep 0.1; read -r X Y <<< "$(yabai -m query --displays | jq -r 'min_by(.index) | .frame | "\((.x + .w/2) | floor) \(.y | floor)"')"; cliclick m:="$X",="$Y" && sleep 0.21 && cliclick m:="$X",="$Y"; fi
+alt + cmd - 0x14 : if [[ -f /tmp/mission_control.open ]]; then skhd -k "0xA0"; rm -f /tmp/mission_control.open; read -r m k <<< "$(mouse_guard state 2>/dev/null)"; sleep 0.21; MOUSE_ANCHOR=$m KEY_ANCHOR=$k cliclick_focus; else skhd -k "0xA0"; sleep 0.1; read -r X Y <<< "$(yabai -m query --displays | jq -r 'min_by(.index) | .frame | "\((.x + .w/2) | floor) \(.y | floor)"')"; cliclick m:="$X",="$Y" && sleep 0.21 && cliclick m:="$X",="$Y"; fi   # Mission Control
 # next window (hyper - tab); fn + alt also maximises it
-alt + cmd - tab : skhd -k "hyper - tab"; sleep 0.07; ~/bin/cliclick_focus; sketchybar --trigger space_refresh
+alt + cmd - tab : skhd -k "hyper - tab"; read -r m k <<< "$(mouse_guard state 2>/dev/null)"; sleep 0.07; MOUSE_ANCHOR=$m KEY_ANCHOR=$k ~/bin/cliclick_focus; sketchybar --trigger space_refresh   # next window
 fn + alt - tab : skhd -k "hyper - tab"; sleep 0.07; win_grid fill; sketchybar --trigger space_refresh
 # (a custom script once replaced this to stop macOS jumping across displays,
 #  but it was buggy with Firefox / LibreOffice Writer — it's in git history)
