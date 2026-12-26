@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// ai_panel — floating non-activating dropdown panel for the C:1:2:G AI monitor.
+// ai_panel — floating non-activating dropdown panel for the C:1:2:3:G AI monitor.
 //
 // Why a standalone AppKit NSPanel instead of a SketchyBar popup:
 //   SketchyBar only renders popups on the currently focused display
@@ -8,7 +8,7 @@
 //   left SketchyBar's popup parked off-screen at (-9999, -9999).
 //
 //   A borderless .nonactivatingPanel at .popUpMenu level places itself directly
-//   under C:1:2:G on the built-in display using global coordinates — regardless
+//   under C:1:2:3:G on the built-in display using global coordinates — regardless
 //   of which display holds focus or where the pointer is — without stealing
 //   focus, moving the mouse, running a background daemon, or needing
 //   Accessibility permission.
@@ -444,7 +444,7 @@ final class PanelController: NSObject, NSApplicationDelegate {
             if self.panel.frame.contains(pt) {
                 return
             }
-            // If left-clicking directly on C:1:2:G in the bar, let click_ai.sh toggle
+            // If left-clicking directly on C:1:2:3:G in the bar, let click_ai.sh toggle
             // send SIGTERM instead of racing (close + immediate re-open).
             if event.type == .leftMouseDown, let barRect = self.barRectAppKit, barRect.contains(pt) {
                 return

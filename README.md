@@ -100,7 +100,8 @@ week, week 50. The bar is [decoded below](#sketchybar).)*
   in the end I can implement everything I came across via bash or osascript
   (AppleScript) using jq, cliclick and all these awesome Homebrew formulae.
   Most of the time it's even faster this way. And where there was no tool for
-  what I wanted, I built one: [mkff](#own-apps) and [DragScroll](#own-apps).
+  what I wanted, I built one: [mkff](#own-apps), [DragScroll](#own-apps),
+  [DeskLight](#own-apps) and a few tiny Swift helpers.
 - **Why skhd *and* Karabiner?** Karabiner can technically do everything skhd
   does. But skhd is SO nice to handle and so easy: quickly adding a thing takes
   one line, and the config files are just beautiful — separate files, building
@@ -243,7 +244,8 @@ Then the parts that can't (or shouldn't) be scripted:
   so — tested with fake files only, not with a second unit: check the mixer
   afterwards.
 - **Command Line Tools** (`xcode-select --install`): `install.sh` builds
-  DragScroll and `capslock_off` with them — no Xcode needed.
+  DragScroll, DeskLight and the Swift helpers (`capslock_off`,
+  `display_watcher`, `mouse_guard`, `ai_panel`) with them — no Xcode needed.
 - **Apple Shortcuts**: a few small helpers (e.g. `new.txt` / `new.docx` /
   `new.xlsx` to create files, the `sTrash` / `mTrash` / `Trashes` droplets) —
   they come back via iCloud if Shortcuts sync is on, not via this repo.
@@ -642,7 +644,10 @@ two are hidden by the notch) ·
 |---|---|
 | [**mkff**](https://github.com/qns7/mkff) | Media Key Forwarder for foobar2000: the media keys *always* go to foobar2000 — even when Safari or a browser is playing — and do nothing when it isn't running (no accidental Apple Music). |
 | [**DragScroll**](tools/DragScroll) | hold `ctrl + cmd` and move the mouse to scroll (with `shift`: sideways), the pointer stays where it is. My rewrite of [emreyolcu/drag-scroll](https://github.com/emreyolcu/drag-scroll). |
+| [**DeskLight**](tools/DeskLight) | native macOS control panel for the Elgato Key Light (`ELG` in the bar): opens centred on the built-in display with the 19 px notch offset, talks directly to the Key Light REST API with Bonjour fallback, needs no Accessibility or Automation permissions. |
 | `capslock_off` | tiny Swift tool that switches caps lock off (`tools/capslock_off`). Wiping the keyboard in cleaning mode (KC in the bar) presses caps lock too, and macOS still toggles it even though KeyboardCleanTool blocks the keys — so leaving cleaning mode runs this first. There's no simple built-in command for it. |
+| `display_watcher` | tiny Swift listener (`tools/display_watcher`, run as a launch agent) that runs `custom_wake` on Babyface Pro USB attach/detach, reloads SketchyBar on display-only switches, and renders the dimmed status HUD pills. |
+| `mouse_guard` | fast (~3 ms) Swift CLI (`tools/mouse_guard`) that moves the cursor without freezing input and suppresses automatic centring / delayed focus pulls when you move the mouse, hold a button, or press a new key. |
 | `ai_panel` | tiny non-activating Swift `NSPanel` (`tools/ai_panel`) that renders the `C:1:2:3:G` dropdown directly beneath the bar on the built-in display, even when triggered via `ctrl + shift + cmd - a` while focus and pointer are on an external monitor (SketchyBar only draws popups on the active display). |
 
 **The core** — what the setup is built on:
@@ -686,8 +691,9 @@ two are hidden by the notch) ·
 headphone/speaker calibration · [foobar2000](https://www.foobar2000.org/mac)
 for music · [Logi Tune](https://www.logitech.com/en-us/video-collaboration/software/logi-tune-software.html)
 for my camera settings (its background service starts at login) ·
-[Elgato Control Center](https://formulae.brew.sh/cask/elgato-control-center)
-and the Key Light (also scriptable: `keylight`).
+[DeskLight](#own-apps) and `keylight` for the Elgato Key Light
+([Elgato Control Center](https://formulae.brew.sh/cask/elgato-control-center)
+kept as fallback).
 
 **Also on my Mac** — not part of the setup's machinery, but in daily or regular use:
 
@@ -696,7 +702,7 @@ and the Key Light (also scriptable: `keylight`).
 | AI & dictation | [ChatGPT](https://chatgpt.com/), [Claude](https://claude.ai/download), but no dedicated Gemini app, because Google is and was browser-first for a long time (I like [Helium](https://helium.computer/) — arguably the best Chromium browser right now; antigravity-cli gets used a lot and the [Antigravity](https://antigravity.google/) app gets tested along the way), [LM Studio](https://lmstudio.ai/) for local models — dictation: Handy (see above) |
 | Music & practice | [Guitar Pro 7](https://www.guitar-pro.com/), [StroboTuner](https://www.katsurashareware.com/strobetuner/), [Reaper](https://www.reaper.fm/) |
 | Audio tools | [MIDI Monitor](https://www.snoize.com/MIDIMonitor/) (to see what SendMIDI and TotalMix really send), Fireface USB Settings |
-| Video & images | [DaVinci Resolve](https://www.blackmagicdesign.com/products/davinciresolve), [ImageOptim](https://imageoptim.com/mac), [Pixelmator Pro](https://apps.apple.com/app/id6746662575) — which I only use because I still have the 30 €/year Apple Creator Studio student subscription; after that I'll try [Affinity](https://www.affinity.studio/), [Photopea](https://www.photopea.com/) or whatever |
+| Video & images | [DaVinci Resolve](https://www.blackmagicdesign.com/products/davinciresolve), [ImageOptim](https://imageoptim.com/mac), [Pixelmator Pro](https://apps.apple.com/app/id6746662575) — which I only use because I still have the 29 €/year Apple Creator Studio student subscription; after that I'll try [Affinity](https://www.affinity.studio/), [Photopea](https://www.photopea.com/) or whatever |
 | Utilities | [AppCleaner](https://freemacsoft.net/appcleaner/), [Keka](https://www.keka.io/), [Rocket](https://matthewpalmer.net/rocket/) (emoji picker), [SF Symbols](https://developer.apple.com/sf-symbols/), [Xcode](https://developer.apple.com/xcode/), [MiKTeX](https://miktex.org/) (for [Texmaker](https://www.xm1math.net/texmaker/)) |
 | Messaging | [Threema](https://threema.ch/), [WhatsApp](https://www.whatsapp.com/), [Signal](https://signal.org/), [Telegram](https://macos.telegram.org/) |
 
@@ -736,7 +742,7 @@ headphones edition):
 
 | App | Price | Kind |
 |---|---|---|
-| [Pixelmator Pro](https://creatorstudio.apple.com/) | ~119 € ($129) / year; students ~30 € ($29.99) | subscription (Apple Creator Studio) |
+| [Pixelmator Pro](https://creatorstudio.apple.com/) | 129 € / year (12.99 € / month); students 29 € / year | subscription (Apple Creator Studio) |
 | [Viscosity](https://www.sparklabs.com/viscosity/) | ~15 € ($16) | one-time (30-day trial) — not in use anymore, not counted |
 
 **In total:** about **360 € once** (about **510 €** with the bigger SoundID
@@ -769,7 +775,7 @@ month), [Rocket](https://matthewpalmer.net/rocket/) (Pro ~9 €).
 > today, thanks to student pricing or simply prices going up since.
 >
 > **My personal total:** about **270 € once** — about **40 €** for the setup
-> itself and about **230 €** for music — plus 30 € / year for Creator Studio.
+> itself and about **230 €** for music — plus 29 € / year for Creator Studio.
 
 ---
 

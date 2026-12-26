@@ -2136,7 +2136,7 @@ def render(force: bool = False, footer_override: str | None = None, write_panel:
         bar_sig_parts.extend([key, color, font_style, f"{line_draw}:{line_color}:{line_y}"])
         agent_entries.append((key, color, label_color, main_label, meta_label, meta_color))
 
-    # Update the 4 C:1:2:G bar items only when bar appearance changed (or forced)
+    # Update the 5 C:1:2:3:G bar items only when bar appearance changed (or forced)
     bar_changed = force
     sig = hashlib.sha1("\x1f".join(bar_sig_parts).encode("utf-8")).hexdigest()
     if not bar_changed:
