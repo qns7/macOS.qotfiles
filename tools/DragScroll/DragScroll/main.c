@@ -11,6 +11,7 @@ static bool VERT_HOLDING = false;
 static bool HORIZ_HOLDING = false;
 static CGPoint ANCHOR_POINT;
 static CFMachPortRef EVENT_TAP = NULL;
+static CGEventSourceRef SCROLL_SOURCE = NULL;
 
 void loadPreferences() {
     CFNumberRef val = (CFNumberRef)CFPreferencesCopyAppValue(CFSTR("speed"), BUNDLE_ID);
@@ -54,22 +55,23 @@ static CGEventRef tapCallback(CGEventTapProxy proxy, CGEventType type, CGEventRe
         int deltaX = (int)CGEventGetIntegerValueField(event, kCGMouseEventDeltaX);
         int deltaY = (int)CGEventGetIntegerValueField(event, kCGMouseEventDeltaY);
 
-        CGEventSourceRef source = CGEventSourceCreate(kCGEventSourceStateHIDSystemState);
+        if (!SCROLL_SOURCE) {
+            SCROLL_SOURCE = CGEventSourceCreate(kCGEventSourceStateHIDSystemState);
+        }
 
         CGEventRef scroll;
         if (HORIZ_HOLDING) {
-            scroll = CGEventCreateScrollWheelEvent(source, kCGScrollEventUnitPixel, 2, 0, -SPEED * deltaX);
+            scroll = CGEventCreateScrollWheelEvent(SCROLL_SOURCE, kCGScrollEventUnitPixel, 2, 0, -SPEED * deltaX);
         } else {
-            scroll = CGEventCreateScrollWheelEvent(source, kCGScrollEventUnitPixel, 2, -SPEED * deltaY, 0);
+            scroll = CGEventCreateScrollWheelEvent(SCROLL_SOURCE, kCGScrollEventUnitPixel, 2, -SPEED * deltaY, 0);
         }
-        
-        // Clear flags so the system doesn't think Ctrl/Cmd are part of the scroll itself
-        CGEventSetFlags(scroll, 0);
 
-        CGEventTapPostEvent(proxy, scroll);
-        
-        if (source) CFRelease(source);
-        CFRelease(scroll);
+        if (scroll) {
+            // Clear flags so the system doesn't think Ctrl/Cmd are part of the scroll itself
+            CGEventSetFlags(scroll, 0);
+            CGEventTapPostEvent(proxy, scroll);
+            CFRelease(scroll);
+        }
 
         CGWarpMouseCursorPosition(ANCHOR_POINT);
         return NULL;
@@ -83,8 +85,9 @@ int main(void) {
     const void *keys[] = { kAXTrustedCheckOptionPrompt };
     const void *values[] = { kCFBooleanTrue };
     CFDictionaryRef options = CFDictionaryCreate(NULL, keys, values, 1, &kCFCopyStringDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
-    
-    if (!AXIsProcessTrustedWithOptions(options)) return 1;
+    bool trusted = AXIsProcessTrustedWithOptions(options);
+    if (options) CFRelease(options);
+    if (!trusted) return 1;
 
     CGEventMask mask = CGEventMaskBit(kCGEventMouseMoved) | CGEventMaskBit(kCGEventFlagsChanged);
     CFMachPortRef tap = CGEventTapCreate(kCGSessionEventTap, kCGTailAppendEventTap, kCGEventTapOptionDefault, mask, tapCallback, NULL);

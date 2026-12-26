@@ -4,7 +4,7 @@
 # nothing; also runs on GitHub (.github/workflows/checks.yml).
 #
 #   1. bash -n and shellcheck on every tracked shell script; zsh -n,
-#      Python, Node, and Swift (-typecheck) syntax for the others
+#      Python, Node, Swift (-typecheck), and DragScroll C syntax for the others
 #   2. scripts started with launchd's short PATH (sketchybar plugins, launch
 #      agents) that call one of our ~/bin scripts by bare name must load
 #      lib/common.sh first — the PATH there has no ~/bin
@@ -51,7 +51,10 @@ for f in $(git ls-files); do
         *.swift:*)                  if (( has_swiftc )); then swiftc -typecheck "$f" || fail "swiftc -typecheck $f"; fi ;;
     esac
 done
-done_check "syntax + shellcheck: $(wc -l < "$LIST" | tr -d ' ') shell files; zsh / Python / Node / Swift syntax"
+if (( has_swiftc )) && command -v clang > /dev/null 2>&1 && [[ -f tools/DragScroll/DragScroll/main.c ]]; then
+    clang -fsyntax-only -Wall -framework ApplicationServices tools/DragScroll/DragScroll/main.c || fail "clang syntax tools/DragScroll/DragScroll/main.c"
+fi
+done_check "syntax + shellcheck: $(wc -l < "$LIST" | tr -d ' ') shell files; zsh / Python / Node / Swift / C syntax"
 
 # ── 2. bare ~/bin names under launchd's PATH ────────────────────────────────
 names=$(git ls-files bin_scripts | sed 's#.*/##; s/\.applescript$//; s/\.sh$//' | paste -sd '|' -)
