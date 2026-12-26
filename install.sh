@@ -45,6 +45,7 @@ link zsh_configs/.pydoro.ini       "$HOME/.pydoro.ini"
 
 echo "scripts"
 for script in "$REPO"/bin_scripts/*; do
+    [[ -f "$script" ]] || continue   # skip ignored caches like __pycache__/
     name="$(basename "$script")"
     case "$name" in
         tmix-*) link "bin_scripts/$name" "$HOME/.local/bin/$name" ;;   # called by Karabiner / launchd
