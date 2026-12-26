@@ -156,7 +156,7 @@ uy() {
 }
 alias ugw='cd ~/qns7.github.io && git pull origin main && git add . && git commit -m "$(date +"%Y-%m-%d %H:%M:%S")" && git push origin main'
 alias lun="launchctl unload ~/Library/LaunchAgents/com.q.custom_start.plist"
-alias lre="launchctl remove ~/Library/LaunchAgents/com.q.custom_start.plist"
+alias lre="launchctl remove com.q.custom_start"
 alias llo="launchctl load ~/Library/LaunchAgents/com.q.custom_start.plist"
 alias aw='yabai -m query --windows | jq ".[].app"'   # apps yabai sees (debugging)
 alias tb="toggle_brightness"

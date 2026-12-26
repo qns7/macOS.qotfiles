@@ -4,7 +4,7 @@
 # mouse, and signals that keep sketchybar up to date.
 #
 # The scripting addition needs a sudo rule pinned to the yabai binary — refresh
-# it after every yabai update with the `uy` alias (see docs/sudoers.md).
+# it after every yabai update with the `uy` function (see docs/sudoers.md).
 # ─────────────────────────────────────────────────────────────────────────────
 
 # ── scripting addition (also reload it whenever the Dock restarts) ──────────

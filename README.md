@@ -446,7 +446,7 @@ helpers.
 | Key | `ctrl` | `ctrl + cmd` | `ctrl + alt` | `ctrl + alt + cmd` | `ctrl + shift` |
 |---|---|---|---|---|---|
 | 1 2 3 | [ChatGPT](https://chatgpt.com/) · [Claude](https://claude.com/download) · [Antigravity](https://antigravity.google/) | previous · play/pause · next track | | | |
-| 4 5 | [texmaker](https://www.xm1math.net/texmaker/) · [PDFGear](https://apps.apple.com/app/id6469021132) | [DiffChecker](https://www.diffchecker.com/) | | | |
+| 4 5 | [PDFGear](https://apps.apple.com/app/id6469021132) · [texmaker](https://www.xm1math.net/texmaker/) | [DiffChecker](https://www.diffchecker.com/) | | | |
 | Q | **Notes** | **quit the app in front** (`quit_script`; all ChatGPT instances) | quit front ChatGPT instance only (`ChatGPT`) | | **Quick Note** |
 | W | **TextEdit** | close the window | **Pages** | move app to a new space | wake-up routine (`custom_wake`) |
 | E | **Finder** at ~/Shelf | Finder to the front | [Karabiner-Elements](https://karabiner-elements.pqrs.org/) | | |
