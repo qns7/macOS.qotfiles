@@ -91,9 +91,7 @@ _WRAPPER_TAGS = (
     "user_instructions",
 )
 _WRAPPER_RE = re.compile(
-    r"^\s*<(?:" + "|".join(re.escape(t) for t in _WRAPPER_TAGS) + r")(?:\s[^>]*)?>.*?</(?:"
-    + "|".join(re.escape(t) for t in _WRAPPER_TAGS)
-    + r")>\s*",
+    r"^\s*<(?P<tag>" + "|".join(re.escape(t) for t in _WRAPPER_TAGS) + r")(?:\s[^>]*)?>.*?</(?P=tag)>\s*",
     re.DOTALL | re.IGNORECASE,
 )
 
@@ -770,6 +768,8 @@ def run_self_test() -> None:
     # 1. Wrapper stripping & secret scrubbing
     wrapped = "<environment_context>\n<cwd>/tmp/demo</cwd>\n</environment_context>\n\nBuild feature X safely."
     check(strip_codex_wrappers(wrapped) == "Build feature X safely.", "strips environment_context wrapper")
+    nested = "<environment_context><user_instructions>inner</user_instructions>tail</environment_context>\nReal task."
+    check(strip_codex_wrappers(nested) == "Real task.", "backreferenced wrapper regex handles nested tags")
     check(strip_codex_wrappers("<environment_context>only env</environment_context>") == "", "pure wrapper becomes empty")
     scrubbed = scrub_secrets("key=sk-proj-abcdefghijklmnopqrstuvwxyz123456 tok=ghp_0123456789abcdefghijklm")
     check("sk-proj-" not in scrubbed and "ghp_" not in scrubbed, "scrubs obvious API tokens")

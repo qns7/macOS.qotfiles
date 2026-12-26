@@ -14,7 +14,10 @@ mouse_anchor
 yabai -m space --create
 NEW_SPACE="$(yabai -m query --spaces --display | jq 'map(select(.["is-native-fullscreen"] == false))[-1].index')"
 yabai -m space --focus "${NEW_SPACE}"
-cliclick_focus
-reveal_desktop   # waits for alt + cmd to be released before clicking
+if mouse_idle; then
+    cliclick_focus
+    mouse_anchor
+    reveal_desktop   # click_without_modifiers (alt + cmd may still be held)
+fi
 sleep 0.1
 sketchybar --trigger space_refresh

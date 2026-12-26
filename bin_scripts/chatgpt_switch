@@ -490,7 +490,7 @@ focus_running_profile() {
     if poll 25 0.2 has_window_for_pid "$pid"; then
         wid=$(find_pid_window "$pid")
         FOCUSED_WID="$wid"
-        [[ -n "$wid" ]] && focus_window_id "$wid"
+        [[ -n "$wid" ]] && mouse_idle && focus_window_id "$wid" || true
     fi
 }
 
