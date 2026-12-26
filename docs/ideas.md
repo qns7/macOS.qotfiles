@@ -6,14 +6,6 @@ of from scratch. When one is done, delete it here and say so in the commit.
 
 ## Needs me first
 
-- **Delete the `ctrl + alt + cmd - e` note** (`skhd/window_space_and_display_management`).
-  The old workaround for `alt + cmd - e` on empty spaces is switched off
-  (`: return`, 2026-12-11); the note under it records the fix and the old
-  command. Once `alt + cmd - e` has proven itself, delete the line and the
-  note, then `python3 tools/hotkeys_doc.py`. Desk trace 2026-12-11 (review):
-  10 of 11 jumps onto an empty space gave the target display the focus
-  within 0.3–0.5 s (the one miss: see "Small" below) — ready when you are.
-
 - **SoundID / TotalMix MIDI values**: what `cc 1 1`, `cc 2 1`, `cc 0 127`
   (SoundID) and notes 55 / 57 (TotalMix) switch — for the comments in
   `custom_wake` and `skhd/q1_specific`.
