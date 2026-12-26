@@ -314,9 +314,12 @@ fixed_size() {
 # yabai starts), so after switching between laptop and desk the rule pointed at
 # the wrong display, and its move put windows mostly off-screen (desk trace
 # 2026-12-11: a Thunderbird reply window at -1760,580).
+# History: TextEdit used to be pinned to `first` (added 2025-05-06 in a1b9586
+# as a yabai rule, moved here on 2026-12-11 in e71bffd). Dropped on 2026-12-26
+# so TextEdit follows the mouse like other apps; restore `TextEdit) echo first ;;`
+# if a fixed display is ever needed again.
 display_rule() {
     case "$1" in
-        TextEdit)             echo first ;;
         "SoundID Reference")  echo builtin ;;
         "TotalMix FX")        echo builtin ;;
         Notes)                echo builtin ;;

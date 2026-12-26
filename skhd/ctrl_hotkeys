@@ -46,7 +46,6 @@ ctrl - w : open_or_focus "TextEdit"
 ctrl - e : open_folder ~/Shelf   # replaces "end of line". TODO: odd when both displays have Finder windows
     ctrl + cmd - e : osascript -e 'tell application "System Events" to tell process "Finder" to set frontmost to true'; sleep 0.21; ~/bin/cliclick_focus
     ctrl + alt - e : ! pgrep -x "Karabiner-Elements" > /dev/null && (open_or_focus "Karabiner-Elements"; sleep 0.37; open_or_focus "Karabiner-Elements"; sleep 0.1; still_focused "Karabiner-Elements" && { skhd -k "ctrl - down"; sleep 0.37; still_focused "Karabiner-Elements" && open_or_focus "Karabiner-Elements"; }) || open_or_focus "Karabiner-Elements"
-    # ctrl + alt + cmd - e: other display (alternative), see window_space_and_display_management
 
 ctrl - r : open_or_focus Reaper
     ctrl + cmd - r : open_or_focus "DaVinci Resolve"   # replaces "swap characters"

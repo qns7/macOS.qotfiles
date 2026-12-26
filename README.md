@@ -836,7 +836,7 @@ it does and who calls it.
 | `mouse_dock` | show the Dock by moving the mouse to it, then bring the mouse back |
 | `mouse_display` | print the index of the display the mouse is on |
 | `quicklook_mouse` | mouse to the centre while Finder's Quick Look is open, back when it closes (yabai signal) |
-| `place_on_mouse_display` | a freshly started app opens on the display with the mouse — maximised if it came up on the other one; `TextEdit` opens on the first display, while `SoundID Reference`, `TotalMix FX`, `Notes` and `foobar2000` always open on the built-in display (`TotalMix FX` at 1178×770, centred), focused with the mouse following (yabai signal) |
+| `place_on_mouse_display` | a freshly started app opens on the display with the mouse — maximised if it came up on the other one; `SoundID Reference`, `TotalMix FX`, `Notes` and `foobar2000` always open on the built-in display (`TotalMix FX` at 1178×770, centred), focused with the mouse following (yabai signal) |
 | `show_desktop` | macOS' "Show Desktop", then put focus back in order |
 | `open_folder <path \| --trash>` | open a folder (or the combined Trash) in a new Finder window on the left half, mouse on it |
 | `open_in_new_window.applescript` | open every folder selected in Finder in its own new window |

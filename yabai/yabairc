@@ -54,11 +54,12 @@ yabai -m signal --add label=place_created event=window_created \
 # Pro USB attach/detach via IOKit instead; manual hotkeys stay ctrl + shift - w / fn - w.
 
 # ── rules ───────────────────────────────────────────────────────────────────
-# Which display TextEdit, SoundID Reference, TotalMix FX, Notes and foobar2000
+# Which display SoundID Reference, TotalMix FX, Notes and foobar2000
 # open on is not a yabai rule: yabai fixes display=first|last to one display
 # when yabai starts, so after switching between laptop and desk it pointed at
 # the wrong one. place_on_mouse_display does it instead (lib/common.sh:
-# display_rule).
+# display_rule). TextEdit used to be pinned to first as well and now follows
+# the mouse like other apps.
 # Thunderbird follows the mouse like other apps; its compose windows open
 # maximised on the mouse's display (lib/common.sh: always_maximise).
 
