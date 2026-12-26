@@ -221,8 +221,6 @@ cask "mouseless@preview"
 cask "obs"
 # Verify system files structure, run miscellaneous maintenance and more
 cask "onyx"
-# Apple Notes extension
-cask "pronotes"
 # MIDI and OSC Monitor
 cask "protokol"
 # Digital audio production application

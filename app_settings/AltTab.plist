@@ -230,6 +230,8 @@
 	<string>3</string>
 	<key>shortcutStyle</key>
 	<string>0</string>
+	<key>showAppsOrWindows</key>
+	<string>1</string>
 	<key>showAppsOrWindows10</key>
 	<string>1</string>
 	<key>showAppsOrWindows2</key>

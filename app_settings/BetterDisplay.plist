@@ -638,10 +638,6 @@
 	<real>0.5</real>
 	<key>value@blueHardwareGain-DDCController@Display:2</key>
 	<real>0.96999999999999997</real>
-	<key>value@blueLight-BlueLightController</key>
-	<real>0.5</real>
-	<key>value@blueLight-EnvironmentController</key>
-	<real>0.5</real>
 	<key>value@contrast-ColorController@Display:2</key>
 	<real>0.0</real>
 	<key>value@contrast-ColorController@Display:3</key>
