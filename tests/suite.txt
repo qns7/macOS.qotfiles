@@ -137,7 +137,9 @@ bin_scripts/quit_script base FRONT_APP=Firefox YABAI_AFTER='cmd - q' YABAI_GONE=
 # mouse_guard: you moved the mouse while the app was quitting — skip even the initial display centre and desktop click
 bin_scripts/quit_script base FRONT_APP=Firefox YABAI_AFTER='cmd - q' YABAI_GONE='503 705 279 980 874 860 749' MOUSE_POS=400,300 MOUSE_USER_MOVE=2:100,100 EXPECT='^mouse at 100,100$' NOT='^cliclick m:' NOT='^cliclick_focus' NOT='if \(app\.hidden\) app\.unhide' EXPECT='^sketchybar --trigger space_refresh$'
 bin_scripts/quit_script builtin FRONT_APP=Finder
-bin_scripts/quit_script base FRONT_APP=LogiTune
+# LogiTune is LSUIElement (has-ax-reference: false): skip front_window_gone polling, return to built-in (clamshell fallback)
+bin_scripts/quit_script base FRONT_APP=LogiTune EXPECT='^mouse at 3460,603$' NOT='^yabai -m query --windows --window 503$'
+bin_scripts/quit_script clamshell FRONT_APP=LogiTune EXPECT='^mouse at 1280,720$' NOT='^yabai -m query --windows --window [0-9]+$'
 bin_scripts/quit_script base FRONT_APP=Thunderbird
 # the bar shows "TotalMix FX": that name selects quit_script's TotalMix branch
 bin_scripts/quit_script single FRONT_APP='TotalMix FX' EXPECT='to quit' NOT='^skhd -k cmd - q$'
@@ -150,6 +152,7 @@ bin_scripts/quit_script base FRONT_APP=DeskLight YABAI_AFTER='pkill -x DeskLight
 bin_scripts/quit_script clamshell FRONT_APP=DeskLight YABAI_AFTER='pkill -x DeskLight' YABAI_GONE=503 EXPECT='^sketchybar --set elgato icon\.color=0xff4e4e4e$' EXPECT='^pkill -x DeskLight$' EXPECT='^mouse at 1280,720$'
 # ChatGPT multi-profile quit: default (ctrl + cmd - q) terminates all instances; --one (ctrl + alt - q) sends cmd - q to front instance only
 bin_scripts/quit_script chatgpt FRONT_APP=ChatGPT EXPECT='runningApplicationsWithBundleIdentifier\("com\.openai\.codex"\)' EXPECT='a\.terminate;' NOT='a\.terminate\(\)' NOT='^skhd -k cmd - q$'
+bin_scripts/quit_script base FRONT_APP=ChatGPT LSAPPINFO_FRONT_PID=2808 PS_LINES='2808 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT --user-data-dir=@SECONDARY_UD@' EXPECT='^lsappinfo front$' EXPECT='^lsappinfo info -only pid ' EXPECT='runningApplicationsWithBundleIdentifier\("com\.openai\.codex"\)'
 bin_scripts/quit_script chatgpt FRONT_APP=ChatGPT ARGS=--one EXPECT='^skhd -k cmd - q$' NOT='runningApplicationsWithBundleIdentifier'
 # chatgpt_switch: concurrent switch between running profiles (instant focus + green pill flash on ChatGPT's display/space only, no relaunch)
 bin_scripts/chatgpt_switch chatgpt PS_LINES='2797 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT\n2808 1 /Applications/ChatGPT.app/Contents/MacOS/ChatGPT --user-data-dir=@SECONDARY_UD@' EXPECT='^yabai -m space --focus 2$' EXPECT='^yabai -m window --focus 280$' EXPECT='^display_watcher --hud ChatGPT · secondary --hud-dim 0\.0 --hud-flash 0\.9 --hud-current-space --hud-display BD0F0441-710F-46A8-8E7F-6DD95CA85A78$' NOT='^open '

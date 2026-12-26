@@ -56,7 +56,15 @@ case "$CURRENT_APP_ALT" in
             skhd -k "cmd - q"
             key_anchor
         else
-            FRONT_PID=$(jq -r '.pid // empty' <<< "$FRONT_WINDOW")
+            FRONT_PID=""
+            if [[ "$CURRENT_APP" == "ChatGPT" ]]; then
+                FRONT_PID=$(jq -r '.pid // empty' <<< "$FRONT_WINDOW")
+            else
+                # yabai can miss focus on a has-ax-reference: false ChatGPT
+                # window; ask macOS directly for the real frontmost PID.
+                _asn=$(lsappinfo front 2>/dev/null || true)
+                [[ -n "$_asn" ]] && FRONT_PID=$(lsappinfo info -only pid "$_asn" 2>/dev/null | sed -n 's/.*"pid"=\([0-9]*\).*/\1/p')
+            fi
             [[ -n "$FRONT_PID" ]] && chatgpt_save_active "$(chatgpt_pid_profile "$FRONT_PID")"
             # JXA invokes 0-arg ObjC methods on property access (`a.terminate`);
             # `a.terminate()` throws TypeError after the 1st app and aborts the loop.
@@ -68,11 +76,13 @@ case "$CURRENT_APP_ALT" in
         key_anchor
         ;;
     "LogiTune")
+        FRONT_WINDOW_ID=""                   # LSUIElement app (has-ax-reference: false); yabai shows another app's window
         sketchybar --set logi icon.color="$COLOR_DIM"
         osascript -e 'tell application "Logi Tune" to quit'
         sketchybar --trigger space_refresh
-        # Logi Tune lives on the built-in display: return the mouse there
-        CURRENT_DISPLAY_INDEX=$(echo "$DISPLAYS" | jq -r --arg uuid "$BUILTIN_DISPLAY_UUID" '.[] | select(.uuid == $uuid) | .index')
+        # Logi Tune lives on the built-in display: return the mouse there (fallback: current in clamshell)
+        _builtin=$(echo "$DISPLAYS" | jq -r --arg uuid "$BUILTIN_DISPLAY_UUID" '.[] | select(.uuid == $uuid) | .index')
+        [[ -n "$_builtin" ]] && CURRENT_DISPLAY_INDEX="$_builtin"
         ;;
     "Threema Beta")
         killall ThreemaDesktop &> /dev/null
