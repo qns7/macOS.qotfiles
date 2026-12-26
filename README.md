@@ -173,7 +173,7 @@ here by `install.sh`, so editing either path edits the repo.
 | `macos/` | my macOS settings: `defaults.sh` (170 commented settings) and `symbolichotkeys.plist` (keyboard shortcuts) |
 | `app_settings/` | the settings of my vital apps, filtered: no licences, IDs or window positions (`app_settings list` shows what's in and what's left out) |
 | `zsh_configs/` | `.zshrc`, `.zprofile`, `.pydoro.ini` |
-| `launchagents/` | login items: `custom_start`, `display_watcher` (runs `custom_wake` when the Babyface Pro is attached/detached) and the TotalMix feedback listener |
+| `launchagents/` | login items: `custom_start`, `display_watcher` (runs `custom_wake` when the Babyface Pro is attached/detached, and reloads SketchyBar on display-only switches) and the TotalMix feedback listener |
 | `linearmouse/`, `btop/`, `ghostty/`, `mouseless_gh-backup/` | app configs that are plain files |
 | `qmk/` | my Keychron Q1 firmware: `keymap.c` + the compiled `.hex` ([qmk/README.md](qmk/README.md)) |
 | `tools/` | sources: [DragScroll](tools/DragScroll), `capslock_off`, `display_watcher`, `mouse_guard`, `DeskLight`, `ai_panel`, `hotkeys_doc.py` (generates `docs/hotkeys.md`) |

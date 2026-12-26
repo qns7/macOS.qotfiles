@@ -10,6 +10,12 @@
 //     (idVendor=10809, product matching "Babyface") — ignores foreign monitors,
 //     TVs, projectors, AirPlay, Sidecar, clamshell, and BetterDisplay tweaks,
 //     and also works when the Babyface is plugged in solo without a monitor
+//   • optional --on-display-change <cmd> (in --watch usb mode) runs a
+//     lightweight secondary engine on CoreGraphics display topology changes
+//     (e.g. `sketchybar --reload` when the external monitor switches to an
+//     Xbox while the Babyface stays attached), suppressing itself whenever a
+//     Babyface USB change is already running or pending (so custom_wake isn't
+//     duplicated)
 //   • compares the settled device/display set instead of reacting to every raw
 //     callback; freezes the remembered set during sleep, screen-sleep, DarkWake,
 //     and the Lock Screen — so waking at the desk never false-triggers, while
@@ -156,6 +162,10 @@ func currentExternalUUIDs() -> Set<String> {
     Set(currentDisplays().filter { !$0.isBuiltin }.map { $0.uuid })
 }
 
+func currentAllDisplayUUIDs() -> Set<String> {
+    Set(currentDisplays().map { $0.uuid })
+}
+
 func allDisplaysAsleep() -> Bool {
     let displays = currentDisplays()
     return displays.isEmpty || displays.allSatisfy { $0.isAsleep }
@@ -226,6 +236,7 @@ final class DisplayWatcherEngine {
 
     private let queryExternal: () -> Set<String>
     private let querySessionBlocked: () -> Bool
+    private let shouldSuppress: () -> Bool
     private let scheduleTimer: (TimeInterval, @escaping () -> Void) -> () -> Void
     private let runCommand: (@escaping (Int32) -> Void) -> Void
     private let log: (String) -> Void
@@ -249,6 +260,7 @@ final class DisplayWatcherEngine {
         initialLocked: Bool,
         queryExternal: @escaping () -> Set<String>,
         querySessionBlocked: @escaping () -> Bool,
+        shouldSuppress: @escaping () -> Bool = { false },
         scheduleTimer: @escaping (TimeInterval, @escaping () -> Void) -> () -> Void,
         runCommand: @escaping (@escaping (Int32) -> Void) -> Void,
         log: @escaping (String) -> Void
@@ -261,6 +273,7 @@ final class DisplayWatcherEngine {
         self.isLocked = initialLocked
         self.queryExternal = queryExternal
         self.querySessionBlocked = querySessionBlocked
+        self.shouldSuppress = shouldSuppress
         self.scheduleTimer = scheduleTimer
         self.runCommand = runCommand
         self.log = log
@@ -380,6 +393,12 @@ final class DisplayWatcherEngine {
 
         let previous = lastSettledExternal
         lastSettledExternal = current
+
+        if shouldSuppress() {
+            log("settled: \(targetLabel) changed [\(formatUUIDSet(previous))] -> [\(formatUUIDSet(current))] — suppressed (primary watcher active/pending)")
+            return
+        }
+
         log("settled: \(targetLabel) changed [\(formatUUIDSet(previous))] -> [\(formatUUIDSet(current))]")
 
         if dryRun {
@@ -429,6 +448,7 @@ func runSelfTests() -> Int32 {
         final class State {
             var external: Set<String>
             var sessionBlocked = false
+            var suppressed = false
             var runs: [Set<String>] = []
             var activeCompletion: ((Int32) -> Void)?
             var pendingTimer: (id: UUID, delay: TimeInterval, fire: () -> Void)?
@@ -449,6 +469,10 @@ func runSelfTests() -> Int32 {
             get { state.sessionBlocked }
             set { state.sessionBlocked = newValue }
         }
+        var suppressed: Bool {
+            get { state.suppressed }
+            set { state.suppressed = newValue }
+        }
         var runs: [Set<String>] { state.runs }
         var pendingTimer: (delay: TimeInterval, fire: () -> Void)? {
             state.pendingTimer.map { ($0.delay, $0.fire) }
@@ -465,6 +489,7 @@ func runSelfTests() -> Int32 {
                 initialLocked: false,
                 queryExternal: { s.external },
                 querySessionBlocked: { s.sessionBlocked },
+                shouldSuppress: { s.suppressed },
                 scheduleTimer: { delay, cb in
                     let id = UUID()
                     s.pendingTimer = (id, delay, cb)
@@ -676,8 +701,44 @@ func runSelfTests() -> Int32 {
         assertEq(h.pendingTimer?.delay, 3.5, "13. returns to 3.5s after wake window")
     }
 
+    // 14. Suppressed display change (e.g. dock unplug where USB also changed):
+    // updates settled state without running secondary command; subsequent
+    // display-only change runs normally.
+    do {
+        let h = Harness(initialExternal: ["BUILTIN", "EXT-1"])
+        h.suppressed = true
+        h.external = ["BUILTIN"]
+        h.engine.onDisplayReconfig(detail: "remove")
+        h.fireTimer()
+        assertEq(h.runs.count, 0, "14. suppressed display change does not run command")
+        assertEq(h.engine.lastSettledExternal, ["BUILTIN"], "14. suppressed change still updates settled state")
+        // Later: monitor switches back from Xbox while Babyface stays attached
+        h.suppressed = false
+        h.external = ["BUILTIN", "EXT-1"]
+        h.engine.onDisplayReconfig(detail: "add")
+        h.fireTimer()
+        assertEq(h.runs, [["BUILTIN", "EXT-1"]], "14. display-only change runs once unsuppressed")
+        h.finishRun()
+    }
+
+    // 15. Display-only switch (Xbox takes external monitor while Babyface stays
+    // attached): triggers on removal and again when switched back
+    do {
+        let h = Harness(initialExternal: ["BUILTIN", "EXT-1"])
+        h.external = ["BUILTIN"]
+        h.engine.onDisplayReconfig(detail: "remove")
+        h.fireTimer()
+        assertEq(h.runs, [["BUILTIN"]], "15. monitor to Xbox triggers reload")
+        h.finishRun()
+        h.external = ["BUILTIN", "EXT-1"]
+        h.engine.onDisplayReconfig(detail: "add")
+        h.fireTimer()
+        assertEq(h.runs, [["BUILTIN"], ["BUILTIN", "EXT-1"]], "15. monitor back from Xbox triggers reload")
+        h.finishRun()
+    }
+
     if failures == 0 {
-        print("ok    display_watcher --self-test: all 13 scenarios passed")
+        print("ok    display_watcher --self-test: all 15 scenarios passed")
         return 0
     }
     return 1
@@ -955,6 +1016,8 @@ func printUsage() {
     print("""
     Usage: display_watcher [options] <command> [args...]
       --watch usb|displays       what to watch (default: usb — RME Babyface)
+      --on-display-change <cmd>  shell command to run on display-only changes in
+                                 --watch usb mode (skipped when USB also changes)
       --usb-vendor <id>          USB vendor ID in --watch usb (default: 10809 / RME)
       --usb-match <substring>    USB product name substring (default: Babyface)
       --dry-run                  log decisions without running <command>
@@ -983,6 +1046,7 @@ enum WatchMode: String {
 }
 
 var watchMode: WatchMode = .usb
+var displayChangeCommand: String? = nil
 var usbVendorId: Int = defaultRmeVendorId
 var usbNameMatch = "Babyface"
 var dryRun = false
@@ -1010,6 +1074,13 @@ while i < argv.count {
             exit(2)
         }
         watchMode = mode
+    case "--on-display-change":
+        i += 1
+        guard i < argv.count, !argv[i].isEmpty else {
+            fputs("display_watcher: missing --on-display-change command\n", stderr)
+            exit(2)
+        }
+        displayChangeCommand = argv[i]
     case "--usb-vendor":
         i += 1
         guard i < argv.count, let v = Int(argv[i]), v > 0 else {
@@ -1146,6 +1217,10 @@ guard let commandPath = commandArgs.first else {
     printUsage()
     exit(2)
 }
+if displayChangeCommand != nil && watchMode != .usb {
+    fputs("display_watcher: --on-display-change is only valid with --watch usb\n", stderr)
+    exit(2)
+}
 let extraArgs = Array(commandArgs.dropFirst())
 let commandDesc = commandArgs.joined(separator: " ")
 
@@ -1212,6 +1287,52 @@ if !axTrusted {
 }
 
 let enginePtr = Unmanaged.passUnretained(engine).toOpaque()
+var displayEngine: DisplayWatcherEngine? = nil
+var displayEnginePtr: UnsafeMutableRawPointer? = nil
+if let dispCmd = displayChangeCommand {
+    let eng = DisplayWatcherEngine(
+        settleDelay: settleDelay,
+        wakeSettleDelay: wakeSettleDelay,
+        dryRun: dryRun,
+        commandDescription: dispCmd,
+        targetLabel: "displays",
+        initialLocked: querySessionLockedOrOffConsole(),
+        queryExternal: currentAllDisplayUUIDs,
+        querySessionBlocked: { querySessionLockedOrOffConsole() || allDisplaysAsleep() },
+        shouldSuppress: {
+            engine.isRunning
+                || queryTarget() != engine.lastSettledExternal
+                || FileManager.default.fileExists(atPath: "/tmp/custom_wake.lock")
+        },
+        scheduleTimer: { delay, cb in
+            let item = DispatchWorkItem(block: cb)
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
+            return { item.cancel() }
+        },
+        runCommand: { completion in
+            let proc = Process()
+            proc.executableURL = URL(fileURLWithPath: "/bin/sh")
+            proc.arguments = ["-c", dispCmd]
+            proc.terminationHandler = { p in
+                DispatchQueue.main.async {
+                    completion(p.terminationStatus)
+                }
+            }
+            do {
+                try proc.run()
+            } catch {
+                logLine("ERROR: failed to launch display-change cmd (\(dispCmd)): \(error.localizedDescription)")
+                DispatchQueue.main.async {
+                    completion(-1)
+                }
+            }
+        },
+        log: logLine
+    )
+    displayEngine = eng
+    displayEnginePtr = Unmanaged.passUnretained(eng).toOpaque()
+    logLine("display-only hook active (cmd=\(dispCmd)) — initial displays: [\(formatUUIDSet(eng.lastSettledExternal))]")
+}
 var usbNotifyPort: IONotificationPortRef?
 var usbMatchedIter: io_iterator_t = 0
 var usbRemovedIter: io_iterator_t = 0
@@ -1288,28 +1409,40 @@ case .usb:
     } else {
         logLine("ERROR: IONotificationPortCreate failed")
     }
+    if let dispPtr = displayEnginePtr {
+        let regStatus = CGDisplayRegisterReconfigurationCallback(reconfigCallback, dispPtr)
+        if regStatus != .success {
+            logLine("WARNING: CGDisplayRegisterReconfigurationCallback (display hook) returned \(regStatus.rawValue)")
+        }
+    }
 }
 
 let wsCenter = NSWorkspace.shared.notificationCenter
 wsCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { _ in
     engine.onWillSleep()
+    displayEngine?.onWillSleep()
 }
 wsCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
     engine.onDidWake()
+    displayEngine?.onDidWake()
 }
 wsCenter.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { _ in
     engine.onScreensDidSleep()
+    displayEngine?.onScreensDidSleep()
 }
 wsCenter.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { _ in
     engine.onScreensDidWake()
+    displayEngine?.onScreensDidWake()
 }
 
 let distCenter = DistributedNotificationCenter.default()
 distCenter.addObserver(forName: NSNotification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { _ in
     engine.onScreenLocked()
+    displayEngine?.onScreenLocked()
 }
 distCenter.addObserver(forName: NSNotification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { _ in
     engine.onScreenUnlocked()
+    displayEngine?.onScreenUnlocked()
 }
 
 // Graceful shutdown on SIGTERM / SIGINT (e.g. launchctl bootout)
@@ -1321,6 +1454,9 @@ let termSources = [SIGTERM, SIGINT].map { sig -> DispatchSourceSignal in
         logLine("stopping (signal \(sig))")
         if watchMode == .displays {
             CGDisplayRemoveReconfigurationCallback(reconfigCallback, enginePtr)
+        }
+        if let dispPtr = displayEnginePtr {
+            CGDisplayRemoveReconfigurationCallback(reconfigCallback, dispPtr)
         }
         if usbMatchedIter != 0 { IOObjectRelease(usbMatchedIter) }
         if usbRemovedIter != 0 { IOObjectRelease(usbRemovedIter) }

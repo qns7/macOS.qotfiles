@@ -7,6 +7,8 @@
     <key>ProgramArguments</key>
     <array>
         <string>/Users/q/Developer/APPS/display_watcher/display_watcher</string>
+        <string>--on-display-change</string>
+        <string>/opt/homebrew/bin/sketchybar --reload</string>
         <string>/Users/q/bin/custom_wake</string>
     </array>
     <key>RunAtLoad</key>

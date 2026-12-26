@@ -16,20 +16,30 @@
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
-SPACES=$(yabai -m query --spaces)
 DISPLAYS=$(yabai -m query --displays)
+# yabai restarting: keep the last drawn state instead of blanking the item
+[[ -n "$DISPLAYS" ]] || exit 0
+
+# Keep the bar on the built-in display before checking focus/spaces: during a
+# display switch (e.g. external monitor switching to Xbox) yabai can briefly
+# report no focused display/space while the built-in index has already flipped
+# between 2 and 1.
+BUILTIN_INDEX=$(jq -r --arg builtin "$BUILTIN_DISPLAY_UUID" \
+    '[.[] | select(.uuid == $builtin) | .index][0] // empty' <<< "$DISPLAYS")
+[[ -n "$BUILTIN_INDEX" ]] && sketchybar --bar display="$BUILTIN_INDEX"
+
+SPACES=$(yabai -m query --spaces)
 ALL_WINDOWS=$(yabai -m query --windows)
 WINDOWS_CURRENT_SPACE=$(yabai -m query --windows --space)
-# yabai restarting: keep the last drawn state instead of blanking the item
-[[ -n "$SPACES" && -n "$DISPLAYS" && -n "$ALL_WINDOWS" && -n "$WINDOWS_CURRENT_SPACE" ]] || exit 0
+[[ -n "$SPACES" && -n "$ALL_WINDOWS" && -n "$WINDOWS_CURRENT_SPACE" ]] || exit 0
 
 # ── count everything in one jq pass ─────────────────────────────────────────
 # Windows that don't count: sticky ones, tooltips (AXHelpTag) and Shottr.
 # A display's only space doesn't count as "empty" (it can't be removed).
 # Numbers above 9 become letters (10 = A, 11 = B, …) so each fits one character.
 # Fields are joined with \x1f, not tabs: tab is whitespace to `read`, so an
-# empty field (no built-in display, e.g. lid closed) would shift all the others.
-IFS=$'\x1f' read -r BUILTIN_INDEX DISPLAY_ICON LABEL FULLSCREENS REMOVABLE_EMPTY < <(
+# empty field would shift all the others.
+IFS=$'\x1f' read -r DISPLAY_ICON LABEL FULLSCREENS REMOVABLE_EMPTY < <(
     jq -nr --argjson spaces "$SPACES" --argjson displays "$DISPLAYS" \
            --argjson all "$ALL_WINDOWS" --argjson here "$WINDOWS_CURRENT_SPACE" \
            --arg builtin "$BUILTIN_DISPLAY_UUID" '
@@ -42,8 +52,7 @@ IFS=$'\x1f' read -r BUILTIN_INDEX DISPLAY_ICON LABEL FULLSCREENS REMOVABLE_EMPTY
         | ($spaces[] | select(."has-focus" == true) | .index) as $space
         | ([$spaces[] | select((.windows - $ign) == [])] | length) as $empty
         | ([$spaces | group_by(.display)[] | select(length == 1)[] | select((.windows - $ign) == [])] | length) as $only_empty
-        | [ ([$displays[] | select(.uuid == $builtin) | .index][0] // ""),
-            (if $display.uuid == $builtin then "􁈸" else "􀢹" end),
+        | [ (if $display.uuid == $builtin then "􁈸" else "􀢹" end),
             "\($display.spaces | length | one_char).\(($display.spaces | index($space)) + 1 | one_char):\($windows | length | one_char).\([$windows[].app | ascii_downcase] | unique | length | one_char):",
             ([$spaces[] | select(."is-native-fullscreen" == true)] | length),
             ($empty - $only_empty)
@@ -51,9 +60,6 @@ IFS=$'\x1f' read -r BUILTIN_INDEX DISPLAY_ICON LABEL FULLSCREENS REMOVABLE_EMPTY
 # no focused display / space for a moment (Mission Control, wake, display
 # change): jq prints nothing — keep the last drawn state
 [[ -n "$LABEL" ]] || exit 0
-
-# keep the bar on the built-in display (if it is connected)
-[[ -n "$BUILTIN_INDEX" ]] && sketchybar --bar display="$BUILTIN_INDEX"
 
 # ── draw ────────────────────────────────────────────────────────────────────
 if (( FULLSCREENS > 0 )); then
