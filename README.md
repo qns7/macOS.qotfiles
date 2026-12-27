@@ -12,10 +12,10 @@ again in a few steps ([see below](#rebuild)).
 **The complete, always-current hotkey list is in [docs/hotkeys.md](docs/hotkeys.md)**
 — it's generated from the config files, so it can't be outdated.
 
-![The built-in display on 9 December 2026: SketchyBar instead of the menu bar](docs/screenshot_2026-12-09.jpeg)
-*The built-in display on **9 December 2026** — the bar at the top is the whole
-"menu bar". (It even dates itself: `09.12:3:50` = 9 December, day 3 of the
-week, week 50. The bar is [decoded below](#sketchybar).)*
+![The built-in display on 27 December 2026: SketchyBar instead of the menu bar](docs/screenshot_2026-12-27.jpeg)
+*The built-in display on **27 December 2026** — the bar at the top is the whole
+"menu bar". (It even dates itself: `27.12:7:52` = 27 December, day 7 of the
+week, week 52. The bar is [decoded below](#sketchybar).)*
 
 ---
 
@@ -569,7 +569,7 @@ hidden (yabai makes it invisible) and quickly toggleable. The bar is only on
 the built-in screen — the external screen has no permanent bar at all — and
 you gain a few pixels under the notch.
 
-![SketchyBar on the built-in display, 10 December 2026](docs/bar_2026-12-10.png)
+![SketchyBar on the built-in display, 27 December 2026](docs/bar_2026-12-27.png)
 
 The text is **not vertically centred** on purpose (`y_offset=7`): on the
 Mini-LED display with the bar's background black, this looks more balanced
@@ -581,10 +581,11 @@ item, an app launch or quit only the app items (`space_refresh` /
 `apps_changed`, triggered by yabai and the hotkeys). That cut the bar's CPU
 use per window event by about 88 %.
 
-Items from left to right — e.g. the screenshot's bar reads
-`2.2:0.0:Finder` · `KC:FN _ 00S.57R:58I.34E.10S:80C :shutdwn: :restart:` (those
+Items from left to right — e.g. the bar picture above reads
+`4.1:K.6:Shottr` · `KC:FN _ 24S.56R:67I.37E.11S:80C :shutdwn: :restart:` (those
 two are hidden by the notch) ·
-`AI:SoundIDReference` · `✉ _ CAM:ELG:REM:CFW:VPN _ 09.12:3:50`.
+`AI:SoundIDReference` · `C:1:2:3:G _ ✉ _ CAM:ELG:REM:CFW _ 27.12:7:52` (plus
+macOS's purple screen-capture dot on the right edge).
 
 **Left side**
 
@@ -593,7 +594,7 @@ two are hidden by the notch) ·
   [click: restart yabai, Mouseless and Karabiner (`restart_helpers`)]
 - **Numbers**: spaces on the current display . current space : windows on the
   current space . apps on the current space (above 9 as letters: A = 10, …) —
-  `2.2:0.0` = 2 spaces, on space 2, no windows, no apps
+  `4.1:K.6` = 4 spaces, on space 1, 20 windows (`K`), 6 apps
 - **Text**: the app in front (orange: iTerm2)
 
 **Left of the notch**
@@ -603,9 +604,9 @@ two are hidden by the notch) ·
 - <a id="fn-item"></a>**FN / SF**: "Use F1, F2, etc. keys as standard function
   keys" [click: toggle]
 - **Memory**: swap in tenths of a GB `S` . used memory in percent `R`,
-  coloured by memory pressure [click: Activity Monitor] — `00S.57R`
+  coloured by memory pressure [click: Activity Monitor] — `24S.56R`
 - **Disks**: used percent of the internal disk `I` . the external disk `E` .
-  the Screenshots volume `S` [click: Disk Utility] — `58I.34E.10S`
+  the Screenshots volume `S` [click: Disk Utility] — `67I.37E.11S`
 - **Battery**: percent, `C` charging / `B` on battery, `FF` = 100 % — `80C`
 - **The notch: two hidden buttons.** `:shutdwn:` and `:restart:` sit exactly
   behind the notch, so you never see them — the notch itself becomes two
@@ -637,7 +638,8 @@ two are hidden by the notch) ·
 - *(**VPN** / Viscosity item commented out in `sketchybarrc` to make room for `C:1:2:3:G`)*
 - **Numbers**: date (DD.MM) [click: show the time] : day of the week : week of
   the year (orange while the menu bar is shown) [click: menu bar on/off] —
-  `09.12:3:50`
+  `27.12:7:52` (with a tiny right-edge spacer so macOS's privacy indicator dot
+  sits cleanly beside it)
 
 ---
 
