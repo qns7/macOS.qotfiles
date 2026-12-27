@@ -596,9 +596,7 @@ final class DeactivatedToastController {
         let font = NSFont.systemFont(ofSize: 12, weight: .medium)
         let textSize = (text as NSString).size(withAttributes: [.font: font])
         let padX: CGFloat = 11
-        let dotSize: CGFloat = 7
-        let gap: CGFloat = 7
-        let width = ceil(padX * 2 + dotSize + gap + textSize.width + 2)
+        let width = ceil(padX * 2 + textSize.width + 2)
         let height: CGFloat = 26
         panelSize = CGSize(width: width, height: height)
 
@@ -627,31 +625,15 @@ final class DeactivatedToastController {
         bg.layer?.borderWidth = 1
         bg.layer?.borderColor = NSColor(white: 1.0, alpha: 0.22).cgColor
 
-        let dot = NSView(frame: NSRect(
-            x: padX,
-            y: round((height - dotSize) / 2),
-            width: dotSize,
-            height: dotSize
-        ))
-        dot.wantsLayer = true
-        dot.layer?.cornerRadius = dotSize / 2
-        dot.layer?.backgroundColor = NSColor(
-            srgbRed: 0xFE / 255.0,
-            green: 0xBC / 255.0,
-            blue: 0x2E / 255.0,
-            alpha: 0.85
-        ).cgColor
-        bg.addSubview(dot)
-
         let label = NSTextField(labelWithString: text)
         label.font = font
         label.textColor = NSColor(white: 1.0, alpha: 0.92)
-        label.alignment = .left
+        label.alignment = .center
         let labelY = round((height - textSize.height) / 2)
         label.frame = NSRect(
-            x: padX + dotSize + gap,
+            x: 0,
             y: labelY,
-            width: ceil(textSize.width + 2),
+            width: width,
             height: ceil(textSize.height)
         )
         bg.addSubview(label)
