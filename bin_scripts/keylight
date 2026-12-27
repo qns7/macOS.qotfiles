@@ -5,7 +5,9 @@
 #   keylight toggle        switch the light on ↔ off            (Q1: F13)
 #   keylight boost         full brightness ↔ back to previous   (Q1: shift + F13)
 #   keylight set [0-100]   set brightness and switch on; asks
-#                          for the value if none is given       (fn - b)
+#                          for the value if none is given
+#   keylight prompt        open/focus the iTerm2 hotkey window
+#                          and run `keylight set`               (fn - b)
 #
 # The light's address is KEYLIGHT_URL in lib/common.sh.
 # ─────────────────────────────────────────────────────────────────────────────
@@ -25,6 +27,65 @@ api_put() {
     "${CURL[@]}" -X PUT "$KEYLIGHT_URL" \
         -d "{\"lights\":[$1]}" \
         -H "Content-Type: application/json" >/dev/null 2>&1
+}
+
+# open_prompt — reveal/focus the iTerm2 hotkey window and run `keylight set`.
+# Idempotent (never toggles an already-open hotkey window closed), sends Enter
+# via iTerm2's own `write text` (no sleeps or synthetic Return key), focuses an
+# already-open `keylight set` prompt instead of typing into it, and opens a
+# clean auto-closing tab when another foreground command is running.
+open_prompt() {
+    local script
+    IFS= read -r -d '' script <<'OSA' || true
+on run {keylightBin}
+    tell application "iTerm"
+        set hw to missing value
+        repeat with w in windows
+            if is hotkey window of w then
+                set hw to w
+                exit repeat
+            end if
+        end repeat
+        set fresh to false
+        if hw is missing value then
+            set fresh to true
+            try
+                set hw to (create hotkey window with profile "zsh_iTerm2")
+                reveal hotkey window hw
+            on error
+                set hw to (create window with default profile)
+            end try
+        else
+            reveal hotkey window hw
+        end if
+        activate
+        select hw
+        if fresh then
+            tell current session of hw to write text "keylight set"
+            return
+        end if
+        set s to current session of hw
+        if is at shell prompt of s then
+            tell s to write text "keylight set"
+            return
+        end if
+        set ttyName to (tty of s)
+        if ttyName starts with "/dev/" then set ttyName to text 6 thru -1 of ttyName
+        set fgState to ""
+        try
+            set fgState to do shell script "/bin/ps -t " & quoted form of ttyName & " -o stat=,comm=,args= | /usr/bin/awk '$1 ~ /\\+/ { if ($0 ~ /(^|[[:space:]\\/])keylight[[:space:]]+set([[:space:]]|$)/) kl=1; else if ($2 !~ /(^|\\/)-?(zsh|bash|sh)$/) other=1 } END { if (kl) print \"keylight\"; else if (other) print \"busy\"; else print \"idle\" }'"
+        end try
+        if fgState is "keylight" then
+            return
+        else if fgState is "busy" then
+            tell hw to create tab with default profile command (keylightBin & " set")
+        else
+            tell s to write text "keylight set"
+        end if
+    end tell
+end run
+OSA
+    osascript -e "$script" "$HOME/bin/keylight"
 }
 
 case "${1:-}" in
@@ -61,8 +122,12 @@ case "${1:-}" in
         api_put "{\"brightness\":$brightness,\"on\":1}"
         ;;
 
+    prompt)
+        open_prompt
+        ;;
+
     *)
-        echo "usage: keylight toggle | boost | set [0-100]" >&2
+        echo "usage: keylight toggle | boost | set [0-100] | prompt" >&2
         exit 1
         ;;
 esac

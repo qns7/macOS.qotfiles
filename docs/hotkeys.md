@@ -270,7 +270,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `fn - y` |  | restart yabai |
 | `fn + alt - y` |  | yabai: focus follows mouse with autoraise |
 | `fn - x` |  | reload sketchybar |
-| `fn - b` |  | `skhd -k "hyper - t"; sleep 0.37; osascript -e 'tell application "iT…` |
+| `fn - b` |  | set Key Light brightness (iTerm2 hotkey window) |
 | `fn - m` |  | µ (replaces macOS Globe "focus menu bar") |
 | `fn - 0x2C` |  | - : debug script |
 | `fn - space` |  | plain space |
