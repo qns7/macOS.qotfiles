@@ -12,7 +12,7 @@
 #   ai_usage fetch [--force|--force-quota] [--no-bar]
 #                                   parallel quota fetch for all 5 accounts
 #   ai_usage render [--force]       redraw bar items + open ai_panel from cache
-#   ai_usage hook <claude|agy> <working|waiting|idle>
+#   ai_usage hook <claude|agy> <working|waiting|task|idle>
 #                                   hook entrypoint (reads JSON on stdin)
 #   ai_usage click <toggle|refresh|claude|x1|x2|x3|ag|close>
 #                                   handles C:1:2:3:G and ai_panel dropdown clicks
@@ -52,6 +52,7 @@ COLOR_META = "0xff8a8a8a"
 COLOR_IDLE = "0xff9a9a9a"
 COLOR_DIM = "0xff4e4e4e"
 COLOR_WORKING = "0xff4da6ff"
+COLOR_TASK = "0xff2dd4bf"  # cyan/teal: background shell command / subagent running
 COLOR_WARN = "0xfffdbc40"
 COLOR_LOW = "0xffff9500"   # 5% < left <= 10% (orange)
 COLOR_CRIT = "0xffd45500"  # 0% < left <= 5% (dark-orange)
@@ -123,6 +124,7 @@ STORAGE_TTL = 1800       # background disk-usage scan every 30 min
 NO_SUB_TTL = 1800        # unsubscribed / signed-out accounts back off to 30 min
 POPUP_REFRESH_TTL = 60   # re-fetch when clicking open if cache > 60 s old
 HOOK_WORK_TTL = 900      # auto-expire stuck working hook after 15 min
+HOOK_TASK_TTL = 1800     # auto-expire stuck background-task hook after 30 min
 HOOK_WAIT_TTL = 1800     # auto-expire stuck waiting hook after 30 min
 CODEX_WORK_TTL = 600     # auto-expire Codex open turn if log quiet > 10 min
 ALL_AGENTS = ("cl", "x1", "x2", "x3", "ag")
@@ -1284,6 +1286,29 @@ def _hook_lock(agent: str):
         fd.close()
 
 
+def select_hook_activity(active: list[dict[str, Any]], now: float) -> dict[str, Any]:
+    if not active:
+        return {"state": "idle"}
+    # Priority: waiting (yellow) > working (blue) > task (cyan/teal);
+    # pick earliest started among top priority.
+    waiting = [s for s in active if s.get("state") == "waiting"]
+    working = [s for s in active if s.get("state") == "working"]
+    if waiting:
+        chosen_state, chosen_pool = "waiting", waiting
+    elif working:
+        chosen_state, chosen_pool = "working", working
+    else:
+        chosen_state, chosen_pool = "task", active
+    chosen = min(chosen_pool, key=lambda s: float(s.get("started_at") or now))
+    cwd = chosen.get("cwd") or ""
+    return {
+        "state": chosen_state,
+        "started_at": float(chosen.get("started_at") or now),
+        "project": os.path.basename(cwd.rstrip("/")) if cwd else "",
+        "count": len(active),
+    }
+
+
 def read_hook_activity(agent: str, is_open: bool, now: float) -> dict[str, Any]:
     # If neither app nor CLI is running, stale hook entries are dead
     if not is_open:
@@ -1308,8 +1333,13 @@ def read_hook_activity(agent: str, is_open: bool, now: float) -> dict[str, Any]:
                 continue
             st = info.get("state")
             updated = float(info.get("updated_at") or info.get("started_at") or 0)
-            ttl = HOOK_WAIT_TTL if st == "waiting" else HOOK_WORK_TTL
-            if st in ("working", "waiting") and (now - updated) <= ttl:
+            if st == "waiting":
+                ttl = HOOK_WAIT_TTL
+            elif st == "task":
+                ttl = HOOK_TASK_TTL
+            else:
+                ttl = HOOK_WORK_TTL
+            if st in ("working", "waiting", "task") and (now - updated) <= ttl:
                 kept[sid] = info
                 active.append(info)
             else:
@@ -1319,20 +1349,7 @@ def read_hook_activity(agent: str, is_open: bool, now: float) -> dict[str, Any]:
                 atomic_write_json(path, {"sessions": kept})
             except OSError:
                 pass
-    if not active:
-        return {"state": "idle"}
-
-    # Priority: waiting > working; pick earliest started among top priority
-    waiting = [s for s in active if s.get("state") == "waiting"]
-    chosen_pool = waiting if waiting else active
-    chosen = min(chosen_pool, key=lambda s: float(s.get("started_at") or now))
-    cwd = chosen.get("cwd") or ""
-    return {
-        "state": "waiting" if waiting else "working",
-        "started_at": float(chosen.get("started_at") or now),
-        "project": os.path.basename(cwd.rstrip("/")) if cwd else "",
-        "count": len(active),
-    }
+    return select_hook_activity(active, now)
 
 
 CODEX_IN_TURN_RESPONSE_TYPES = frozenset(
@@ -1610,7 +1627,8 @@ def quota_status(quota: dict[str, Any] | None, now: float) -> tuple[int, str | N
 
 def bar_color_for(is_open: bool, activity: dict[str, Any], quota: dict[str, Any] | None, now: float) -> str:
     # Priority: red (0%, overrides all) > yellow (waiting) > blue (working)
-    #         > dark-orange (0%<X<=5%) > orange (5%<X<=10%) > grey (open idle) > dark-grey (closed)
+    #         > cyan/teal (background task) > dark-orange (0%<X<=5%)
+    #         > orange (5%<X<=10%) > grey (open idle) > dark-grey (closed)
     tier, tier_color, _weekly = quota_status(quota, now)
     if tier == 3 and tier_color:
         return tier_color
@@ -1619,6 +1637,8 @@ def bar_color_for(is_open: bool, activity: dict[str, Any], quota: dict[str, Any]
         return COLOR_WARN
     if st == "working":
         return COLOR_WORKING
+    if st == "task":
+        return COLOR_TASK
     if tier in (1, 2) and tier_color:
         return tier_color
     if is_open:
@@ -1737,7 +1757,7 @@ def build_agent_rows(
 ) -> tuple[str, str, str, str | None, str]:
     color = bar_color_for(is_open, activity, quota, now)
     st = activity.get("state") or "idle"
-    if st in ("working", "waiting"):
+    if st in ("working", "waiting", "task"):
         label_color = COLOR_WHITE
     elif is_no_sub(quota):
         label_color = COLOR_MUTED
@@ -1756,11 +1776,11 @@ def build_agent_rows(
         main = f"{title:<{col1}}{err}"
 
     meta_parts: list[str] = []
-    if st in ("working", "waiting"):
+    if st in ("working", "waiting", "task"):
         started = activity.get("started_at")
         dur = f" {format_duration(now - float(started))}" if started else ""
         proj = f" ({activity['project']})" if activity.get("project") else ""
-        verb = "waiting on you" if st == "waiting" else "working"
+        verb = {"waiting": "waiting on you", "task": "running task"}.get(st, "working")
         meta_parts.append(f"{verb}{dur}{proj}")
 
     if isinstance(quota, dict) and quota.get("ok"):
@@ -1811,6 +1831,8 @@ def build_agent_rows(
         meta_color = COLOR_WARN
     elif st == "working":
         meta_color = COLOR_WORKING
+    elif st == "task":
+        meta_color = COLOR_TASK
     else:
         meta_color = COLOR_META
 
@@ -2228,8 +2250,19 @@ def cmd_tick(force_bar: bool = False) -> None:
     render(force=force_bar)
 
 
+def effective_hook_state(state: str, payload: dict[str, Any]) -> str:
+    """Keep a session active in 'task' (cyan/teal) when Antigravity fires Stop
+    with fullyIdle=false (background shell command / subagent still running),
+    unless the user canceled or the turn errored."""
+    if state == "idle" and payload.get("fullyIdle") is False:
+        reason = str(payload.get("terminationReason") or "")
+        if reason not in ("USER_CANCELED", "ERROR"):
+            return "task"
+    return state
+
+
 def cmd_hook(agent: str, state: str) -> None:
-    if agent not in ("claude", "agy") or state not in ("working", "waiting", "idle"):
+    if agent not in ("claude", "agy") or state not in ("working", "waiting", "task", "idle"):
         return
     now = time.time()
     payload: dict[str, Any] = {}
@@ -2241,6 +2274,7 @@ def cmd_hook(agent: str, state: str) -> None:
     except Exception:
         payload = {}
 
+    eff_state = effective_hook_state(state, payload)
     sid = str(
         payload.get("rootConversationId")
         or payload.get("conversationId")
@@ -2257,12 +2291,12 @@ def cmd_hook(agent: str, state: str) -> None:
             data = read_json(path, {}) or {}
             sessions = data.get("sessions") if isinstance(data, dict) and isinstance(data.get("sessions"), dict) else {}
 
-            if state == "idle":
+            if eff_state == "idle":
                 sessions.pop(sid, None)
             else:
                 existing = sessions.get(sid) if isinstance(sessions.get(sid), dict) else {}
                 sessions[sid] = {
-                    "state": state,
+                    "state": eff_state,
                     "started_at": float(existing.get("started_at") or now),
                     "updated_at": now,
                     "cwd": cwd or existing.get("cwd") or "",
@@ -2271,8 +2305,9 @@ def cmd_hook(agent: str, state: str) -> None:
     except OSError:
         return
 
-    # If a turn just finished, trigger an immediate bar update (+ active-quota
-    # refresh if > 30 s old, keeping NO_SUB_TTL and 30-min STORAGE_TTL intact)
+    # Trigger an immediate bar update; when a turn truly finishes (eff_state ==
+    # idle), also refresh active quotas if > 30 s old (keeping NO_SUB_TTL and
+    # 30-min STORAGE_TTL intact).
     sb = shutil.which("sketchybar") or "/opt/homebrew/bin/sketchybar"
     try:
         subprocess.Popen(
@@ -2284,7 +2319,7 @@ def cmd_hook(agent: str, state: str) -> None:
         )
     except OSError:
         pass
-    if state == "idle":
+    if eff_state == "idle":
         cache = read_json(USAGE_FILE, {}) or {}
         if needs_refresh(cache, 30, now):
             spawn_background_fetch(force_quota=True)
@@ -2430,6 +2465,7 @@ def cmd_status() -> None:
         COLOR_LOW: "ORANGE",
         COLOR_WARN: "YELLOW",
         COLOR_WORKING: "BLUE",
+        COLOR_TASK: "CYAN",
         COLOR_IDLE: "GREY",
         COLOR_DIM: "DARK",
     }
@@ -2752,6 +2788,9 @@ def run_self_test() -> None:
     check(bar_color_for(True, {"state": "waiting"}, healthy_q, now) == COLOR_WARN, "yellow for waiting")
     check(bar_color_for(True, {"state": "working"}, healthy_q, now) == COLOR_WORKING, "blue for working")
     check(bar_color_for(True, {"state": "working"}, w7_crit, now) == COLOR_WORKING, "working stays blue above 0%")
+    check(bar_color_for(True, {"state": "task"}, healthy_q, now) == COLOR_TASK, "cyan/teal for background task")
+    check(bar_color_for(True, {"state": "task"}, w7_crit, now) == COLOR_TASK, "task stays cyan/teal above 0%")
+    check(bar_color_for(True, {"state": "task"}, codex_zero, now) == COLOR_ALERT, "red overrides background task")
     check(bar_color_for(False, {"state": "idle"}, w7_crit, now) == COLOR_CRIT, "dark-orange for 0%<X<=5% even closed")
     check(bar_color_for(True, {"state": "idle"}, w5_crit, now) == COLOR_CRIT, "dark-orange boundary 5%")
     check(bar_color_for(False, {"state": "idle"}, w5_orange, now) == COLOR_LOW, "orange boundary 10%")
@@ -2969,6 +3008,40 @@ def run_self_test() -> None:
         con.close()
         found = discover_recent_codex_rollouts(td, now)
         check(len(found) == 1 and os.path.realpath(found[0][1]) == os.path.realpath(old_rollout), "discovers resumed multi-day Codex thread via sqlite")
+
+    # 15. Background-task state (Antigravity Stop with fullyIdle=false -> cyan/teal)
+    check(effective_hook_state("idle", {"fullyIdle": False, "terminationReason": "NO_TOOL_CALL"}) == "task", "Stop fullyIdle=false maps to task")
+    check(effective_hook_state("idle", {"fullyIdle": False, "terminationReason": "USER_CANCELED"}) == "idle", "Stop USER_CANCELED stays idle")
+    check(effective_hook_state("idle", {"fullyIdle": False, "terminationReason": "ERROR"}) == "idle", "Stop ERROR stays idle")
+    check(effective_hook_state("idle", {"fullyIdle": True, "terminationReason": "NO_TOOL_CALL"}) == "idle", "Stop fullyIdle=true stays idle")
+    check(effective_hook_state("idle", {}) == "idle", "Stop without fullyIdle stays idle")
+    sel_task = select_hook_activity([{"state": "task", "started_at": now - 45, "cwd": "/Users/q/.config"}], now)
+    check(sel_task["state"] == "task" and sel_task["project"] == ".config", "select_hook_activity returns task")
+    sel_work = select_hook_activity(
+        [
+            {"state": "task", "started_at": now - 90, "cwd": "/Users/q/a"},
+            {"state": "working", "started_at": now - 10, "cwd": "/Users/q/b"},
+        ],
+        now,
+    )
+    check(sel_work["state"] == "working" and sel_work["project"] == "b", "working outranks background task")
+    sel_wait = select_hook_activity(
+        [
+            {"state": "task", "started_at": now - 90, "cwd": "/Users/q/a"},
+            {"state": "working", "started_at": now - 20, "cwd": "/Users/q/b"},
+            {"state": "waiting", "started_at": now - 5, "cwd": "/Users/q/c"},
+        ],
+        now,
+    )
+    check(sel_wait["state"] == "waiting" and sel_wait["project"] == "c", "waiting outranks working and task")
+    c_t, lc_t, _m_t, meta_t, mc_t = build_agent_rows(
+        "ag", "Antigravity", True, {"state": "task", "started_at": now - 80, "project": ".config"}, ag_ok, now, col1=15
+    )
+    check(
+        c_t == COLOR_TASK and lc_t == COLOR_WHITE and mc_t == COLOR_TASK
+        and meta_t is not None and "running task 1m20s (.config)" in meta_t,
+        "task row renders cyan/teal with running task label",
+    )
 
     print(f"ai_usage self-test: {passed}/{passed} passed")
 

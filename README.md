@@ -614,9 +614,10 @@ two are hidden by the notch) ·
 **Right side**
 
 - **C:1:2:3:G**: AI agents — Claude, Codex primary / secondary / tertiary, Gemini
-  Antigravity (blue working, yellow waiting, orange / dark-orange / red for
-  `≤ 10 %` / `≤ 5 %` / `0 %` remaining, underlined when weekly, Bold when open
-  with an active sub, Regular when closed or free) [click or `ctrl + shift + cmd - a`:
+  Antigravity (blue working, cyan/teal background shell command or subagent
+  running, yellow waiting on you, orange / dark-orange / red for `≤ 10 %` /
+  `≤ 5 %` / `0 %` remaining, underlined when weekly, Bold when open with an
+  active sub, Regular when closed or free) [click or `ctrl + shift + cmd - a`:
   dropdown with `5h` / `7d` remaining quotas, reset times, live burn rates,
   collapsible project & agent cache storage, clickable rows, and `Refresh`
   (`ai_usage` + floating `ai_panel`, always anchored under `C:1:2:3:G` on the
