@@ -1,0 +1,81 @@
+#!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# move_space_to_display [next|prev] — move the current space (and all of its
+#                                     windows) to the other display, then focus
+#                                     it there with the mouse following.
+#
+# Uses the display under the mouse (like change_and_focus_display) so moving
+# an empty space works reliably too. macOS requires every display to keep at
+# least one user space, so if the source display only has one user space, a
+# blank replacement space is created there first before moving. Native-
+# fullscreen spaces cannot be moved by yabai and are skipped cleanly.
+#
+# Tracks the moved space by its stable UUID (its numeric index shifts when
+# crossing displays) so the right space gets focus on arrival.
+#
+# Bound to: ctrl + alt + cmd - e  (skhd/window_space_and_display_management)
+# ─────────────────────────────────────────────────────────────────────────────
+source "$HOME/.config/lib/common.sh"
+mouse_anchor
+
+DISPLAYS=$(yabai -m query --displays 2>/dev/null)
+COUNT=$(jq 'length' <<<"$DISPLAYS" 2>/dev/null)
+(( ${COUNT:-0} >= 2 )) || exit 0
+
+SOURCE=$(mouse_display)
+[[ -n "$SOURCE" ]] || SOURCE=$(jq -r '.[] | select(."has-focus") | .index' <<<"$DISPLAYS" | head -n 1)
+[[ -n "$SOURCE" ]] || exit 0
+
+if [[ "${1:-next}" == "prev" ]]; then
+    TARGET=$(jq -r --argjson s "$SOURCE" \
+        '[.[].index] | sort | (map(select(. < $s)) | last) // last' <<<"$DISPLAYS")
+else
+    TARGET=$(jq -r --argjson s "$SOURCE" \
+        '[.[].index] | sort | (map(select(. > $s)) | first) // first' <<<"$DISPLAYS")
+fi
+[[ -n "$TARGET" && "$TARGET" != "$SOURCE" ]] || exit 0
+
+SRC_SPACES=$(yabai -m query --spaces --display "$SOURCE" 2>/dev/null) || exit 0
+IFS=$'\t' read -r SRC_INDEX SRC_UUID SRC_FS USER_COUNT < <(jq -r '
+    (map(select(."is-visible")) | first) as $vis
+    | ([.[] | select(."is-native-fullscreen" | not)] | length) as $uc
+    | [$vis.index // "", $vis.uuid // "", ($vis."is-native-fullscreen" // false | tostring), ($uc | tostring)]
+    | @tsv' <<<"$SRC_SPACES")
+[[ -n "$SRC_INDEX" ]] || exit 0
+[[ "$SRC_FS" == "true" ]] && exit 0
+
+# macOS refuses to leave a display with zero user spaces: create a blank one
+# on the source display first so even a single-space display moves cleanly.
+if (( USER_COUNT <= 1 )); then
+    yabai -m display --focus "$SOURCE" 2>/dev/null
+    yabai -m space --create 2>/dev/null
+    sleep 0.1
+fi
+
+yabai -m space "$SRC_INDEX" --display "$TARGET" 2>/dev/null || exit 1
+sleep 0.1
+
+# Look up the moved space's new index by UUID (fallback: last space on TARGET).
+NEW_INDEX=""
+if [[ -n "$SRC_UUID" ]]; then
+    NEW_INDEX=$(yabai -m query --spaces 2>/dev/null \
+        | jq -r --arg u "$SRC_UUID" '.[] | select(.uuid == $u) | .index' | head -n 1)
+fi
+if [[ -z "$NEW_INDEX" ]]; then
+    NEW_INDEX=$(yabai -m query --spaces --display "$TARGET" 2>/dev/null | jq -r 'last | .index // empty')
+fi
+[[ -n "$NEW_INDEX" ]] && yabai -m space --focus "$NEW_INDEX" 2>/dev/null
+sleep 0.1
+
+if mouse_idle; then
+    center_cursor_on_display "$TARGET"
+    mouse_anchor "$(mouse_pos)"
+    if visible_space_is_empty "$TARGET"; then
+        mouse_idle && reveal_desktop
+    else
+        sleep 0.1
+        [[ $(yabai -m query --windows --window 2>/dev/null | jq '.display') == "$TARGET" ]] \
+            && cliclick_focus
+    fi
+fi
+sketchybar --trigger space_refresh

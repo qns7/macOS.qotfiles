@@ -67,9 +67,7 @@ alt + cmd - d : cycle_fullscreens_or_del_empty_spaces   # next fullscreen space,
 alt + cmd - e : change_and_focus_display   # other display (release the keys quickly: clashes with drag-scrolling)
 # History: `ctrl + alt + cmd - e` used to be a workaround for `alt + cmd - e`
 # bouncing the mouse back onto the source display when the target's visible
-# space was empty. Fixed 2026-12-10/11 in change_and_focus_display + lib/common.sh
-# (visible-only emptiness check, mouse-display target, modifier-free
-# reveal_desktop click). Switched off on 2026-12-11 and removed on 2026-12-26
-# once `alt + cmd - e` proved itself (old command stays in git history).
-
-# TODO: moving a whole space to the other display
+# space was empty (fixed 2026-12-10/11, removed 2026-12-26). Now reused for
+# moving the current space to the other display (symmetry with alt + cmd - w /
+# ctrl + alt + cmd - w).
+ctrl + alt + cmd - e : move_space_to_display   # move current space to the other display

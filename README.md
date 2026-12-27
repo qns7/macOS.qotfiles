@@ -430,6 +430,7 @@ All grid layouts go through one script, `win_grid <layout>` (`fill`, `left`,
 | `alt + cmd - w` | new space on the current display |
 | `ctrl + alt + cmd - w` | move the whole app in front to a new space |
 | `alt + cmd - e` | jump to the other display |
+| `ctrl + alt + cmd - e` | move the current space (and all its windows) to the other display |
 | `alt + cmd - d` | next native-fullscreen space, or remove all empty spaces if there is none |
 | `ctrl - -` / `fn - y` | restart yabai |
 
@@ -836,6 +837,7 @@ it does and who calls it.
 | `restart_helpers` | restart yabai, Mouseless and Karabiner's user agent |
 | `change_and_focus_display` | jump to the other display |
 | `move_current_window_to_display next\|prev` | send the focused window to the next / previous display, maximised |
+| `move_space_to_display [next\|prev]` | move the current space (and all its windows) to the other display, creating a blank replacement space if needed |
 | `yabai_space_on_display next\|prev` | next / previous space of the current display only (wraps around) |
 | `create_and_focus_new_space` | add a space on the current display and go there |
 | `move_current_app_to_new_space_and_focus` | give the focused app a space of its own and go there |

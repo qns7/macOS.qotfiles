@@ -24,6 +24,12 @@ bin_scripts/move_current_app_to_new_space_and_focus base
 bin_scripts/move_current_app_to_new_space_and_focus fsfocused
 bin_scripts/move_current_window_to_display base ARGS=next
 bin_scripts/move_current_window_to_display builtin ARGS=prev
+# move_space_to_display (ctrl + alt + cmd - e): move multi-space display cleanly; create blank space on 1-space display; no-op on single display / fullscreen; respect mouse_idle
+bin_scripts/move_space_to_display base EXPECT='^yabai -m space 1 --display 2$' NOT='--create' EXPECT='^mouse_guard move 3460,603$' EXPECT='^sketchybar --trigger space_refresh$'
+bin_scripts/move_space_to_display base MOUSE_POS=3460,603 EXPECT='^yabai -m display --focus 2$' EXPECT='^yabai -m space --create$' EXPECT='^yabai -m space 4 --display 1$' EXPECT='^mouse_guard move 1280,720$'
+bin_scripts/move_space_to_display single NOT='space [0-9]+ --display' NOT='^mouse_guard move '
+bin_scripts/move_space_to_display fsfocused NOT='space [0-9]+ --display' NOT='^mouse_guard move '
+bin_scripts/move_space_to_display base MOUSE_POS=400,300 MOUSE_USER_KEY=2 EXPECT='^yabai -m space 1 --display 2$' NOT='^mouse_guard move ' EXPECT='^mouse at 400,300 \(not moved\)$'
 bin_scripts/yabai_space_on_display base ARGS=next
 bin_scripts/yabai_space_on_display base ARGS=prev
 bin_scripts/yabai_space_on_display builtin ARGS=next
