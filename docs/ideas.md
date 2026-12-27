@@ -60,11 +60,12 @@ of from scratch. When one is done, delete it here and say so in the commit.
 
 - **Fixed sleeps on everyday keys → wait for the state** (review
   2026-12-11). The tools themselves are near their floor (measured on the
-  laptop: bash + lib/common.sh 3 ms, zsh -c 4 ms, jq 3 ms, a yabai query
-  5–15 ms, sketchybar query 4 ms; cliclick ~30 ms and osascript ~30 ms per
-  call). What a press still waits for is mostly fixed `sleep`s: `ctrl -
-  down` 0.93 s, `ctrl + cmd - e` 0.21 s, `ctrl + alt - v` / `ctrl - 1`
-  (cold) 0.37 s, `shift - f14` 0.73 s, `show_desktop` 0.37 s,
+  laptop: bash + lib/common.sh 3 ms, zsh -c 4 ms, jq 3 ms, `mouse_guard`
+  ~3 ms, a yabai query 5–15 ms, sketchybar query 4 ms; cliclick ~30 ms and
+  osascript ~30 ms per call). What a press still waits for is mostly fixed
+  `sleep`s: `ctrl - down` 0.93 s, `ctrl + alt - down` / `fn + alt - k`
+  0.37 s, `ctrl + cmd - e` 0.21 s, `ctrl + alt - v` 0.37 s, `shift - f14`
+  0.73 s (cold start only), `show_desktop` 0.37 s,
   `move_current_window_to_display` 0.31 s, `quit_script`'s empty-space
   path 2 × 0.37 s, `change_and_focus_display` / `cycle_fullscreens…`
   0.1–0.3 s. Each sleep stands for "until macOS has done X"; waiting for X
@@ -73,12 +74,6 @@ of from scratch. When one is done, delete it here and say so in the commit.
   each sleep, per press. Cost: one key at a time, each with a desk trace
   to see what X is and how long it really takes (a sleep that is too short
   fails silently). Start with the keys pressed most.
-- **cliclick costs ~30 ms per call, 20 ms of it a built-in wait** (`-w`:
-  "default and minimum 20"; `-w 0` measured the same). Scripts that read
-  the mouse (`cliclick p`) and then move it pay it twice. Only a different
-  tool would remove it (a few lines of Swift around CGEvent ≈ 3 ms) — a
-  compiled helper, like the CoreAudio listener below. Not worth it alone;
-  worth it if a compiled helper is ever added anyway.
 
 ## Decided against (with the reason)
 
