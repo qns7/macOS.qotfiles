@@ -42,9 +42,9 @@ never appear in System Settings.
 
 | Shortcut | Where defined | What macOS does | Status here |
 |---|---|---|---|
-| `ctrl + alt + shift + cmd - .` (`hyper - .`) | WindowServer / `sysdiagnose` (`man sysdiagnose`) | **Full `sysdiagnose` + `stackshot`**: screen briefly flashes, collects system/kernel/audio/BT/Wi-Fi logs for 2–5 min, opens `/private/var/tmp/sysdiagnose_*.tar.gz` in Finder | **Active (deep OS)** — avoid binding `hyper - .`; block in Karabiner if accidental triggers occur |
-| `ctrl + alt + shift + cmd - ,` (`hyper - ,`) | WindowServer / `stackshot` | **`stackshot` / sysdiagnose variant**: triggers kernel + user thread stack snapshot (screen flash / log capture) | **Active (deep OS)** — avoid binding `hyper - ,` |
-| `ctrl + alt + shift + cmd - w` (`hyper - w`) | WindowServer / Wi-Fi Diagnostics | **Wireless / Wi-Fi Diagnostics** capture bundle | **Active (deep OS)** — avoid binding `hyper - w` |
+| `ctrl + alt + shift + cmd - .` (`hyper - .`) | WindowServer / `sysdiagnose` (`man sysdiagnose`) | **Full `sysdiagnose` + `stackshot`**: screen briefly flashes, collects system/kernel/audio/BT/Wi-Fi logs for 2–5 min, opens `/private/var/tmp/sysdiagnose_*.tar.gz` in Finder | **Blocked** in `karabiner/karabiner.json` (DriverKit layer, before WindowServer) |
+| `ctrl + alt + shift + cmd - ,` (`hyper - ,`) | WindowServer / `stackshot` | **`stackshot` / sysdiagnose variant**: triggers kernel + user thread stack snapshot (screen flash / log capture) | **Blocked** in `karabiner/karabiner.json` (DriverKit layer, before WindowServer) |
+| `ctrl + alt + shift + cmd - w` (`hyper - w`) | WindowServer / Wi-Fi Diagnostics | **Wireless / Wi-Fi Diagnostics** capture bundle | **Blocked** in `karabiner/karabiner.json` (DriverKit layer, before WindowServer) |
 | `fn - ,` / `fn - .` | macOS Globe / diagnostics (some builds) | Sysdiagnose trigger variant (noted in `skhd/fn_hotkeys`) | Left unused in `skhd/fn_hotkeys` |
 | `alt + cmd - esc` | WindowServer | **Force Quit Applications** dialog | **Active (kept)** |
 | `ctrl + cmd - q` | WindowServer | **Lock Screen** | Overridden → `quit_script` (`skhd/ctrl_hotkeys`) |

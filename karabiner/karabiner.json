@@ -704,6 +704,49 @@
                         ]
                     },
                     {
+                        "description": "Block macOS diagnostic chords (hyper + . / , / W: sysdiagnose, stackshot, Wi-Fi)",
+                        "description_notes": [
+                            "- swallows ctrl + alt + shift + cmd + . / , / W (+ optional fn) at Karabiner's DriverKit layer before WindowServer sees them",
+                            "- prevents accidental sysdiagnose (screen flash + 2–5 min log dump), stackshot, and Wi-Fi diagnostics",
+                            "- stays below Right cmd mouse so rcmd + , / . (middle / right click) keeps working; skhd cannot block these reliably"
+                        ],
+                        "manipulators": [
+                            {
+                                "from": {
+                                    "key_code": "period",
+                                    "modifiers": {
+                                        "mandatory": ["control", "option", "shift", "command"],
+                                        "optional": ["fn", "caps_lock"]
+                                    }
+                                },
+                                "to": [],
+                                "type": "basic"
+                            },
+                            {
+                                "from": {
+                                    "key_code": "comma",
+                                    "modifiers": {
+                                        "mandatory": ["control", "option", "shift", "command"],
+                                        "optional": ["fn", "caps_lock"]
+                                    }
+                                },
+                                "to": [],
+                                "type": "basic"
+                            },
+                            {
+                                "from": {
+                                    "key_code": "w",
+                                    "modifiers": {
+                                        "mandatory": ["control", "option", "shift", "command"],
+                                        "optional": ["fn", "caps_lock"]
+                                    }
+                                },
+                                "to": [],
+                                "type": "basic"
+                            }
+                        ]
+                    },
+                    {
                         "description": "left cmd tapped alone → Mouseless overlay on/off",
                         "description_notes": [
                             "- switched off: Mouseless now handles left cmd tap natively without a Karabiner workaround",

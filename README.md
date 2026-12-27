@@ -395,9 +395,11 @@ because choosing and setting them up does half the job for you imho.
 <a id="blocked"></a>
 Many stock macOS hotkeys are either switched off in
 `System Settings > Keyboard > Keyboard Shortcuts…` (98 of 109 — saved in
-`macos/symbolichotkeys.plist`) or, where macOS doesn't let you change them,
-overwritten in skhd with a new function or with `return`
-(`skhd/deactivation_of_stock_hotkeys`), e.g. `alt + cmd - h : return   # hide others`.
+`macos/symbolichotkeys.plist`), swallowed at the DriverKit layer in Karabiner
+(`hyper - . / , / w` for macOS's hidden `sysdiagnose`, `stackshot`, and Wi-Fi
+diagnostics), or, where macOS doesn't let you change them, overwritten in skhd
+with a new function or with `return` (`skhd/deactivation_of_stock_hotkeys`),
+e.g. `alt + cmd - h : return   # hide others`.
 The complete inventory of every stock macOS shortcut layer (including hidden
 `sysdiagnose` / `stackshot` chords, Globe/`fn` keys, text-field Emacs bindings,
 and Finder) is in [docs/macos_shortcuts.md](docs/macos_shortcuts.md).

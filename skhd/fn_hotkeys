@@ -62,6 +62,7 @@ fn - x : sketchybar --reload   # reload sketchybar
 fn - b : skhd -k "hyper - t"; sleep 0.37; osascript -e 'tell application "iTerm" to tell current session of current window to write text "keylight set" without newline'; skhd -k "return"
 # replaces macOS Globe "fn - n: Notification Center"
 fn - m : skhd -k "alt - m"   # µ (replaces macOS Globe "focus menu bar")
-# replaces macOS "fn - , / .: sysdiagnose" (see docs/macos_shortcuts.md)
+# macOS sysdiagnose / stackshot / Wi-Fi diagnostic chords (hyper - . / , / w,
+# + optional fn) are blocked in karabiner/karabiner.json (see docs/macos_shortcuts.md)
 fn - 0x2C : ~/bin/yabai_debug   # - : debug script
 fn - space : skhd -k "space"   # plain space

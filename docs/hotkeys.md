@@ -319,6 +319,10 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 12. fn + V → hyper + V for OBS (virtual camera; an skhd fn - v binding never triggered it)
     - fn + V → hyper + V (OBS Studio virtual camera toggle)
     - workaround because skhd's fn - v binding never triggered OBS reliably (ctrl + alt + cmd - v still uses skhd)
+13. Block macOS diagnostic chords (hyper + . / , / W: sysdiagnose, stackshot, Wi-Fi)
+    - swallows ctrl + alt + shift + cmd + . / , / W (+ optional fn) at Karabiner's DriverKit layer before WindowServer sees them
+    - prevents accidental sysdiagnose (screen flash + 2–5 min log dump), stackshot, and Wi-Fi diagnostics
+    - stays below Right cmd mouse so rcmd + , / . (middle / right click) keeps working; skhd cannot block these reliably
 
 Switched off (kept in `karabiner.json`, not active):
 

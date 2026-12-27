@@ -48,6 +48,12 @@ cmd - y [   # Quick Look (space does the same)
 ]
 # cmd - d (duplicate) stays
 
+# ── diagnostics (blocked in Karabiner, not here) ────────────────────────────
+# Deep WindowServer diagnostic chords (hyper - . sysdiagnose, hyper - ,
+# stackshot, hyper - w Wi-Fi diagnostics) are swallowed in
+# karabiner/karabiner.json at the DriverKit layer before WindowServer sees
+# them — skhd's user-space CGEventTap cannot block them reliably.
+#
 # Full inventory of all stock macOS shortcuts (WindowServer / sysdiagnose,
 # AppleSymbolicHotKeys, Globe/fn, AppKit text fields, menus, Finder, hardware)
 # and their status on this Mac: docs/macos_shortcuts.md.
