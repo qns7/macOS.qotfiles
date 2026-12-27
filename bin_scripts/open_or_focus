@@ -327,9 +327,9 @@ fi
 
 # Stable sort by WindowServer z-order: preserves yabai's order when mouse_guard
 # is unavailable or returns no matching IDs.
-# shellcheck disable=SC2016  # $zorder is a jq variable
+# shellcheck disable=SC2016  # $zorder / $id are jq variables
 SORTED=$(jq -c --argjson zorder "$ZORDER_JSON" \
-    'sort_by(($zorder | index(.id)) // 1000000)' <<< "$MATCHED")
+    'sort_by(.id as $id | ($zorder | index($id)) // 1000000)' <<< "$MATCHED")
 
 WIN_ID=$(jq -r --argjson space "${CURRENT_SPACE:-0}" \
     'map(select(."has-ax-reference" != false and ."is-minimized" == false))
