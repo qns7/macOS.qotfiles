@@ -45,10 +45,10 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `f14` |  | mute / unmute |
 | `shift - f14` |  | show or send TotalMix FX behind other windows |
 | `shift + alt - f14` |  | *blocked* |
-| `0x53` |  | `sendmidi dev "IAC Driver SID" cc 1 1; sleep 3; sendmidi dev "IAC Dr…` |
-| `0x54` |  | `sendmidi dev "IAC Driver SID" cc 2 1; sleep 3; sendmidi dev "IAC Dr…` |
-| `shift - 0x53` |  | `sendmidi dev "IAC Driver TMX" ch 1 on 55 0` |
-| `shift - 0x54` |  | `sendmidi dev "IAC Driver TMX" ch 1 on 57 0` |
+| `0x53` |  | SoundID: FINAL (speakers) + max output |
+| `0x54` |  | SoundID: Beyerdynamic (headphones) + max output |
+| `shift - 0x53` |  | TotalMix: Snapshot 2 (STANDARD) |
+| `shift - 0x54` |  | TotalMix: Snapshot 4 (ALL_ANLB) + SoundID headphones first (prevent feedback) |
 | `shift + alt - 0x53` |  | free (was tmx_hotkey "f5") |
 | `shift + alt - 0x54` |  | free (was tmx_hotkey "f7") |
 | `f15` |  | Mission Control (QMK's KC_MCTL had problems with Karabiner) |

@@ -203,7 +203,8 @@ if (( has_babyface )); then
     sleep 4
     t 5 close_soundid
     sleep 0.37
-    # MIDI to SoundID via the IAC bus (same messages as the Q1's 0x53 key)
+    # MIDI to SoundID via the IAC bus (same as Q1 P1: cc 1 1 = "FINAL" speakers,
+    # cc 0 127 = maximise output slider)
     t 5 sendmidi dev "IAC Driver SID" cc 1 1
     sleep 0.37
     t 5 sendmidi dev "IAC Driver SID" cc 0 127
@@ -224,9 +225,10 @@ fi
 sleep 1.73
 
 # Audio really goes through SoundID: keep TotalMix FX open on the built-in
-# display (behind any other windows there), recall its MIDI preset (note 55),
-# and set the built-in display brightness only when an external monitor is
-# also connected (leaving laptop-only + solo Babyface brightness untouched).
+# display (behind any other windows there), recall its MIDI preset (note 55 =
+# Snapshot 2 "STANDARD"), and set the built-in display brightness only when an
+# external monitor is also connected (leaving laptop-only + solo Babyface
+# brightness untouched).
 if [[ "$(t 5 SwitchAudioSource -c)" == "$SOUNDID" ]]; then
     BUILTIN_IDX=$(builtin_display_index)
     [[ -n "$BUILTIN_IDX" ]] && t 5 yabai -m display --focus "$BUILTIN_IDX" &>/dev/null

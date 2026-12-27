@@ -21,11 +21,18 @@ f14 : SwitchAudioSource -m toggle   # mute / unmute
     shift + alt - f14 : return
 
 # ── P1 / P2: SoundID (plain) and TotalMix FX (shift) over MIDI ──────────────
-# TODO: also switch the TotalMix profile here, mainly to prevent feedback?
-0x53 : sendmidi dev "IAC Driver SID" cc 1 1; sleep 3; sendmidi dev "IAC Driver SID" cc 0 127
-0x54 : sendmidi dev "IAC Driver SID" cc 2 1; sleep 3; sendmidi dev "IAC Driver SID" cc 0 127
-    shift - 0x53 : sendmidi dev "IAC Driver TMX" ch 1 on 55 0
-    shift - 0x54 : sendmidi dev "IAC Driver TMX" ch 1 on 57 0
+# SoundID Reference (IAC Driver SID):
+#   cc 1 1   → "FINAL" preset (speakers)
+#   cc 2 1   → "Beyerdynamic ..." preset (headphones)
+#   cc 0 127 → maximise output slider (switching from a lower-level preset can leave it low)
+# TotalMix FX (IAC Driver TMX, Mackie Control ch 1; Snapshots 1–8 = notes 54–61):
+#   note 55  → Snapshot 2 ("STANDARD")
+#   note 57  → Snapshot 4 ("ALL_ANLB", live mic routing) — switches SoundID to
+#              headphones first (1 s head start) to prevent speaker ↔ mic feedback
+0x53 : sendmidi dev "IAC Driver SID" cc 1 1; sleep 3; sendmidi dev "IAC Driver SID" cc 0 127   # SoundID: FINAL (speakers) + max output
+0x54 : sendmidi dev "IAC Driver SID" cc 2 1; sleep 3; sendmidi dev "IAC Driver SID" cc 0 127   # SoundID: Beyerdynamic (headphones) + max output
+    shift - 0x53 : sendmidi dev "IAC Driver TMX" ch 1 on 55 0   # TotalMix: Snapshot 2 (STANDARD)
+    shift - 0x54 : sendmidi dev "IAC Driver SID" cc 2 1; sleep 1; sendmidi dev "IAC Driver TMX" ch 1 on 57 0; sleep 2; sendmidi dev "IAC Driver SID" cc 0 127   # TotalMix: Snapshot 4 (ALL_ANLB) + SoundID headphones first (prevent feedback)
     shift + alt - 0x53 : return   # free (was tmx_hotkey "f5")
     shift + alt - 0x54 : return   # free (was tmx_hotkey "f7")
 

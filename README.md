@@ -360,8 +360,8 @@ The extra keys (`skhd/q1_specific`):
 |---|---|
 | `F13` / `shift - F13` | Elgato Key Light on/off / full brightness and back (`keylight`) |
 | `F14` / `shift - F14` | mute ([SwitchAudioSource](https://github.com/deweller/switchaudio-osx)) / show or send RME TotalMix FX behind other windows |
-| `P1` / `P2` | MIDI to [Sonarworks SoundID Reference](https://www.sonarworks.com/soundid-reference) ([SendMIDI](https://github.com/gbevin/SendMIDI)) |
-| `shift - P1` / `shift - P2` | MIDI to TotalMix FX |
+| `P1` / `P2` | MIDI to [Sonarworks SoundID Reference](https://www.sonarworks.com/soundid-reference) ([SendMIDI](https://github.com/gbevin/SendMIDI)): `FINAL` (speakers) / `Beyerdynamic` (headphones) + max output slider |
+| `shift - P1` / `shift - P2` | MIDI to TotalMix FX: Snapshot 2 (`STANDARD`) / Snapshot 4 (`ALL_ANLB`, auto-switching SoundID to headphones first to prevent feedback) |
 | `P3` | right shift when held, return when tapped (Karabiner) — one-handed Shift & Return right next to the trackball/mouse |
 | `F15`–`F18` (fn layer) | Mission Control, Spotlight, Dictation, Do Not Disturb |
 

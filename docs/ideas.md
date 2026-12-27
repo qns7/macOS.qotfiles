@@ -4,12 +4,6 @@ Improvements that were looked at but deliberately not done yet, with the
 reason — so the next round (by me, Claude or Gemini) starts from here instead
 of from scratch. When one is done, delete it here and say so in the commit.
 
-## Needs me first
-
-- **SoundID / TotalMix MIDI values**: what `cc 1 1`, `cc 2 1`, `cc 0 127`
-  (SoundID) and notes 55 / 57 (TotalMix) switch — for the comments in
-  `custom_wake` and `skhd/q1_specific`.
-
 ## Small, but needs testing at the desk
 
 - **Cross-space `open_or_focus` occasionally switches away from the last-focused Firefox window** (2026-12-27): when jumping from another space to a multi-window app (especially Firefox), the last-focused window sometimes appears briefly and then switches to another window. Needs a read-only desk trace (yabai focused window, target space `.windows`, and `.optionOnScreenOnly` every ~30 ms while reproducing) before fixing — either yabai's off-space order is stale (candidate fix: `yabai` `window_focused` + `application_front_switched` MRU file `/tmp/window_mru`) or macOS/Firefox switches windows after `yabai -m space --focus`. **Do not** use `CGWindowListCopyWindowInfo([.optionAll])`: on macOS only `.optionOnScreenOnly` returns front-to-back z-order; `.optionAll` returns roughly newest-created / highest-window-ID order and broke Firefox worse (`8572e12`/`606c7b0`, reverted).
