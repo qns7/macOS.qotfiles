@@ -174,10 +174,10 @@ here by `install.sh`, so editing either path edits the repo.
 | `macos/` | my macOS settings: `defaults.sh` (170 commented settings) and `symbolichotkeys.plist` (keyboard shortcuts) |
 | `app_settings/` | the settings of my vital apps, filtered: no licences, IDs or window positions (`app_settings list` shows what's in and what's left out) |
 | `zsh_configs/` | `.zshrc`, `.zprofile`, `.pydoro.ini` |
-| `launchagents/` | login items: `custom_start`, `display_watcher` (runs `custom_wake` when the Babyface Pro is attached/detached, and reloads SketchyBar on display-only switches) and the TotalMix feedback listener |
+| `launchagents/` | login items: `custom_start`, `display_watcher` (runs `custom_wake` when the Babyface Pro is attached/detached, and reloads SketchyBar on display-only switches), `traffic_guard` (deactivates the yellow & green traffic-light buttons globally) and the TotalMix feedback listener |
 | `linearmouse/`, `btop/`, `ghostty/`, `mouseless_gh-backup/` | app configs that are plain files |
 | `qmk/` | my Keychron Q1 firmware: `keymap.c` + the compiled `.hex` ([qmk/README.md](qmk/README.md)) |
-| `tools/` | sources: [DragScroll](tools/DragScroll), `capslock_off`, `display_watcher`, `mouse_guard`, `DeskLight`, `ai_panel`, `hotkeys_doc.py` (generates `docs/hotkeys.md`) |
+| `tools/` | sources: [DragScroll](tools/DragScroll), `capslock_off`, `display_watcher`, `mouse_guard`, `DeskLight`, `ai_panel`, `traffic_guard`, `hotkeys_doc.py` (generates `docs/hotkeys.md`) |
 | `tests/` | old-vs-new test kit for scripts and hotkeys, plus static checks that also run on GitHub ([tests/README.md](tests/README.md)) |
 | `CLAUDE.md` (= `GEMINI.md`) | rules for the AI agents working on this repo |
 | `docs/` | [hotkeys.md](docs/hotkeys.md), [macos_shortcuts.md](docs/macos_shortcuts.md) (complete stock macOS shortcuts inventory), [sudoers.md](docs/sudoers.md), [chatgpt_profiles.md](docs/chatgpt_profiles.md), [ideas.md](docs/ideas.md) (later work) |
@@ -213,7 +213,7 @@ Then the parts that can't (or shouldn't) be scripted:
 
 - **Permissions**: Accessibility / Input Monitoring for skhd, yabai,
   Karabiner, AltTab, LinearMouse, Mouseless, MiddleClick, Menuwhere,
-  DragScroll, mkff, Handy, …
+  DragScroll, display_watcher, traffic_guard, mkff, Handy, …
 - **yabai's scripting addition**: partially disable SIP and add the sudo rules
   from [docs/sudoers.md](docs/sudoers.md). After macOS updates, `razpatch` if
   the scripting addition stops loading.
@@ -245,7 +245,7 @@ Then the parts that can't (or shouldn't) be scripted:
   afterwards.
 - **Command Line Tools** (`xcode-select --install`): `install.sh` builds
   DragScroll, DeskLight and the Swift helpers (`capslock_off`,
-  `display_watcher`, `mouse_guard`, `ai_panel`) with them — no Xcode needed.
+  `display_watcher`, `mouse_guard`, `ai_panel`, `traffic_guard`) with them — no Xcode needed.
 - **Apple Shortcuts**: a few small helpers (e.g. `new.txt` / `new.docx` /
   `new.xlsx` to create files, the `sTrash` / `mTrash` / `Trashes` droplets) —
   they come back via iCloud if Shortcuts sync is on, not via this repo.
@@ -656,6 +656,7 @@ two are hidden by the notch) ·
 | `display_watcher` | tiny Swift listener (`tools/display_watcher`, run as a launch agent) that runs `custom_wake` on Babyface Pro USB attach/detach, reloads SketchyBar on display-only switches, and renders the dimmed status HUD pills. |
 | `mouse_guard` | fast (~3 ms) Swift CLI (`tools/mouse_guard`) that moves the cursor without freezing input, suppresses automatic centring / delayed focus pulls when you move the mouse, hold a button, or press a new key, reports WindowServer front-to-back window z-order (`zorder`), and sends edge-delta pushes (`push`) for fullscreen Dock and hidden menu bar reveals. |
 | `ai_panel` | tiny non-activating Swift `NSPanel` (`tools/ai_panel`) that renders the `C:1:2:3:G` dropdown directly beneath the bar on the built-in display, even when triggered via `ctrl + shift + cmd - a` while focus and pointer are on an external monitor (SketchyBar only draws popups on the active display). |
+| `traffic_guard` | tiny Swift `CGEventTap` + Accessibility launch agent (`tools/traffic_guard`) that permanently swallows clicks on every window's yellow (minimise) and green (fullscreen / zoom) traffic-light buttons — including inside native fullscreen — while leaving the red close button untouched. |
 
 **The core** — what the setup is built on:
 

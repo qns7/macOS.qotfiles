@@ -38,7 +38,8 @@ jobs:
           for src in \
             tools/display_watcher/display_watcher.swift \
             tools/mouse_guard/mouse_guard.swift \
-            tools/DeskLight/DeskLight.swift; do
+            tools/DeskLight/DeskLight.swift \
+            tools/traffic_guard/traffic_guard.swift; do
             name=$(basename "$src" .swift)
             swiftc -Onone "$src" -o "$TMP_SWIFT/$name"
             "$TMP_SWIFT/$name" --self-test

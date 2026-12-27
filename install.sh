@@ -66,7 +66,8 @@ build_swift() {
     link "$rel" "$bin.swift"
     # Track source content hash instead of mtime alone: git checkout / pull
     # bumps .swift mtimes without changing content, which would otherwise
-    # rebuild display_watcher, change its ad-hoc CDHash, and break Accessibility.
+    # rebuild display_watcher or traffic_guard, change their ad-hoc CDHash,
+    # and break Accessibility.
     src_hash=$(shasum -a 256 "$bin.swift" | awk '{print $1}')
     if [[ ! -x "$bin" ]]; then
         need_build=1
@@ -86,8 +87,8 @@ build_swift() {
             rmdir "$tmpdir" 2>/dev/null || true
             printf '%s\n' "$src_hash" > "$stamp"
             echo "  built      $bin"
-            if [[ "$name" == "display_watcher" ]]; then
-                echo "  note: remove (-) and re-add (+) display_watcher in Privacy & Security -> Accessibility (ad-hoc rebuild changes its CDHash; toggling alone keeps the old hash)"
+            if [[ "$name" == "display_watcher" || "$name" == "traffic_guard" ]]; then
+                echo "  note: remove (-) and re-add (+) $name in Privacy & Security -> Accessibility (ad-hoc rebuild changes its CDHash; toggling alone keeps the old hash)"
             fi
         else
             rm -rf "$tmpdir"
@@ -96,11 +97,13 @@ build_swift() {
     fi
 }
 # click_kb (sketchybar) runs capslock_off; com.q.display_watcher + custom_wake run display_watcher;
-# cliclick_focus / lib/common.sh run mouse_guard; ai_usage opens ai_panel for the C:1:2:3:G dropdown
+# cliclick_focus / lib/common.sh run mouse_guard; ai_usage opens ai_panel for the C:1:2:3:G dropdown;
+# com.q.traffic_guard runs traffic_guard to swallow yellow/green traffic-light clicks
 build_swift tools/capslock_off/capslock_off.swift       "$HOME/Developer/APPS/capslock_off/capslock_off"
 build_swift tools/display_watcher/display_watcher.swift "$HOME/Developer/APPS/display_watcher/display_watcher"
 build_swift tools/mouse_guard/mouse_guard.swift         "$HOME/Developer/APPS/mouse_guard/mouse_guard"
 build_swift tools/ai_panel/ai_panel.swift               "$HOME/Developer/APPS/ai_panel/ai_panel"
+build_swift tools/traffic_guard/traffic_guard.swift     "$HOME/Developer/APPS/traffic_guard/traffic_guard"
 if [[ -x "$HOME/Developer/APPS/display_watcher/display_watcher" ]]; then
     mkdir -p "$HOME/bin"
     ln -sfn "$HOME/Developer/APPS/display_watcher/display_watcher" "$HOME/bin/display_watcher"
@@ -112,6 +115,10 @@ fi
 if [[ -x "$HOME/Developer/APPS/ai_panel/ai_panel" ]]; then
     mkdir -p "$HOME/bin"
     ln -sfn "$HOME/Developer/APPS/ai_panel/ai_panel" "$HOME/bin/ai_panel"
+fi
+if [[ -x "$HOME/Developer/APPS/traffic_guard/traffic_guard" ]]; then
+    mkdir -p "$HOME/bin"
+    ln -sfn "$HOME/Developer/APPS/traffic_guard/traffic_guard" "$HOME/bin/traffic_guard"
 fi
 
 echo "DeskLight.app (built with the Command Line Tools if missing or source content changed)"
