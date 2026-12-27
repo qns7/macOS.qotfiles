@@ -21,7 +21,6 @@
 //   mouse_guard pos
 //   mouse_guard keys
 //   mouse_guard state
-//   mouse_guard zorder
 //   mouse_guard ok [--buttons-only] [--anchor X,Y] [--key-anchor K] [--threshold N]
 //   mouse_guard move [--if-ok] [--anchor X,Y] [--key-anchor K] [--threshold N] X,Y
 //   mouse_guard push <left|right|top|bottom> [--steps N] [--delta D] [--interval MS] X,Y
@@ -153,27 +152,6 @@ func edgeDelta(direction: EdgeDirection, magnitude: Int64) -> (dx: Int64, dy: In
     }
 }
 
-// Pure helper (unit-tested): extract layer-0 window IDs in WindowServer front-to-back z-order.
-func extractLayerZeroWindowIDs(_ list: [[String: Any]]) -> [Int] {
-    var ids: [Int] = []
-    ids.reserveCapacity(list.count)
-    for w in list {
-        guard let layer = w[kCGWindowLayer as String] as? Int, layer == 0,
-              let id = w[kCGWindowNumber as String] as? Int, id > 0 else {
-            continue
-        }
-        ids.append(id)
-    }
-    return ids
-}
-
-func currentWindowZOrder() -> [Int] {
-    guard let list = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
-        return []
-    }
-    return extractLayerZeroWindowIDs(list)
-}
-
 // Move to target (a screen edge) and emit consecutive .mouseMoved events with
 // non-zero mouseEventDeltaX/Y pushing into the edge. macOS requires these
 // pointer deltas ("double-dwell" edge push) to reveal the Dock in native
@@ -206,7 +184,6 @@ enum Command: Equatable {
     case pos
     case keys
     case state
-    case zorder
     case ok(anchor: Point?, keyAnchor: UInt32?, threshold: Double, buttonsOnly: Bool)
     case move(target: Point, ifOk: Bool, anchor: Point?, keyAnchor: UInt32?, threshold: Double)
     case push(direction: EdgeDirection, target: Point, steps: Int, delta: Int64, intervalMs: Int)
@@ -224,8 +201,6 @@ func parseArgs(_ args: [String]) -> Command? {
         return rest.isEmpty ? .keys : nil
     case "state":
         return rest.isEmpty ? .state : nil
-    case "zorder":
-        return rest.isEmpty ? .zorder : nil
     case "--self-test":
         return rest.isEmpty ? .selfTest : nil
     case "push":
@@ -350,7 +325,6 @@ func runSelfTest() -> Int32 {
     check("args pos", parseArgs(["pos"]) == .pos)
     check("args keys", parseArgs(["keys"]) == .keys)
     check("args state", parseArgs(["state"]) == .state)
-    check("args zorder", parseArgs(["zorder"]) == .zorder)
     check("args ok default", parseArgs(["ok"]) == .ok(anchor: nil, keyAnchor: nil, threshold: defaultThreshold, buttonsOnly: false))
     check("args ok buttons-only", parseArgs(["ok", "--buttons-only"]) == .ok(anchor: nil, keyAnchor: nil, threshold: defaultThreshold, buttonsOnly: true))
     check("args ok anchor+key+threshold", parseArgs(["ok", "--anchor", "-100,200", "--key-anchor", "42", "--threshold", "15"]) == .ok(anchor: Point(x: -100, y: 200), keyAnchor: 42, threshold: 15, buttonsOnly: false))
@@ -359,7 +333,7 @@ func runSelfTest() -> Int32 {
     check("args move force", parseArgs(["move", "-1280,720"]) == .move(target: Point(x: -1280, y: 720), ifOk: false, anchor: nil, keyAnchor: nil, threshold: defaultThreshold))
     check("args push default", parseArgs(["push", "left", "0,720"]) == .push(direction: .left, target: Point(x: 0, y: 720), steps: 5, delta: 15, intervalMs: 40))
     check("args push custom", parseArgs(["push", "top", "--steps", "6", "--delta", "20", "--interval", "30", "1650,0"]) == .push(direction: .top, target: Point(x: 1650, y: 0), steps: 6, delta: 20, intervalMs: 30))
-    check("args bad rejected", parseArgs(["bad"]) == nil && parseArgs(["move"]) == nil && parseArgs(["ok", "--if-ok"]) == nil && parseArgs(["move", "--buttons-only", "0,0"]) == nil && parseArgs(["keys", "extra"]) == nil && parseArgs(["zorder", "extra"]) == nil && parseArgs(["push", "diag", "0,0"]) == nil && parseArgs(["push", "left", "--steps", "0", "0,0"]) == nil)
+    check("args bad rejected", parseArgs(["bad"]) == nil && parseArgs(["move"]) == nil && parseArgs(["ok", "--if-ok"]) == nil && parseArgs(["move", "--buttons-only", "0,0"]) == nil && parseArgs(["keys", "extra"]) == nil && parseArgs(["push", "diag", "0,0"]) == nil && parseArgs(["push", "left", "--steps", "0", "0,0"]) == nil)
 
     // Edge push deltas
     check("edgeDelta left", edgeDelta(direction: .left, magnitude: 15) == (-15, 0))
@@ -367,22 +341,12 @@ func runSelfTest() -> Int32 {
     check("edgeDelta top", edgeDelta(direction: .top, magnitude: 20) == (0, -20))
     check("edgeDelta bottom", edgeDelta(direction: .bottom, magnitude: 20) == (0, 20))
 
-    // Layer-0 z-order extraction (preserves front-to-back order, skips non-zero layers & invalid IDs)
-    let sampleWindows: [[String: Any]] = [
-        [kCGWindowLayer as String: 25, kCGWindowNumber as String: 999],
-        [kCGWindowLayer as String: 0, kCGWindowNumber as String: 6227],
-        [kCGWindowLayer as String: 0, kCGWindowNumber as String: 4919],
-        [kCGWindowLayer as String: -1, kCGWindowNumber as String: 12],
-        [kCGWindowLayer as String: 0, kCGWindowNumber as String: 466],
-    ]
-    check("extractLayerZeroWindowIDs", extractLayerZeroWindowIDs(sampleWindows) == [6227, 4919, 466])
-
     print("mouse_guard --self-test: \(passed)/\(passed + failed) passed")
     return failed == 0 ? 0 : 1
 }
 
 guard let cmd = parseArgs(Array(CommandLine.arguments.dropFirst())) else {
-    fputs("usage: mouse_guard pos | keys | state | zorder | ok [--buttons-only] [--anchor X,Y] [--key-anchor K] [--threshold N] | move [--if-ok] [--anchor X,Y] [--key-anchor K] [--threshold N] X,Y | push <left|right|top|bottom> [--steps N] [--delta D] [--interval MS] X,Y | --self-test\n", stderr)
+    fputs("usage: mouse_guard pos | keys | state | ok [--buttons-only] [--anchor X,Y] [--key-anchor K] [--threshold N] | move [--if-ok] [--anchor X,Y] [--key-anchor K] [--threshold N] X,Y | push <left|right|top|bottom> [--steps N] [--delta D] [--interval MS] X,Y | --self-test\n", stderr)
     exit(2)
 }
 
@@ -397,11 +361,6 @@ case .keys:
 case .state:
     guard let p = currentCursorPoint() else { exit(1) }
     print("\(formatPoint(p)) \(currentKeyDownCount())")
-    exit(0)
-case .zorder:
-    for id in currentWindowZOrder() {
-        print(id)
-    }
     exit(0)
 case let .ok(anchor, keyAnchor, threshold, buttonsOnly):
     if buttonsOnly {

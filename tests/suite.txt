@@ -113,8 +113,7 @@ bin_scripts/open_or_focus base ARGS=AltTab LSAPPINFO_TYPE=UIElement EXPECT='to a
 bin_scripts/open_or_focus minimized ARGS=ChatGPT EXPECT='^yabai -m window 279 --deminimize$' EXPECT='^yabai -m window --focus 279$' NOT='--focus 1000$'
 # … and with its window on another space: go there
 bin_scripts/open_or_focus otherspace ARGS=ChatGPT EXPECT='^yabai -m space --focus 2$' EXPECT='^yabai -m window --focus 279$' NOT='--focus 1000$'
-# live bug 2026-12-27: yabai lists multi-window apps in arbitrary order (e.g. Finder 874/860/749) — pick the topmost window by WindowServer z-order
-bin_scripts/open_or_focus base ARGS=Finder MOUSE_ZORDER=749,860,874 YABAI_AFTER='--focus 749' YABAI_FOCUS=749 EXPECT='^yabai -m window --focus 749$' EXPECT='^cliclick_focus 749$' NOT='--focus 874$'
+# multi-window app (Finder 874/860/749): focus yabai's first window on the current space
 bin_scripts/open_or_focus base ARGS=Finder YABAI_AFTER='--focus 874' YABAI_FOCUS=874 EXPECT='^yabai -m window --focus 874$'
 # live bug 2026-12-16: yabai lists WhatsApp on space 2 with has-ax-reference: false (window --focus fails), and lsappinfo needs U+200E
 bin_scripts/open_or_focus noax ARGS=WhatsApp LSAPPINFO_PREFIX_200E=1 MOUSE_POS=3460,603 EXPECT='^yabai -m space --focus 2$' EXPECT='^open -a WhatsApp$' EXPECT='^mouse at 1280,720$' NOT='^yabai -m window --focus 980$' NOT='to activate'

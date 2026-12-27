@@ -1,9 +1,8 @@
 #!/bin/bash
 # fake mouse_guard: shares the fake mouse in .mouse.sh (MOUSE_POS,
 # MOUSE_USER_MOVE) plus MOUSE_BUTTON_DOWN=1, MOUSE_HID_MOVED=1,
-# MOUSE_KEY_COUNT=<n> (direct count), MOUSE_USER_KEY=<N> (bumps key count
-# from 100 to 101 on the Nth key read), and MOUSE_ZORDER="id1,id2,..."
-# (front-to-back layer-0 window IDs returned by `mouse_guard zorder`).
+# MOUSE_KEY_COUNT=<n> (direct count) and MOUSE_USER_KEY=<N> (bumps key count
+# from 100 to 101 on the Nth key read).
 source "$(dirname "$0")/.mouse.sh"
 
 KEYS_FILE="$LOG.keys"
@@ -67,13 +66,6 @@ case "$sub" in
         user_moves
         user_keys
         echo "$(mouse_pos) $(key_count_now)"
-        exit 0
-        ;;
-    zorder)
-        echo "mouse_guard zorder" >> "$LOG"
-        if [[ -n "${MOUSE_ZORDER:-}" ]]; then
-            tr ', ' '\n' <<< "$MOUSE_ZORDER" | grep -E '^[0-9]+$' || true
-        fi
         exit 0
         ;;
     push)
