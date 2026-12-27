@@ -867,6 +867,7 @@ it does and who calls it.
 | `threema_start` | open Threema, or focus it |
 | `quit_all_apps.applescript` | quit every app with a window, Finder and Keysmith stay (`qaa`) |
 | `paste_shortened_url.applescript` | replace a URL on the clipboard with a TinyURL link |
+| `type_char <text>` | insert Unicode characters (`²`, `³`) everywhere including Spotlight via a transient clipboard paste (restores previous clipboard, ignored by Maccy) |
 | `app_settings` | keep the settings of my vital apps in this repo |
 | `ug` | "update GitHub": commit and push this setup |
 | `brewup` | update everything from Homebrew and the Mac App Store |

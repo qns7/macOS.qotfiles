@@ -240,8 +240,8 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `fn - 0x35` |  | esc |
 | `fn - 0x0A` |  | ^ |
 | `fn - 1` |  | *blocked* |
-| `fn - 2` |  | ²  TODO: doesn't work in Spotlight |
-| `fn - 3` |  | ³  TODO: doesn't work in Spotlight |
+| `fn - 2` |  | ² (transient clipboard paste so it also works in Spotlight) |
+| `fn - 3` |  | ³ (transient clipboard paste so it also works in Spotlight) |
 | `fn - 4` |  | *blocked* |
 | `fn - 5` |  | *blocked* |
 | `fn - 6` |  | *blocked* |

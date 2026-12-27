@@ -11,8 +11,8 @@
 fn - 0x35 : return   # esc
 fn - 0x0A : return   # ^
 fn - 1 : return
-fn - 2 : skhd -t "²"   # ²  TODO: doesn't work in Spotlight
-fn - 3 : skhd -t "³"   # ³  TODO: doesn't work in Spotlight
+fn - 2 : type_char "²"   # ² (transient clipboard paste so it also works in Spotlight)
+fn - 3 : type_char "³"   # ³ (transient clipboard paste so it also works in Spotlight)
 fn - 4 : return
 fn - 5 : return
 fn - 6 : return
