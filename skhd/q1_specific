@@ -27,12 +27,15 @@ f14 : SwitchAudioSource -m toggle   # mute / unmute
 #   cc 0 127 → maximise output slider (switching from a lower-level preset can leave it low)
 # TotalMix FX (IAC Driver TMX, Mackie Control ch 1; Snapshots 1–8 = notes 54–61):
 #   note 55  → Snapshot 2 ("STANDARD")
-#   note 57  → Snapshot 4 ("ALL_ANLB", live mic routing) — switches SoundID to
-#              headphones first (2 s head start) to prevent speaker ↔ mic feedback
+#   note 57  → Snapshot 4 ("ALL_ANLB", live mic + AN 1/2 loopback)
+#   note 59  → Snapshot 6 ("48V_MUTE" = STANDARD + 48 V ON while AN 2 stays muted)
+#   shift - P2 runs tmx_all_anlb: shows a "Turn off JBLs to avoid feedback!" HUD
+#   pill, switches SoundID to headphones, charges 48 V silently for 4 s via
+#   48V_MUTE (note 59), maxes SoundID output at 3 s, then unmutes into ALL_ANLB.
 0x53 : sendmidi dev "IAC Driver SID" cc 1 1; sleep 3; sendmidi dev "IAC Driver SID" cc 0 127   # SoundID: FINAL (speakers) + max output
 0x54 : sendmidi dev "IAC Driver SID" cc 2 1; sleep 3; sendmidi dev "IAC Driver SID" cc 0 127   # SoundID: Beyerdynamic (headphones) + max output
     shift - 0x53 : sendmidi dev "IAC Driver TMX" ch 1 on 55 0   # TotalMix: Snapshot 2 (STANDARD)
-    shift - 0x54 : sendmidi dev "IAC Driver SID" cc 2 1; sleep 2; sendmidi dev "IAC Driver TMX" ch 1 on 57 0; sleep 1; sendmidi dev "IAC Driver SID" cc 0 127   # TotalMix: Snapshot 4 (ALL_ANLB) + SoundID headphones first (prevent feedback)
+    shift - 0x54 : tmx_all_anlb   # TotalMix: Snapshot 4 (ALL_ANLB) via 48V_MUTE (4 s silent 48 V warm-up + JBL reminder pill + SoundID headphones)
     shift + alt - 0x53 : return   # free (was tmx_hotkey "f5")
     shift + alt - 0x54 : return   # free (was tmx_hotkey "f7")
 

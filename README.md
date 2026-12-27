@@ -361,7 +361,7 @@ The extra keys (`skhd/q1_specific`):
 | `F13` / `shift - F13` | Elgato Key Light on/off / full brightness and back (`keylight`) |
 | `F14` / `shift - F14` | mute ([SwitchAudioSource](https://github.com/deweller/switchaudio-osx)) / show or send RME TotalMix FX behind other windows |
 | `P1` / `P2` | MIDI to [Sonarworks SoundID Reference](https://www.sonarworks.com/soundid-reference) ([SendMIDI](https://github.com/gbevin/SendMIDI)): `FINAL` (speakers) / `Beyerdynamic` (headphones) + max output slider |
-| `shift - P1` / `shift - P2` | MIDI to TotalMix FX: Snapshot 2 (`STANDARD`) / Snapshot 4 (`ALL_ANLB`, auto-switching SoundID to headphones first to prevent feedback) |
+| `shift - P1` / `shift - P2` | MIDI to TotalMix FX: Snapshot 2 (`STANDARD`) / Snapshot 4 (`ALL_ANLB`, via `tmx_all_anlb`: JBL reminder pill, SoundID headphones + 4 s silent 48 V warm-up via `48V_MUTE`, then unmute) |
 | `P3` | right shift when held, return when tapped (Karabiner) — one-handed Shift & Return right next to the trackball/mouse |
 | `F15`–`F18` (fn layer) | Mission Control, Spotlight, Dictation, Do Not Disturb |
 
@@ -860,6 +860,7 @@ it does and who calls it.
 | `keyboard_backlight` | MacBook keyboard backlight 37 % ↔ off |
 | `toggle_brightness` | built-in display brightness 47 % ↔ off |
 | `toggle_totalmix` | bring TotalMix FX to the front, or send it behind the other windows on its space when already focused |
+| `tmx_all_anlb` | switch TotalMix FX to `ALL_ANLB` without a 48 V pop: shows a `"Turn off JBLs to avoid feedback!"` HUD pill, switches SoundID to headphones, charges 48 V silently for 4 s via `48V_MUTE` (Snapshot 6), maxes SoundID output, then unmutes into `ALL_ANLB` (Snapshot 4) |
 | `tmix-volume up\|down` | move a TotalMix FX fader by one step over MIDI |
 | `tmix-feedback-listener` | keep the TotalMix fader position up to date |
 | `tmx_hotkey <key>` | send one key to TotalMix FX, then quit it again (legacy; `custom_wake` now keeps TotalMix open and uses MIDI) |

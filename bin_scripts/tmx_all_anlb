@@ -1,0 +1,77 @@
+#!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# tmx_all_anlb — switch TotalMix FX to Snapshot 4 ("ALL_ANLB") without a 48 V
+#                phantom-power pop, with a speaker-off reminder HUD pill.
+#
+#   t = 0 s   show floating yellow HUD pill ("Turn off JBLs to avoid feedback!",
+#             no screen dim), switch SoundID Reference to headphones
+#             ("Beyerdynamic ...", cc 2 1), and recall TotalMix Snapshot 6
+#             ("48V_MUTE", note 59 = STANDARD + 48 V ON while AN 2 stays muted)
+#             so phantom power charges silently while giving 4 s to switch off
+#             the JBL LSR305 monitors
+#   t = 3 s   maximise SoundID's output slider (cc 0 127)
+#   t = 4 s   recall TotalMix Snapshot 4 ("ALL_ANLB", note 57 — 48 V already
+#             settled, zero pop) and flip the HUD pill to green ("ALL_ANLB live")
+#
+# Pressing shift - P2 again during the 4 s countdown cleanly replaces the
+# earlier run's pill and timer without double-sending MIDI.
+#
+# Bound to: shift - 0x54 (shift - P2, skhd/q1_specific)
+# ─────────────────────────────────────────────────────────────────────────────
+source "$HOME/.config/lib/common.sh"
+
+LAST="/tmp/tmx_all_anlb.last"
+HUD_FILE="/tmp/tmx_all_anlb.hud"
+echo $$ > "$LAST"
+
+is_newest() { [[ "$(cat "$LAST" 2>/dev/null)" == "$$" ]]; }
+
+# Replace any pill still up from an overlapping press
+if [[ -f "$HUD_FILE" ]]; then
+    old_hud=$(cat "$HUD_FILE" 2>/dev/null)
+    [[ -n "$old_hud" ]] && kill -INT "$old_hud" 2>/dev/null || true
+    rm -f "$HUD_FILE"
+fi
+
+HUD_PID=""
+HUD_DONE=0
+cleanup() {
+    if [[ -n "$HUD_PID" && $HUD_DONE -eq 0 ]]; then
+        kill -INT "$HUD_PID" 2>/dev/null || true
+    fi
+    if is_newest; then
+        rm -f "$HUD_FILE"
+    fi
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+if command -v display_watcher >/dev/null 2>&1; then
+    display_watcher \
+        --hud "Turn off JBLs to avoid feedback!" \
+        --hud-done "ALL_ANLB live" \
+        --hud-dim 0.0 \
+        --hud-timeout 20 >/dev/null 2>&1 &
+    HUD_PID=$!
+    echo "$HUD_PID" > "$HUD_FILE"
+fi
+
+# 1. SoundID → headphones ("Beyerdynamic ...") & TotalMix → Snapshot 6 ("48V_MUTE"):
+#    48 V charges silently while Input 2 stays muted and user switches off JBLs.
+t 5 sendmidi dev "IAC Driver SID" cc 2 1
+t 5 sendmidi dev "IAC Driver TMX" ch 1 on 59 0
+
+# 2. After 3 s, maximise SoundID's output slider (can stay low after a preset switch).
+sleep 3
+is_newest || exit 0
+t 5 sendmidi dev "IAC Driver SID" cc 0 127
+
+# 3. At 4 s total (48 V settled + time to switch off JBLs), unmute into ALL_ANLB.
+sleep 1
+is_newest || exit 0
+t 5 sendmidi dev "IAC Driver TMX" ch 1 on 57 0
+
+if [[ -n "$HUD_PID" ]]; then
+    HUD_DONE=1
+    kill -TERM "$HUD_PID" 2>/dev/null || true
+fi

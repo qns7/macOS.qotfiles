@@ -48,7 +48,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `0x53` |  | SoundID: FINAL (speakers) + max output |
 | `0x54` |  | SoundID: Beyerdynamic (headphones) + max output |
 | `shift - 0x53` |  | TotalMix: Snapshot 2 (STANDARD) |
-| `shift - 0x54` |  | TotalMix: Snapshot 4 (ALL_ANLB) + SoundID headphones first (prevent feedback) |
+| `shift - 0x54` |  | TotalMix: Snapshot 4 (ALL_ANLB) via 48V_MUTE (4 s silent 48 V warm-up + JBL reminder pill + SoundID headphones) |
 | `shift + alt - 0x53` |  | free (was tmx_hotkey "f5") |
 | `shift + alt - 0x54` |  | free (was tmx_hotkey "f7") |
 | `f15` |  | Mission Control (QMK's KC_MCTL had problems with Karabiner) |
