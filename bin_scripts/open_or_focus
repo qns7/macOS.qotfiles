@@ -206,14 +206,18 @@ arm_open_watched() {
     [[ "${KEY_ANCHOR:-}" =~ ^[0-9]+$ ]] && guard_args+="--key-anchor $KEY_ANCHOR "
     yabai -m signal --remove "open_or_focus_once" 2>/dev/null
     echo $$ > "$ONCE_OWNER"
-    # shellcheck disable=SC2016  # $YABAI_WINDOW_ID is filled in by yabai when the signal fires
+    # shellcheck disable=SC2016  # $YABAI_WINDOW_ID / $_i expand when the yabai signal fires
+    # Wait while place_on_mouse_display is inspecting/moving this window so we
+    # never warp the mouse onto the wrong display before the window moves. If
+    # place_on_mouse_display handled focus & mouse itself (handled.$ID), exit.
     yabai -m signal --add \
         event=window_created \
         app="$(any_case "${YABAI_NAMES[0]}")" \
         label="open_or_focus_once" \
         action='yabai -m signal --remove open_or_focus_once; \
                 sleep 0.1; \
-                if [ ! -x "$HOME/bin/mouse_guard" ] || "$HOME/bin/mouse_guard" ok '"${guard_args}"'--threshold '"$MOUSE_MOVE_THRESHOLD"'; then \
+                _i=0; while [ -e "/tmp/place_on_mouse_display/busy.$YABAI_WINDOW_ID" ] && [ $_i -lt 50 ]; do sleep 0.05; _i=$((_i + 1)); done; \
+                if [ ! -e "/tmp/place_on_mouse_display/handled.$YABAI_WINDOW_ID" ] && { [ ! -x "$HOME/bin/mouse_guard" ] || "$HOME/bin/mouse_guard" ok '"${guard_args}"'--threshold '"$MOUSE_MOVE_THRESHOLD"'; }; then \
                     yabai -m window --focus $YABAI_WINDOW_ID; \
                     '"${anchor_prefix}"'$HOME/bin/cliclick_focus $YABAI_WINDOW_ID; \
                 fi'

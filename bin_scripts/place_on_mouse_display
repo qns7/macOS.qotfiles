@@ -48,12 +48,23 @@ MAX_AGE=10                                # seconds after launch that windows co
 
 ID="${YABAI_WINDOW_ID:-}"
 [[ -n "$ID" ]] || exit 0
-# First thing: open_or_focus moves the mouse onto the new window 0.1 s after
-# it appears, so the mouse must be read before that. Snapshot KEY_ANCHOR too
-# (without MOUSE_ANCHOR, so mouse still uses HID timers and isn't falsely
-# tripped by open_or_focus_once's synthetic cursor move).
+
+# Signal to open_or_focus_once right away (before its 0.1 s sleep ends) that
+# we are inspecting/placing this window, so it waits instead of warping the
+# mouse onto the wrong display while the window is still being moved.
+mkdir -p "$STATE_DIR"
+BUSY="$STATE_DIR/busy.$ID"
+HANDLED="$STATE_DIR/handled.$ID"
+: > "$BUSY"
+trap 'rm -f "$BUSY"' EXIT
+find "$STATE_DIR" -type f ! -name "busy.$ID" -mmin +1 -delete 2>/dev/null
+
+# Snapshot display, MOUSE_ANCHOR (20 px deadzone) and KEY_ANCHOR right away.
+# Safe with MOUSE_ANCHOR now because open_or_focus_once waits for $BUSY instead
+# of warping the pointer early — tiny trackball jitters (< 20 px) no longer
+# abort focus_and_follow and strand the cursor on the wrong screen.
 MOUSE_DISPLAY=$(yabai -m query --displays --display mouse 2>/dev/null | jq -r '.index // empty')
-key_anchor
+mouse_anchor
 WIN=$(yabai -m query --windows --window "$ID" 2>/dev/null) || exit 0
 PID=$(jq -r '.pid' <<<"$WIN")
 APP=$(jq -r '.app' <<<"$WIN")
@@ -78,12 +89,17 @@ wait_until_placed() {
     echo "$frame"
 }
 
-# focus_and_follow — after moving the window: focus it, mouse onto it
-# (skipped if the user already moved the mouse or pressed a key while waiting).
+# focus_and_follow [target display] — after moving the window: focus it and
+# move the mouse onto it (constrained to target display so a lagging frame can
+# never bounce the pointer back to the old display). Skipped if the user
+# moved the mouse ≥ 20 px or pressed a key while waiting. Marks $HANDLED
+# either way so open_or_focus_once won't race afterwards.
 focus_and_follow() {
+    local target="${1:-}"
+    : > "$HANDLED"
     mouse_idle || return 0
     yabai -m window --focus "$ID" 2>/dev/null
-    cliclick_focus "$ID"
+    cliclick_focus ${target:+--display "$target"} "$ID"
 }
 
 # ── apps with a display of their own (display_rule) ─────────────────────────
@@ -112,7 +128,7 @@ if [[ -n "$RULE" ]]; then
         sleep 0.1
     fi
     place_on_display "$ID" "$TARGET"
-    focus_and_follow
+    focus_and_follow "$TARGET"
     exit 0
 fi
 
@@ -161,14 +177,12 @@ if [[ $FRESH != true && -z "$FIXED" ]]; then
         sleep 0.1
     fi
     place_on_display "$ID" "$TARGET"
-    focus_and_follow
+    focus_and_follow "$TARGET"
     exit 0
 fi
 
 TARGET=""
 if [[ $FRESH == true ]]; then
-    mkdir -p "$STATE_DIR"
-    find "$STATE_DIR" -type f -mmin +1 -delete 2>/dev/null   # old leftovers
     STATE="$STATE_DIR/$PID"
     if [[ -f "$STATE" ]]; then
         TARGET=$(cat "$STATE")
@@ -205,5 +219,5 @@ fi
 # (fixed-size ones: centre them) until yabai reports it on the new display,
 # then focus it and put the mouse on it.
 place_on_display "$ID" "$TARGET"
-focus_and_follow
+focus_and_follow "$TARGET"
 exit 0

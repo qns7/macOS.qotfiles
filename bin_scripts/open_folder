@@ -44,7 +44,7 @@ yabai -m signal --add \
           '"${MOVE_DISPLAY}"'yabai -m window $YABAI_WINDOW_ID --grid 1:2:0:0:1:1; \
           if [ ! -x "$HOME/bin/mouse_guard" ] || "$HOME/bin/mouse_guard" ok '"${GUARD_ARGS}"'--threshold '"$MOUSE_MOVE_THRESHOLD"'; then \
               yabai -m window --focus $YABAI_WINDOW_ID; \
-              '"${ANCHOR_PREFIX}"'$HOME/bin/cliclick_focus $YABAI_WINDOW_ID; \
+              '"${ANCHOR_PREFIX}"'$HOME/bin/cliclick_focus '"${TARGET_DISPLAY:+--display $TARGET_DISPLAY }"'$YABAI_WINDOW_ID; \
           fi'
 
 # no window (e.g. /Volumes/Screenshots not mounted): don't leave the signal

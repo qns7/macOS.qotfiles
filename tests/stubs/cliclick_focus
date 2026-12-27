@@ -7,10 +7,14 @@ source "$(dirname "$0")/.windows.sh"
 
 raw_args="$*"
 force=0
-if [[ "${1:-}" == "--force" ]]; then
-    force=1
-    shift
-fi
+expected_display=""
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --force)   force=1; shift ;;
+        --display) expected_display="${2:-}"; shift 2 ;;
+        *)         break ;;
+    esac
+done
 
 if (( ! force )); then
     if ! "$(dirname "$0")/mouse_guard" ok ${MOUSE_ANCHOR:+--anchor "$MOUSE_ANCHOR"} \
@@ -23,7 +27,16 @@ fi
 
 echo "cliclick_focus $raw_args" >> "$LOG"
 pos=$(jq -r --arg id "${1:-}" 'first(.[] | select(if $id == "" then ."has-focus" else (.id | tostring) == $id end))
-    | select(.frame.w > 0 and .frame.h > 0) | .frame | "=\(.x + .w/2 | floor),=\(.y + .h/2 | floor)"' \
+    | select(.frame.w > 0 and .frame.h > 0) | .frame | "\(.x + .w/2 | floor),\(.y + .h/2 | floor)"' \
     <(fake_windows) 2>/dev/null)
-[[ -n "$pos" ]] && mouse_move "m:$pos"
+if [[ -n "$expected_display" && -n "$pos" ]]; then
+    if ! jq -e --argjson d "$expected_display" --argjson x "${pos%,*}" --argjson y "${pos#*,}" \
+            '.[] | select(.index == $d) | .frame | $x >= .x and $x < .x + .w and $y >= .y and $y < .y + .h' \
+            "$FIX/displays.json" >/dev/null 2>&1; then
+        pos=$(jq -r --argjson d "$expected_display" \
+            '.[] | select(.index == $d) | .frame | "\(.x + .w/2 | floor),\(.y + .h/2 | floor)"' \
+            "$FIX/displays.json" 2>/dev/null)
+    fi
+fi
+[[ -n "$pos" ]] && mouse_move "m:=${pos%,*},=${pos#*,}"
 exit 0

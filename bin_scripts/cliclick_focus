@@ -1,7 +1,8 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────────────────────────
-# cliclick_focus [--force] [window id] — move the mouse to the centre of a
-#                                        window (default: the focused window).
+# cliclick_focus [--force] [--display <index>] [window id] — move the mouse to
+#                                        the centre of a window (default: the
+#                                        focused window).
 #
 # yabai's focus follows the mouse, so after a keyboard action this puts mouse
 # and focus back together. Without a window (empty space) the mouse goes to
@@ -13,6 +14,11 @@
 # or is holding a mouse button (or — without an anchor — moved the HID pointer
 # more recently than the last key/click). Suppressed calls exit 0 so caller
 # && / || chains keep working.
+#
+# --display <index>: expected display for the window (e.g. right after moving a
+# window across displays). If yabai's reported frame still lies outside that
+# display (stale frame or stale .display), use that display's centre instead so
+# the pointer can never bounce back to the old display.
 #
 # Finder's Quick Look panel (space bar preview) is reported by yabai with a
 # 0×0 frame at 0,0, which sent the mouse to the top-left corner. Such a
@@ -28,10 +34,14 @@
 source "$HOME/.config/lib/common.sh"
 
 FORCE=0
-if [[ "${1:-}" == "--force" ]]; then
-    FORCE=1
-    shift
-fi
+EXPECTED_DISPLAY=""
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --force)   FORCE=1; shift ;;
+        --display) EXPECTED_DISPLAY="${2:-}"; shift 2 ;;
+        *)         break ;;
+    esac
+done
 
 WIN=$(yabai -m query --windows --window ${1:+"$1"} 2>/dev/null)
 # A window asked for by id that is gone (closed right after it appeared):
@@ -41,11 +51,11 @@ WIN=$(yabai -m query --windows --window ${1:+"$1"} 2>/dev/null)
 POS=$(jq -r 'select(.frame.w > 0 and .frame.h > 0)
     | .frame | "\(.x + (.w/2) | floor),\(.y + (.h/2) | floor)"' <<<"$WIN" 2>/dev/null)
 
-# After a move to another display yabai's frame can be stale (old place,
-# while .display is already the new one): the mouse would jump back to the
-# old display and focus with it. Then use the centre of the window's display.
+# After a move to another display yabai's frame (and sometimes .display too)
+# can be stale (old place): the mouse would jump back to the old display and
+# focus with it. Constrain to --display when known, else the window's .display.
 if [[ -n "$POS" ]]; then
-    WIN_DISPLAY=$(jq -r '.display // empty' <<<"$WIN" 2>/dev/null)
+    WIN_DISPLAY="${EXPECTED_DISPLAY:-$(jq -r '.display // empty' <<<"$WIN" 2>/dev/null)}"
     if [[ -n "$WIN_DISPLAY" ]] && ! yabai -m query --displays --display "$WIN_DISPLAY" 2>/dev/null \
         | jq -e --argjson x "${POS%,*}" --argjson y "${POS#*,}" \
             '.frame | $x >= .x and $x < .x + .w and $y >= .y and $y < .y + .h' >/dev/null 2>&1; then
@@ -53,7 +63,7 @@ if [[ -n "$POS" ]]; then
     fi
 fi
 
-[[ -z "$POS" ]] && POS=$(display_center)
+[[ -z "$POS" ]] && POS=$(display_center ${EXPECTED_DISPLAY:+"$EXPECTED_DISPLAY"})
 [[ -n "$POS" ]] || exit 0
 
 if (( FORCE )); then
