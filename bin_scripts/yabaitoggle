@@ -6,8 +6,9 @@
 #   on ↔ off,  1.0000 ↔ 0.0000
 #
 # Used for yabai's menu bar opacity. When it is switched to 1.0000, the mouse
-# is moved along the top edge of the focused display to make the hidden
-# macOS menu bar actually appear.
+# pushes upward into the top edge of the focused display (`mouse_guard push top`
+# with negative mouseEventDeltaY, fallback `cliclick`) so macOS's auto-hidden
+# menu bar slides down reliably.
 #
 # Called by: the week and sec_dot items in sketchybar
 # ─────────────────────────────────────────────────────────────────────────────
@@ -15,10 +16,10 @@ source "$HOME/.config/lib/common.sh"
 
 CMD=$1
 
-# mouse_to_top <x offset from the right edge> <y> — on the focused display
-mouse_to_top() {
-    cliclick_at m "$(yabai -m query --displays | jq -r --argjson dx "$1" --argjson dy "$2" \
-        '.[] | select(.["has-focus"] == true) | "\((.frame.x + .frame.w - $dx) | floor),\((.frame.y + $dy) | floor)"')"
+# top_edge_pos <x offset from the right edge> <y> — on the focused display
+top_edge_pos() {
+    yabai -m query --displays | jq -r --argjson dx "$1" --argjson dy "$2" \
+        '.[] | select(.["has-focus"] == true) | "\((.frame.x + .frame.w - $dx) | floor),\((.frame.y + $dy) | floor)"'
 }
 
 # shellcheck disable=SC2086  # $CMD is a whole command line on purpose
@@ -28,9 +29,13 @@ case "$($CMD)" in
     1.0000) $CMD 0.0000 ;;
     *)
         $CMD 1.0000
-        mouse_to_top 149 0
-        mouse_to_top 149 37
-        sleep 0.37
-        mouse_to_top 167 0
+        if command -v mouse_guard >/dev/null 2>&1; then
+            mouse_guard push top --steps 5 --delta 15 --interval 40 "$(top_edge_pos 149 0)"
+        else
+            cliclick_at m "$(top_edge_pos 149 0)"
+            cliclick_at m "$(top_edge_pos 149 37)"
+            sleep 0.37
+            cliclick_at m "$(top_edge_pos 167 0)"
+        fi
         ;;
 esac

@@ -1,17 +1,19 @@
 #!/bin/bash
 # ─────────────────────────────────────────────────────────────────────────────
-# mouse_dock — show the Dock by moving the mouse to it, then bring the mouse
-#              back.
+# mouse_dock — show the Dock by pushing the mouse into the left edge, then
+#              bring the mouse back.
 #
-# First press: remember the mouse position and move to the left edge of the
-# first display, halfway down (the Dock sits on the left there). A watcher in
-# the background then waits:
+# First press: remember the mouse position and push into the left edge of the
+# first display (halfway down) via `mouse_guard push left`, sending consecutive
+# .mouseMoved events with negative mouseEventDeltaX so macOS reveals the Dock
+# even in native-fullscreen spaces (which ignore zero-delta warps and require
+# sustained edge-push / double-dwell deltas). A watcher in the background then
+# waits:
 #   • you move the mouse yourself → you're using the Dock, it just stops
 #   • 1 s passes untouched        → the mouse goes back where it was
 # Second press while waiting: the mouse goes back right away.
 #
 # Bound to: ctrl - d  (skhd/ctrl_hotkeys)
-# TODO: native-fullscreen spaces — the Dock needs the mouse held at the edge.
 # ─────────────────────────────────────────────────────────────────────────────
 source "$HOME/.config/lib/common.sh"
 
@@ -26,7 +28,7 @@ now() { perl -MTime::HiRes=time -e 'printf "%.6f\n", time'; }   # seconds, sub-s
 
 # ── second press: go back now ───────────────────────────────────────────────
 if [ -f "$POS_FILE" ]; then
-    cliclick_at m "$(cat "$POS_FILE")"
+    mouse_move_force "$(cat "$POS_FILE")"
     rm -f "$POS_FILE"
     if [ -f "$WATCHER_PID_FILE" ]; then
         WATCHER_PID=$(cat "$WATCHER_PID_FILE")
@@ -38,25 +40,35 @@ if [ -f "$POS_FILE" ]; then
 fi
 
 # ── first press: go to the Dock ─────────────────────────────────────────────
-PREV_MOUSE=$(cliclick p)
-# Move first, then save: a quick second press can't restore before we arrive.
+PREV_MOUSE=$(mouse_pos)
+EDGE=$(yabai -m query --displays | jq -r 'min_by(.index) | .frame | "\(.x | floor),\((.y + .h/2) | floor)"')
+IS_FS=$(yabai -m query --spaces --space 2>/dev/null | jq -r '."is-native-fullscreen" // false')
+# Move/push first, then save: a quick second press can't restore before we arrive.
 # (On the built-in display this isn't the Dock's exact middle — close enough.)
-cliclick_at m "$(yabai -m query --displays | jq -r 'min_by(.index) | .frame | "\(.x | floor),\((.y + .h/2) | floor)"')"
+if command -v mouse_guard >/dev/null 2>&1; then
+    if [[ "$IS_FS" == "true" ]]; then
+        mouse_guard push left --steps 6 --delta 20 --interval 40 "$EDGE"
+    else
+        mouse_guard push left --steps 2 --delta 15 --interval 30 "$EDGE"
+    fi
+else
+    cliclick_at m "$EDGE"
+fi
 echo "$PREV_MOUSE" > "$POS_FILE"
 
 (
-    PARKED=$(cliclick p)
+    PARKED=$(mouse_pos)
     START=$(now)
 
     while [ -f "$POS_FILE" ]; do
         sleep 0.1
-        if [ "$(cliclick p)" != "$PARKED" ]; then          # moved by hand
+        if [ "$(mouse_pos)" != "$PARKED" ]; then          # moved by hand
             rm -f "$POS_FILE" "$WATCHER_PID_FILE"
             nudge
             exit 0
         fi
         if awk "BEGIN { exit !($(now) - $START >= 1) }"; then   # 1 s untouched
-            cliclick_at m "$(cat "$POS_FILE")"
+            mouse_move_force "$(cat "$POS_FILE")"
             rm -f "$POS_FILE" "$WATCHER_PID_FILE"
             nudge
             exit 0
