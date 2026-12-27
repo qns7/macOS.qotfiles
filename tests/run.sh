@@ -107,6 +107,10 @@ check_script() {
         # split like the shell does, so ARGS='"Visual Studio Code"' stays one argument
         argv=()
         [[ -n "$a" ]] && eval "argv=($a)"
+        # Reset SIGPIPE to DEFAULT before exec: GitHub Actions' Node.js runner
+        # starts steps with SIGPIPE ignored, which POSIX bash cannot undo —
+        # causing writers into `grep -q` (e.g. stubs/pmset in batt.sh) to emit
+        # racy "write error: Broken pipe" stderr lines and false DIFFs on CI.
         env -i HOME="$HOME" PATH="$TESTS/stubs:/usr/bin:/bin:/usr/sbin:/sbin" \
             CHATGPT_PROFILES_DIR="$WORK/tmp/codex-profiles" \
             CHATGPT_SECONDARY_CODEX_HOME="$WORK/tmp/codex-secondary" \
@@ -114,7 +118,7 @@ check_script() {
             CHATGPT_TERTIARY_CODEX_HOME="$WORK/tmp/codex-tertiary" \
             CHATGPT_TERTIARY_USER_DATA="$WORK/tmp/codex-profiles/tertiary/user-data" \
             LOG="$WORK/$v.log" FIX="$TESTS/fixtures/$scen" ${envs[@]+"${envs[@]}"} \
-            perl -e 'alarm 20; exec @ARGV' bash "$WORK/$v/$name" ${argv[@]+"${argv[@]}"} >> "$WORK/$v.log" 2>&1
+            perl -e '$SIG{PIPE} = "DEFAULT"; alarm 20; exec @ARGV' bash "$WORK/$v/$name" ${argv[@]+"${argv[@]}"} >> "$WORK/$v.log" 2>&1
         rc=$?
         # wait for background jobs the script started (they keep writing to the log)
         for _ in $(seq 1 300); do pgrep -f "$WORK/$v/$name" > /dev/null || break; sleep 0.1; done

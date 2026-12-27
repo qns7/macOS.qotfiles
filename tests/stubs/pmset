@@ -1,7 +1,8 @@
 #!/bin/bash
 # fake pmset -g batt (override with BATT / POWER)
-# One printf, one write: batt.sh reads it with `grep -q`, which quits at the
-# first match — a second echo could then hit the closed pipe and put "write
-# error: Broken pipe" into the log (seen on the GitHub runner, 48887276540).
-printf '%s\n' "Now drawing from '${POWER:-AC Power}'" \
+# Single format pass (%s\n%s\n) instead of looping '%s\n' across two args:
+# batt.sh reads this with `grep -q`, which closes the pipe after line 1;
+# combined with tests/run.sh resetting SIGPIPE=DEFAULT, avoids Broken pipe
+# flakes on GitHub Actions (runs 48887276540, 52111723883).
+printf '%s\n%s\n' "Now drawing from '${POWER:-AC Power}'" \
     " -InternalBattery-0 (id=1234)	${BATT:-80}%; charging; 1:00 remaining present: true"
