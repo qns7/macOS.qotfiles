@@ -28,11 +28,11 @@ f14 : SwitchAudioSource -m toggle   # mute / unmute
 # TotalMix FX (IAC Driver TMX, Mackie Control ch 1; Snapshots 1–8 = notes 54–61):
 #   note 55  → Snapshot 2 ("STANDARD")
 #   note 57  → Snapshot 4 ("ALL_ANLB", live mic routing) — switches SoundID to
-#              headphones first (1 s head start) to prevent speaker ↔ mic feedback
+#              headphones first (2 s head start) to prevent speaker ↔ mic feedback
 0x53 : sendmidi dev "IAC Driver SID" cc 1 1; sleep 3; sendmidi dev "IAC Driver SID" cc 0 127   # SoundID: FINAL (speakers) + max output
 0x54 : sendmidi dev "IAC Driver SID" cc 2 1; sleep 3; sendmidi dev "IAC Driver SID" cc 0 127   # SoundID: Beyerdynamic (headphones) + max output
     shift - 0x53 : sendmidi dev "IAC Driver TMX" ch 1 on 55 0   # TotalMix: Snapshot 2 (STANDARD)
-    shift - 0x54 : sendmidi dev "IAC Driver SID" cc 2 1; sleep 1; sendmidi dev "IAC Driver TMX" ch 1 on 57 0; sleep 2; sendmidi dev "IAC Driver SID" cc 0 127   # TotalMix: Snapshot 4 (ALL_ANLB) + SoundID headphones first (prevent feedback)
+    shift - 0x54 : sendmidi dev "IAC Driver SID" cc 2 1; sleep 2; sendmidi dev "IAC Driver TMX" ch 1 on 57 0; sleep 1; sendmidi dev "IAC Driver SID" cc 0 127   # TotalMix: Snapshot 4 (ALL_ANLB) + SoundID headphones first (prevent feedback)
     shift + alt - 0x53 : return   # free (was tmx_hotkey "f5")
     shift + alt - 0x54 : return   # free (was tmx_hotkey "f7")
 
