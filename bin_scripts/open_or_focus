@@ -304,32 +304,49 @@ fi
 ALL=$(yabai -m query --windows 2>/dev/null)
 CURRENT_SPACE=$(yabai -m query --spaces --space 2>/dev/null | jq -r '.index // empty')
 
-# prefer a window on the current space (or a sticky one), else any window
-# jq filter: the app's windows (names from YABAI_NAMES, passed with --args).
+# prefer a window on the current space (or a sticky one), else any window.
+# Within each tier, order by macOS WindowServer front-to-back z-order
+# (`mouse_guard zorder`, ~3 ms via CGWindowListCopyWindowInfo) so multi-window
+# apps (Firefox, Finder, …) always return to the truly last-focused window
+# instead of yabai's arbitrary off-space window order.
 # Not its tooltips: yabai keeps listing them (role AXHelpTag, invisible) on
-# the space they appeared on. Picking one focused nothing \u2014 a minimised
+# the space they appeared on. Picking one focused nothing — a minimised
 # ChatGPT was never restored, its window on another space never shown.
 # shellcheck disable=SC2016  # $ARGS / $names are jq variables
 APP_WINDOWS='[$ARGS.positional[] | ascii_downcase] as $names
     | [.[] | select(.role != "AXHelpTag")
            | select((.app | gsub("\u200e"; "") | ascii_downcase) as $a | any($names[]; . == $a))]'
 
-WIN_ID=$(echo "$ALL" | jq -r --argjson space "${CURRENT_SPACE:-0}" \
-    "$APP_WINDOWS"' | map(select(."has-ax-reference" != false and ."is-minimized" == false))
-     | (map(select(.space == $space or ."is-sticky")) + .) | .[0].id // empty' --args "${YABAI_NAMES[@]}")
+MATCHED=$(echo "$ALL" | jq -c "$APP_WINDOWS" --args "${YABAI_NAMES[@]}")
 
-MINIMIZED_ID=$(echo "$ALL" | jq -r \
-    "$APP_WINDOWS"' | map(select(."has-ax-reference" != false and ."is-minimized" == true))
-     | .[0].id // empty' --args "${YABAI_NAMES[@]}")
+ZORDER_JSON="[]"
+if (( $(jq 'length' <<< "$MATCHED" 2>/dev/null || echo 0) > 1 )) && command -v mouse_guard >/dev/null 2>&1; then
+    ZORDER_JSON=$(mouse_guard zorder 2>/dev/null | jq -Rcs 'split("\n") | map(select(length > 0) | tonumber)' 2>/dev/null)
+    [[ "$ZORDER_JSON" == \[* ]] || ZORDER_JSON="[]"
+fi
+
+# Stable sort by WindowServer z-order: preserves yabai's order when mouse_guard
+# is unavailable or returns no matching IDs.
+# shellcheck disable=SC2016  # $zorder is a jq variable
+SORTED=$(jq -c --argjson zorder "$ZORDER_JSON" \
+    'sort_by(($zorder | index(.id)) // 1000000)' <<< "$MATCHED")
+
+WIN_ID=$(jq -r --argjson space "${CURRENT_SPACE:-0}" \
+    'map(select(."has-ax-reference" != false and ."is-minimized" == false))
+     | (map(select(.space == $space or ."is-sticky")) + .) | .[0].id // empty' <<< "$SORTED")
+
+MINIMIZED_ID=$(jq -r \
+    'map(select(."has-ax-reference" != false and ."is-minimized" == true))
+     | .[0].id // empty' <<< "$SORTED")
 
 # Fallback for windows yabai lists with has-ax-reference: false (prefer a
 # non-sticky window on the current space, then another space, before sticky
 # helper windows like Claude's hidden quick-entry panel).
-NO_AX_WIN=$(echo "$ALL" | jq -c --argjson space "${CURRENT_SPACE:-0}" \
-    "$APP_WINDOWS"' | map(select(."has-ax-reference" == false))
+NO_AX_WIN=$(jq -c --argjson space "${CURRENT_SPACE:-0}" \
+    'map(select(."has-ax-reference" == false))
      | (map(select(.space == $space and (."is-sticky" | not)))
         + map(select(."is-sticky" | not))
-        + .) | .[0] // empty' --args "${YABAI_NAMES[@]}")
+        + .) | .[0] // empty' <<< "$SORTED")
 
 # ── act ─────────────────────────────────────────────────────────────────────
 if [ -n "$WIN_ID" ]; then
