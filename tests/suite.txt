@@ -248,9 +248,10 @@ bin_scripts/toggle_brightness base BRVAL=0.000000
 bin_scripts/keyboard_backlight base KBVAL=0.37
 bin_scripts/yabaitoggle base ARGS=fakecfg FAKEVAL=0.0000 EXPECT='^mouse_guard push top --steps 5 --delta 15 --interval 40 2411,0$'
 bin_scripts/yabaitoggle base ARGS=fakecfg FAKEVAL=1.0000 NOT='^mouse_guard push '
-# mouse_dock: normal space uses short edge push (steps=2); native fullscreen uses sustained double-dwell push (steps=6)
-bin_scripts/mouse_dock base MOUSE_DOCK_TIMEOUT=0 EXPECT='^mouse_guard push left --steps 2 --delta 15 --interval 30 0,720$' EXPECT='^mouse_guard move 1280,720$'
+# mouse_dock: global sustained edge push (steps=6) everywhere; early user takeover skips auto-return
+bin_scripts/mouse_dock base MOUSE_DOCK_TIMEOUT=0 EXPECT='^mouse_guard push left --steps 6 --delta 20 --interval 40 0,720$' EXPECT='^mouse_guard move 1280,720$'
 bin_scripts/mouse_dock fsfocused MOUSE_DOCK_TIMEOUT=0 EXPECT='^mouse_guard push left --steps 6 --delta 20 --interval 40 0,720$' EXPECT='^mouse_guard move 1280,720$'
+bin_scripts/mouse_dock base MOUSE_DOCK_TIMEOUT=0 MOUSE_PUSH_ABORT=30,500 EXPECT='^mouse_guard push left --steps 6 --delta 20 --interval 40 0,720$' EXPECT='^mouse_guard push aborted$' EXPECT='^mouse at 30,500$' NOT='^mouse_guard move 1280,720$'
 bin_scripts/keylight base ARGS=toggle
 bin_scripts/type_char base ARGS=² EXPECT='org\.nspasteboard\.TransientType' EXPECT='de\.petermaurer\.TransientPasteboardType' EXPECT='skhd", "-k", "cmd - v'
 bin_scripts/open_folder base ARGS=/tmp EXPECT='yabai -m window \$YABAI_WINDOW_ID --display 1' EXPECT='mouse_guard" ok --anchor 1280,720 --key-anchor 100 --threshold 20' EXPECT='yabai -m window --focus \$YABAI_WINDOW_ID'

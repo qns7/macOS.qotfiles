@@ -6,12 +6,13 @@
 # First press: remember the mouse position and push into the left edge of the
 # first display (halfway down) via `mouse_guard push left`, sending consecutive
 # .mouseMoved events with negative mouseEventDeltaX so macOS reveals the Dock
-# even in native-fullscreen spaces (which ignore zero-delta warps and require
-# sustained edge-push / double-dwell deltas). A watcher in the background then
-# waits:
+# reliably everywhere (native fullscreen, normal spaces, and cross-display
+# jumps from the built-in screen). If you move the mouse yourself during the
+# push, `mouse_guard push` stops immediately instead of pulling you back.
+# A watcher in the background then waits:
 #   • you move the mouse yourself → you're using the Dock, it just stops
 #   • 1 s passes untouched        → the mouse goes back where it was
-# Second press while waiting: the mouse goes back right away.
+# Second press while pushing or waiting: cancels and goes back right away.
 #
 # Bound to: ctrl - d  (skhd/ctrl_hotkeys)
 # ─────────────────────────────────────────────────────────────────────────────
@@ -19,6 +20,7 @@ source "$HOME/.config/lib/common.sh"
 
 POS_FILE="/tmp/mouse_dock.pos"                # saved mouse position
 WATCHER_PID_FILE="/tmp/mouse_dock_watcher.pid"
+PUSH_PID_FILE="/tmp/mouse_dock_push.pid"      # active push / first-press PIDs
 
 # nudge — move the mouse 1 px down and back up. A workaround that is needed
 # (the exact reason is no longer known) — don't remove it.
@@ -26,15 +28,22 @@ nudge() { cliclick m:+0,+1 && cliclick m:+0,-1; }
 
 now() { perl -MTime::HiRes=time -e 'printf "%.6f\n", time'; }   # seconds, sub-second precision
 
+stop_pid_file() {
+    local file=$1 pid
+    [[ -f "$file" ]] || return 0
+    while IFS= read -r pid; do
+        [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null && kill "$pid" 2>/dev/null
+    done < "$file"
+    rm -f "$file"
+}
+
 # ── second press: go back now ───────────────────────────────────────────────
 if [ -f "$POS_FILE" ]; then
-    mouse_move_force "$(cat "$POS_FILE")"
+    SAVED_POS=$(cat "$POS_FILE")
     rm -f "$POS_FILE"
-    if [ -f "$WATCHER_PID_FILE" ]; then
-        WATCHER_PID=$(cat "$WATCHER_PID_FILE")
-        kill -0 "$WATCHER_PID" 2>/dev/null && kill "$WATCHER_PID" 2>/dev/null
-        rm -f "$WATCHER_PID_FILE"
-    fi
+    stop_pid_file "$PUSH_PID_FILE"
+    stop_pid_file "$WATCHER_PID_FILE"
+    [[ -n "$SAVED_POS" ]] && mouse_move_force "$SAVED_POS"
     nudge
     exit 0
 fi
@@ -42,19 +51,46 @@ fi
 # ── first press: go to the Dock ─────────────────────────────────────────────
 PREV_MOUSE=$(mouse_pos)
 EDGE=$(yabai -m query --displays | jq -r 'min_by(.index) | .frame | "\(.x | floor),\((.y + .h/2) | floor)"')
-IS_FS=$(yabai -m query --spaces --space 2>/dev/null | jq -r '."is-native-fullscreen" // false')
-# Move/push first, then save: a quick second press can't restore before we arrive.
+[[ -n "$EDGE" ]] || exit 1
+
+# Save position and our PID BEFORE pushing so a quick second press during the
+# 240 ms push kills the in-flight push and restores PREV_MOUSE cleanly instead
+# of overwriting it with $EDGE.
 # (On the built-in display this isn't the Dock's exact middle — close enough.)
+PUSH_PID=""
+trap '[[ -n "$PUSH_PID" ]] && kill "$PUSH_PID" 2>/dev/null; exit 0' TERM
+printf '%s\n' "$$" > "$PUSH_PID_FILE"
+printf '%s\n' "$PREV_MOUSE" > "$POS_FILE"
+
 if command -v mouse_guard >/dev/null 2>&1; then
-    if [[ "$IS_FS" == "true" ]]; then
-        mouse_guard push left --steps 6 --delta 20 --interval 40 "$EDGE"
-    else
-        mouse_guard push left --steps 2 --delta 15 --interval 30 "$EDGE"
+    mouse_guard push left --steps 6 --delta 20 --interval 40 "$EDGE" &
+    PUSH_PID=$!
+    printf '%s\n%s\n' "$PUSH_PID" "$$" > "$PUSH_PID_FILE"
+    # Second press may have arrived in the sliver before PUSH_PID was written.
+    if [ ! -f "$POS_FILE" ]; then
+        kill "$PUSH_PID" 2>/dev/null
+        grep -qx "$$" "$PUSH_PID_FILE" 2>/dev/null && rm -f "$PUSH_PID_FILE"
+        exit 0
     fi
+    wait "$PUSH_PID"
+    PUSH_RC=$?
 else
     cliclick_at m "$EDGE"
+    PUSH_RC=0
 fi
-echo "$PREV_MOUSE" > "$POS_FILE"
+trap - TERM
+grep -qx "$$" "$PUSH_PID_FILE" 2>/dev/null && rm -f "$PUSH_PID_FILE"
+
+# Cancelled by a second press during the push — it already restored the mouse.
+[ -f "$POS_FILE" ] || exit 0
+
+# User moved the mouse (or pressed a button) during the push — they're already
+# using the Dock, so clean up without starting the auto-return watcher.
+if (( PUSH_RC != 0 )); then
+    rm -f "$POS_FILE"
+    nudge
+    exit 0
+fi
 
 (
     PARKED=$(mouse_pos)

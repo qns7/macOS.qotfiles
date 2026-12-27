@@ -32,6 +32,7 @@ import CoreGraphics
 import Foundation
 
 let defaultThreshold: Double = 20.0
+let pushAbortDistance: Double = 5.0
 
 struct Point: Equatable {
     let x: Double
@@ -152,11 +153,27 @@ func edgeDelta(direction: EdgeDirection, magnitude: Int64) -> (dx: Int64, dy: In
     }
 }
 
+// Pure helper (unit-tested): abort an in-progress edge push if the user took
+// over the pointer (moved away from the parked edge or pressed a button).
+func shouldAbortPush(
+    currentPos: Point?,
+    parkedAt: Point,
+    anyButtonDown: Bool,
+    tolerance: Double = pushAbortDistance
+) -> Bool {
+    if anyButtonDown {
+        return true
+    }
+    guard let cur = currentPos else { return false }
+    return distance(cur, parkedAt) > tolerance
+}
+
 // Move to target (a screen edge) and emit consecutive .mouseMoved events with
 // non-zero mouseEventDeltaX/Y pushing into the edge. macOS requires these
 // pointer deltas ("double-dwell" edge push) to reveal the Dock in native
 // fullscreen and to reliably slide down an auto-hidden menu bar.
-func pushEdge(to target: Point, direction: EdgeDirection, steps: Int, delta: Int64, intervalMs: Int) {
+// Returns true if all steps ran, false if aborted early on user input.
+func pushEdge(to target: Point, direction: EdgeDirection, steps: Int, delta: Int64, intervalMs: Int) -> Bool {
     let cgPoint = CGPoint(x: target.x, y: target.y)
     let (dx, dy) = edgeDelta(direction: direction, magnitude: delta)
     let src = CGEventSource(stateID: .hidSystemState)
@@ -171,6 +188,9 @@ func pushEdge(to target: Point, direction: EdgeDirection, steps: Int, delta: Int
     for _ in 0..<steps {
         if intervalMs > 0 {
             usleep(useconds_t(intervalMs * 1000))
+            if shouldAbortPush(currentPos: currentCursorPoint(), parkedAt: target, anyButtonDown: isAnyMouseButtonDown()) {
+                return false
+            }
         }
         if let push = CGEvent(mouseEventSource: src, mouseType: .mouseMoved, mouseCursorPosition: cgPoint, mouseButton: .left) {
             push.setIntegerValueField(.mouseEventDeltaX, value: dx)
@@ -178,6 +198,7 @@ func pushEdge(to target: Point, direction: EdgeDirection, steps: Int, delta: Int
             push.post(tap: .cghidEventTap)
         }
     }
+    return true
 }
 
 enum Command: Equatable {
@@ -335,11 +356,19 @@ func runSelfTest() -> Int32 {
     check("args push custom", parseArgs(["push", "top", "--steps", "6", "--delta", "20", "--interval", "30", "1650,0"]) == .push(direction: .top, target: Point(x: 1650, y: 0), steps: 6, delta: 20, intervalMs: 30))
     check("args bad rejected", parseArgs(["bad"]) == nil && parseArgs(["move"]) == nil && parseArgs(["ok", "--if-ok"]) == nil && parseArgs(["move", "--buttons-only", "0,0"]) == nil && parseArgs(["keys", "extra"]) == nil && parseArgs(["push", "diag", "0,0"]) == nil && parseArgs(["push", "left", "--steps", "0", "0,0"]) == nil)
 
-    // Edge push deltas
+    // Edge push deltas & early-abort on user takeover
     check("edgeDelta left", edgeDelta(direction: .left, magnitude: 15) == (-15, 0))
     check("edgeDelta right", edgeDelta(direction: .right, magnitude: 15) == (15, 0))
     check("edgeDelta top", edgeDelta(direction: .top, magnitude: 20) == (0, -20))
     check("edgeDelta bottom", edgeDelta(direction: .bottom, magnitude: 20) == (0, 20))
+    let edge = Point(x: 0, y: 720)
+    check("push stays on exact target", !shouldAbortPush(currentPos: edge, parkedAt: edge, anyButtonDown: false))
+    check("push tolerates tiny jitter/clamping (3 px)", !shouldAbortPush(currentPos: Point(x: 3, y: 720), parkedAt: edge, anyButtonDown: false))
+    check("push tolerates exact boundary (5 px)", !shouldAbortPush(currentPos: Point(x: 5, y: 720), parkedAt: edge, anyButtonDown: false))
+    check("push aborts on horizontal move (6 px)", shouldAbortPush(currentPos: Point(x: 6, y: 720), parkedAt: edge, anyButtonDown: false))
+    check("push aborts on vertical Dock move (12 px)", shouldAbortPush(currentPos: Point(x: 0, y: 708), parkedAt: edge, anyButtonDown: false))
+    check("push aborts on button down at target", shouldAbortPush(currentPos: edge, parkedAt: edge, anyButtonDown: true))
+    check("push continues if currentPos nil and no button", !shouldAbortPush(currentPos: nil, parkedAt: edge, anyButtonDown: false))
 
     print("mouse_guard --self-test: \(passed)/\(passed + failed) passed")
     return failed == 0 ? 0 : 1
@@ -374,8 +403,7 @@ case let .move(target, ifOk, anchor, keyAnchor, threshold):
     moveCursor(to: target)
     exit(0)
 case let .push(direction, target, steps, delta, intervalMs):
-    pushEdge(to: target, direction: direction, steps: steps, delta: delta, intervalMs: intervalMs)
-    exit(0)
+    exit(pushEdge(to: target, direction: direction, steps: steps, delta: delta, intervalMs: intervalMs) ? 0 : 1)
 case .selfTest:
     exit(runSelfTest())
 }

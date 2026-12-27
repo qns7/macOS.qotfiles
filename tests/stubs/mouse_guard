@@ -81,6 +81,11 @@ case "$sub" in
         done
         echo "mouse_guard push $rest_log" >> "$LOG"
         [[ -n "$target" ]] && mouse_move "m:=${target%,*},=${target#*,}"
+        if [[ -n "${MOUSE_PUSH_ABORT:-}" && "${MOUSE_PUSH_ABORT}" != 0 ]]; then
+            [[ "$MOUSE_PUSH_ABORT" == *,* ]] && mouse_move "m:=${MOUSE_PUSH_ABORT%,*},=${MOUSE_PUSH_ABORT#*,}"
+            echo "mouse_guard push aborted" >> "$LOG"
+            exit 1
+        fi
         exit 0
         ;;
     ok|move)
