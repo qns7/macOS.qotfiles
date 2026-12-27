@@ -87,7 +87,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | Hotkey | Where | Action |
 |---|---|---|
 | `ctrl - 0x2C` |  | ctrl + - : restart yabai (= fn - y) when window management acts up |
-| `ctrl - up` |  | `win_grid fill` — replaces "focus next control" |
+| `ctrl - up` |  | `win_grid fill` — replaces text-field "scroll page up" / Mission Control (off) |
 | `ctrl - down` |  | 1800 × 1131 (built-in screen without the notch) at 0/0, then centre |
 | `ctrl - left` |  | `win_grid left` |
 | `ctrl - right` |  | `win_grid right` |
@@ -130,7 +130,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl - backspace` |  | forward delete |
 | `ctrl - 1` |  | ChatGPT (last active profile) |
 | `ctrl + cmd - 1` |  | `nowplaying-cli previous` |
-| `ctrl - 2` |  | `open_or_focus "Claude"` — TODO: Claude's window sometimes starts hidden |
+| `ctrl - 2` |  | `open_or_focus "Claude"` — TODO: Claude's window sometimes starts hidden (may already be fixed by 2026-12-16 open_or_focus noax handling) |
 | `ctrl + cmd - 2` |  | `nowplaying-cli togglePlayPause` |
 | `ctrl - 3` |  | open_or_focus "Helium" |
 | `ctrl + alt - 3` |  | open_or_focus "Antigravity" |
@@ -143,7 +143,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl + cmd - 7` |  | *blocked* — replaces Finder's "sort by" |
 | `ctrl + cmd - 8` |  | *blocked* — replaces Finder's "sort by" |
 | `ctrl - q` |  | `open_or_focus "Notes"` |
-| `ctrl + cmd - q` |  | `quit_script` — replaces "lock screen" |
+| `ctrl + cmd - q` |  | `quit_script` — replaces macOS "lock screen" |
 | `ctrl + alt - q` | in ChatGPT | quit only the front ChatGPT instance |
 | `ctrl + alt - q` | elsewhere | *blocked* |
 | `ctrl + alt + cmd - q` |  | *blocked* |
@@ -151,37 +151,37 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl + cmd - w` | in SoundID Reference | close SoundID window, then restore mouse/focus |
 | `ctrl + cmd - w` | elsewhere | `~/bin/close_window` |
 | `ctrl + alt - w` |  | `open_or_focus "Pages"` |
-| `ctrl - e` |  | `open_folder ~/Shelf` — replaces "end of line". TODO: odd when both displays have Finder windows |
+| `ctrl - e` |  | `open_folder ~/Shelf` — replaces text-field "end of line". TODO: odd when both displays have Finder windows |
 | `ctrl + cmd - e` |  | Finder to the front |
 | `ctrl + alt - e` |  | Karabiner-Elements |
 | `ctrl - r` |  | `open_or_focus Reaper` |
-| `ctrl + cmd - r` |  | `open_or_focus "DaVinci Resolve"` — replaces "swap characters" |
+| `ctrl + cmd - r` |  | `open_or_focus "DaVinci Resolve"` |
 | `ctrl + alt - r` |  | `open_or_focus "Reminders"` |
 | `ctrl + alt + cmd - r` |  | *blocked* |
-| `ctrl + cmd - t` |  | `open_or_focus "texmaker"` — replaces "add to sidebar" |
+| `ctrl + cmd - t` |  | `open_or_focus "texmaker"` — replaces Finder's "add to sidebar" |
 | `ctrl + alt - t` |  | `open_folder --trash` |
 | `ctrl + alt + cmd - t` |  | `osascript ~/bin/focused_finder_path.applescript && skhd -k "hyper -…` |
 | `ctrl - z` |  | `open_or_focus "zoom.us"` |
 | `ctrl - u` |  | *blocked* |
-| `ctrl - o` |  | `open_or_focus "OBS"` — replaces "new line after the cursor" |
-| `ctrl - p` |  | `open_or_focus "PDFgear"` — replaces "line up" |
+| `ctrl - o` |  | `open_or_focus "OBS"` — replaces text-field "new line after the cursor" |
+| `ctrl - p` |  | `open_or_focus "PDFgear"` — replaces text-field "line up" |
 | `ctrl + cmd - p` |  | `open_or_focus "Passwords"` |
 | `ctrl + alt - p` |  | `open_or_focus "Pixelmator Pro"` |
-| `ctrl - a` |  | `open_or_focus --cold-start 1.37 foobar2000` — replaces "line start" |
+| `ctrl - a` |  | `open_or_focus --cold-start 1.37 foobar2000` — replaces text-field "line start" |
 | `ctrl + alt + cmd - a` |  | *blocked* |
 | `ctrl - s` |  | `open_or_focus "Safari"` |
 | `ctrl + cmd - s` |  | `open_folder /Volumes/Screenshots` |
 | `ctrl + alt - s` |  | `open_or_focus --cold-start 1 "System Settings"` |
 | `ctrl + alt + cmd - s` |  | *blocked* |
-| `ctrl - d` |  | `mouse_dock` — replaces "forward delete" |
+| `ctrl - d` |  | `mouse_dock` — replaces text-field "forward delete" |
 | `ctrl + alt - d` |  | DeepL (web app) |
 | `ctrl + alt + cmd - d` |  | `open_folder ~/Downloads` |
-| `ctrl - f` |  | `k=$(mouse_guard keys 2>/dev/null); open_or_focus "Firefox"; sleep 0…` — replaces "character forward" |
+| `ctrl - f` |  | `k=$(mouse_guard keys 2>/dev/null); open_or_focus "Firefox"; sleep 0…` — replaces text-field "character forward" |
 | `ctrl + cmd - f` | in TV | `skhd -k "fn - f"` |
 | `ctrl + cmd - f` | elsewhere | *passes through* |
 | `ctrl + alt - f` |  | `open_or_focus "Freeform"` |
 | `ctrl + alt + cmd - f` |  | `open_or_focus "Feedback Assistant"` |
-| `ctrl - h` |  | `open_or_focus "Helium"` — replaces "backspace" |
+| `ctrl - h` |  | `open_or_focus "Helium"` — replaces text-field "backspace" |
 | `ctrl + shift + cmd - h` | in ChatGPT | `~/bin/chatgpt_handover` |
 | `ctrl + shift + cmd - h` | elsewhere | *passes through* |
 | `ctrl - 0x29` |  | *blocked* |
@@ -201,11 +201,11 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl + cmd - v` |  | `open_or_focus "IINA"` |
 | `ctrl + alt - v` |  | Windows App |
 | `ctrl + alt + cmd - v` |  | OBS virtual camera |
-| `ctrl - b` |  | `thunderbird_start` — replaces "character back" |
+| `ctrl - b` |  | `thunderbird_start` — replaces text-field "character back" |
 | `ctrl + cmd - b` |  | *blocked* |
 | `ctrl + alt - b` |  | *blocked* |
 | `ctrl + alt + cmd - b` |  | *blocked* |
-| `ctrl - n` |  | `threema_start` — replaces "line down" |
+| `ctrl - n` |  | `threema_start` — replaces text-field "line down" |
 | `ctrl + cmd - n` |  | `open_or_focus "WhatsApp"` |
 | `ctrl + alt - n` |  | *blocked* |
 | `ctrl - m` |  | `pgrep -x "FaceTime" >/dev/null && open_or_focus "FaceTime" \|\| { ope…` |
@@ -259,18 +259,18 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `fn - u` |  | *blocked* |
 | `fn - o` |  | *blocked* |
 | `fn - 0x1E` |  | + → ~ |
-| `fn - a` |  | blocked (replaces "show / hide the Dock") |
-| `fn - s` |  | *blocked* |
-| `fn - d` |  | = ctrl + shift - d; replaces "dictation" |
+| `fn - a` |  | blocked (replaces macOS Globe "focus Dock") |
+| `fn - s` |  | blocked (replaces macOS Globe "Siri") |
+| `fn - d` |  | = ctrl + shift - d; replaces macOS Globe "dictation" |
 | `fn - g` |  | *blocked* |
-| `fn - h` |  | blocked (replaces "show desktop") |
+| `fn - h` |  | blocked (replaces macOS Globe "show desktop") |
 | `0x4C` |  | `~/bin/yabai_debug` |
 | `fn - 0x32` |  | < → \| |
 | `fn - y` |  | restart yabai |
 | `fn + alt - y` |  | yabai: focus follows mouse with autoraise |
 | `fn - x` |  | reload sketchybar |
 | `fn - b` |  | `skhd -k "hyper - t"; sleep 0.37; osascript -e 'tell application "iT…` |
-| `fn - m` |  | µ |
+| `fn - m` |  | µ (replaces macOS Globe "focus menu bar") |
 | `fn - 0x2C` |  | - : debug script |
 | `fn - space` |  | plain space |
 

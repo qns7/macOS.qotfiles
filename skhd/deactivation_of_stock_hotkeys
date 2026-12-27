@@ -48,5 +48,6 @@ cmd - y [   # Quick Look (space does the same)
 ]
 # cmd - d (duplicate) stays
 
-# TODO: list the remaining active stock shortcuts here too, and note in every
-# file where a shortcut is defined (Finder, text fields, …).
+# Full inventory of all stock macOS shortcuts (WindowServer / sysdiagnose,
+# AppleSymbolicHotKeys, Globe/fn, AppKit text fields, menus, Finder, hardware)
+# and their status on this Mac: docs/macos_shortcuts.md.

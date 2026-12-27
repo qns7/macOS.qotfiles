@@ -14,7 +14,7 @@ ctrl - backspace : skhd -k "fn - backspace"   # forward delete
 # ── number row: AI apps, media keys, editors ────────────────────────────────
 ctrl - 1 : ~/bin/chatgpt_switch focus   # ChatGPT (last active profile)
     ctrl + cmd - 1 : nowplaying-cli previous
-ctrl - 2 : open_or_focus "Claude"   # TODO: Claude's window sometimes starts hidden
+ctrl - 2 : open_or_focus "Claude"   # TODO: Claude's window sometimes starts hidden (may already be fixed by 2026-12-16 open_or_focus noax handling)
     ctrl + cmd - 2 : nowplaying-cli togglePlayPause
 ctrl - 3 : open_or_focus "Antigravity" # open_or_focus "Helium"
     ctrl + alt - 3 : return # open_or_focus "Antigravity"
@@ -28,7 +28,7 @@ ctrl - 5 : open_or_focus "texmaker"
     ctrl + cmd - 8 : return   # replaces Finder's "sort by"
 # ── Q W E R T ───────────────────────────────────────────────────────────────
 ctrl - q : open_or_focus "Notes"
-    ctrl + cmd - q : quit_script   # replaces "lock screen"
+    ctrl + cmd - q : quit_script   # replaces macOS "lock screen"
     ctrl + alt - q [   # in ChatGPT: quit only the front instance; elsewhere blocked
         "ChatGPT" : ~/bin/quit_script --one   # quit only the front ChatGPT instance
         * : return
@@ -43,17 +43,17 @@ ctrl - w : open_or_focus "TextEdit"
     ctrl + alt - w : open_or_focus "Pages"
     # ctrl + alt + cmd - w: app to a new space, see window_space_and_display_management
 
-ctrl - e : open_folder ~/Shelf   # replaces "end of line". TODO: odd when both displays have Finder windows
+ctrl - e : open_folder ~/Shelf   # replaces text-field "end of line". TODO: odd when both displays have Finder windows
     ctrl + cmd - e : read -r m k <<< "$(mouse_guard state 2>/dev/null)"; osascript -e 'tell application "System Events" to tell process "Finder" to set frontmost to true'; sleep 0.21; MOUSE_ANCHOR=$m KEY_ANCHOR=$k ~/bin/cliclick_focus   # Finder to the front
     ctrl + alt - e : if pgrep -x "Karabiner-Elements" >/dev/null; then open_or_focus "Karabiner-Elements"; else k=$(mouse_guard keys 2>/dev/null); open_or_focus "Karabiner-Elements"; sleep 0.37; { [ -z "$k" ] || mouse_guard ok --key-anchor "$k"; } && { open_or_focus "Karabiner-Elements"; sleep 0.1; still_focused "Karabiner-Elements" && { [ -z "$k" ] || mouse_guard ok --key-anchor "$k"; } && { skhd -k "ctrl - down"; sleep 0.37; still_focused "Karabiner-Elements" && open_or_focus "Karabiner-Elements"; }; }; fi   # Karabiner-Elements
 
 ctrl - r : open_or_focus Reaper
-    ctrl + cmd - r : open_or_focus "DaVinci Resolve"   # replaces "swap characters"
+    ctrl + cmd - r : open_or_focus "DaVinci Resolve"
     ctrl + alt - r : open_or_focus "Reminders"
     ctrl + alt + cmd - r : return
 
 # ctrl - t: iTerm2 hotkey window (Karabiner)
-    ctrl + cmd - t : open_or_focus "texmaker"   # replaces "add to sidebar"
+    ctrl + cmd - t : open_or_focus "texmaker"   # replaces Finder's "add to sidebar"
     # Combined Trash (internal + external drives) in a new left-half Finder window
     ctrl + alt - t : open_folder --trash
     # terminal (iTerm2 hotkey window) in the folder of the front Finder window:
@@ -65,13 +65,13 @@ ctrl - r : open_or_focus Reaper
 ctrl - z : open_or_focus "zoom.us"
 ctrl - u : return
 # ctrl - i: ↑ (Karabiner)
-ctrl - o : open_or_focus "OBS"   # replaces "new line after the cursor"
-ctrl - p : open_or_focus "PDFgear"   # replaces "line up"
+ctrl - o : open_or_focus "OBS"   # replaces text-field "new line after the cursor"
+ctrl - p : open_or_focus "PDFgear"   # replaces text-field "line up"
     ctrl + cmd - p : open_or_focus "Passwords"
     ctrl + alt - p : open_or_focus "Pixelmator Pro"
 
 # ── A S D F ─────────────────────────────────────────────────────────────────
-ctrl - a : open_or_focus --cold-start 1.37 foobar2000   # replaces "line start"
+ctrl - a : open_or_focus --cold-start 1.37 foobar2000   # replaces text-field "line start"
     ctrl + alt + cmd - a : return
 
 ctrl - s : open_or_focus "Safari"
@@ -79,13 +79,13 @@ ctrl - s : open_or_focus "Safari"
     ctrl + alt - s : open_or_focus --cold-start 1 "System Settings"
     ctrl + alt + cmd - s : return
 
-ctrl - d : mouse_dock   # replaces "forward delete"
+ctrl - d : mouse_dock   # replaces text-field "forward delete"
     # DeepL (web app): if not running, open it at a fixed size, centre it and reload
     ctrl + alt - d : if pgrep -fl "DeepL.app" >/dev/null; then open_or_focus ~/Applications/DeepL.app; else open_or_focus ~/Applications/DeepL.app && sleep 0.73 && still_focused DeepL && { m=$(mouse_guard pos 2>/dev/null); yabai -m window --move abs:0:0; sleep 0.1; yabai -m window --resize abs:1737:1073; sleep 0.1; skhd -k "fn + ctrl - c"; k=$(mouse_guard keys 2>/dev/null); sleep 0.73; MOUSE_ANCHOR=$m KEY_ANCHOR=$k ~/bin/cliclick_focus && sleep 0.37 && still_focused DeepL && [[ -z "$k" || "$(mouse_guard keys 2>/dev/null)" == "$k" ]] && skhd -k "cmd - r"; }; fi   # DeepL (web app)
     ctrl + alt + cmd - d :  open_folder ~/Downloads
 
 # Firefox twice: the first call doesn't always get the window to the front (skip the 2nd if already focused, mouse moved, or a key was pressed)
-ctrl - f : k=$(mouse_guard keys 2>/dev/null); open_or_focus "Firefox"; sleep 0.07; still_focused Firefox || { { [ -z "$k" ] || mouse_guard ok --key-anchor "$k"; } && open_or_focus "Firefox"; }   # replaces "character forward"
+ctrl - f : k=$(mouse_guard keys 2>/dev/null); open_or_focus "Firefox"; sleep 0.07; still_focused Firefox || { { [ -z "$k" ] || mouse_guard ok --key-anchor "$k"; } && open_or_focus "Firefox"; }   # replaces text-field "character forward"
     ctrl + cmd - f [   # in TV: fn - f; elsewhere macOS native fullscreen
         "TV" : skhd -k "fn - f"
         * ~
@@ -94,7 +94,7 @@ ctrl - f : k=$(mouse_guard keys 2>/dev/null); open_or_focus "Firefox"; sleep 0.0
     ctrl + alt + cmd - f : open_or_focus "Feedback Assistant"
 
 # ── H J K L Ö ───────────────────────────────────────────────────────────────
-ctrl - h : open_or_focus "Helium"   # replaces "backspace"
+ctrl - h : open_or_focus "Helium"   # replaces text-field "backspace"
     ctrl + shift + cmd - h [   # in ChatGPT: 100 % local handover to next non-limited account; elsewhere pass through
         "ChatGPT" : ~/bin/chatgpt_handover
         * ~
@@ -127,12 +127,12 @@ ctrl - v : open_or_focus "Visual Studio Code"
     ctrl + alt - v : read -r m k <<< "$(mouse_guard state 2>/dev/null)"; open -a "Windows App"; sleep 0.37; MOUSE_ANCHOR=$m KEY_ANCHOR=$k ~/bin/cliclick_focus   # Windows App
     ctrl + alt + cmd - v : skhd -k "hyper - v"   # OBS virtual camera
 
-ctrl - b : thunderbird_start   # replaces "character back"
+ctrl - b : thunderbird_start   # replaces text-field "character back"
     ctrl + cmd - b : return
     ctrl + alt - b : return
     ctrl + alt + cmd - b : return
 
-ctrl - n : threema_start   # replaces "line down"
+ctrl - n : threema_start   # replaces text-field "line down"
     ctrl + cmd - n : open_or_focus "WhatsApp"
     ctrl + alt - n : return
 

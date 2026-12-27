@@ -180,7 +180,7 @@ here by `install.sh`, so editing either path edits the repo.
 | `tools/` | sources: [DragScroll](tools/DragScroll), `capslock_off`, `display_watcher`, `mouse_guard`, `DeskLight`, `ai_panel`, `hotkeys_doc.py` (generates `docs/hotkeys.md`) |
 | `tests/` | old-vs-new test kit for scripts and hotkeys, plus static checks that also run on GitHub ([tests/README.md](tests/README.md)) |
 | `CLAUDE.md` (= `GEMINI.md`) | rules for the AI agents working on this repo |
-| `docs/` | [hotkeys.md](docs/hotkeys.md), [sudoers.md](docs/sudoers.md), [chatgpt_profiles.md](docs/chatgpt_profiles.md), [ideas.md](docs/ideas.md) (later work) |
+| `docs/` | [hotkeys.md](docs/hotkeys.md), [macos_shortcuts.md](docs/macos_shortcuts.md) (complete stock macOS shortcuts inventory), [sudoers.md](docs/sudoers.md), [chatgpt_profiles.md](docs/chatgpt_profiles.md), [ideas.md](docs/ideas.md) (later work) |
 | `Brewfile` | everything installed via Homebrew and the App Store |
 | `githooks/`, `.gitleaks.toml` | the secret scan that runs before every commit |
 
@@ -398,6 +398,9 @@ Many stock macOS hotkeys are either switched off in
 `macos/symbolichotkeys.plist`) or, where macOS doesn't let you change them,
 overwritten in skhd with a new function or with `return`
 (`skhd/deactivation_of_stock_hotkeys`), e.g. `alt + cmd - h : return   # hide others`.
+The complete inventory of every stock macOS shortcut layer (including hidden
+`sysdiagnose` / `stackshot` chords, Globe/`fn` keys, text-field Emacs bindings,
+and Finder) is in [docs/macos_shortcuts.md](docs/macos_shortcuts.md).
 
 Below is a selection to give an idea of the "system"; **everything** is in
 [docs/hotkeys.md](docs/hotkeys.md).

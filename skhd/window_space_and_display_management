@@ -12,7 +12,7 @@
 ctrl - 0x2C : yabai --restart-service   # ctrl + - : restart yabai (= fn - y) when window management acts up
 
 # ── window size and position ────────────────────────────────────────────────
-ctrl - up : win_grid fill   # replaces "focus next control"
+ctrl - up : win_grid fill   # replaces text-field "scroll page up" / Mission Control (off)
 ctrl - down : m=$(mouse_guard pos 2>/dev/null); yabai -m window --move abs:0:0; sleep 0.1; yabai -m window --resize abs:1800:1131; sleep 0.1; skhd -k "fn + ctrl - c"; k=$(mouse_guard keys 2>/dev/null); sleep 0.73; MOUSE_ANCHOR=$m KEY_ANCHOR=$k ~/bin/cliclick_focus   # 1800 × 1131 (built-in screen without the notch) at 0/0, then centre
 ctrl - left : win_grid left
 ctrl - right : win_grid right

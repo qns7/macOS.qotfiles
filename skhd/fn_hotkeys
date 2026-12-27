@@ -37,12 +37,12 @@ fn - o : return
 fn - 0x1E : skhd -k "alt - n"   # + → ~
 
 # ── A S D F G H J K L Ö Ä # ─────────────────────────────────────────────────
-fn - a : return   # blocked (replaces "show / hide the Dock")
-fn - s : return
-fn - d : ~/bin/show_desktop   # = ctrl + shift - d; replaces "dictation"
+fn - a : return   # blocked (replaces macOS Globe "focus Dock")
+fn - s : return   # blocked (replaces macOS Globe "Siri")
+fn - d : ~/bin/show_desktop   # = ctrl + shift - d; replaces macOS Globe "dictation"
 # fn - f: native fullscreen (stock) — only works in TV; ctrl + cmd - f is used instead
 fn - g : return
-fn - h : return   # blocked (replaces "show desktop")
+fn - h : return   # blocked (replaces macOS Globe "show desktop")
 # fn - j k l ö ä: window layout, see window_space_and_display_management
 # fn - #: audio output, see skhdrc
 
@@ -55,13 +55,13 @@ fn - 0x32 : skhd -k "alt - 7"   # < → |
 fn - y : yabai --restart-service   # restart yabai
 fn + alt - y : yabai -m config focus_follows_mouse autoraise   # yabai: focus follows mouse with autoraise
 fn - x : sketchybar --reload   # reload sketchybar
-# replaces "fn - c: Control Center"
+# replaces macOS Globe "fn - c: Control Center"
 # fn - v: OBS virtual camera (Karabiner — an skhd fn - v binding never triggered it;
 #         ctrl + alt + cmd - v via skhd -k does work)
 # Key Light brightness: types "keylight set" into the iTerm2 hotkey window
 fn - b : skhd -k "hyper - t"; sleep 0.37; osascript -e 'tell application "iTerm" to tell current session of current window to write text "keylight set" without newline'; skhd -k "return"
-# replaces "fn - n: Notification Center"
-fn - m : skhd -k "alt - m"   # µ
-# replaces "fn - , / .: sysdiagnose"
+# replaces macOS Globe "fn - n: Notification Center"
+fn - m : skhd -k "alt - m"   # µ (replaces macOS Globe "focus menu bar")
+# replaces macOS "fn - , / .: sysdiagnose" (see docs/macos_shortcuts.md)
 fn - 0x2C : ~/bin/yabai_debug   # - : debug script
 fn - space : skhd -k "space"   # plain space
