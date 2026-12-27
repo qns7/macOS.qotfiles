@@ -67,7 +67,7 @@ echo "$PREV_MOUSE" > "$POS_FILE"
             nudge
             exit 0
         fi
-        if awk "BEGIN { exit !($(now) - $START >= 1) }"; then   # 1 s untouched
+        if awk "BEGIN { exit !($(now) - $START >= ${MOUSE_DOCK_TIMEOUT:-1}) }"; then   # 1 s untouched
             mouse_move_force "$(cat "$POS_FILE")"
             rm -f "$POS_FILE" "$WATCHER_PID_FILE"
             nudge
