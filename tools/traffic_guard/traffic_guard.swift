@@ -7,10 +7,12 @@
 //     swallows the click and flashes a tiny non-activating "deactivated" pill
 //     right beneath the button.
 //   • Green button (AXFullScreenButton / AXZoomButton): clicking it swallows
-//     native fullscreen / zoom and immediately opens macOS's native green
-//     button dropdown menu via AXShowMenu (no hover wait). If a window does
-//     not offer AXShowMenu (e.g. certain dialogs or fullscreen chrome), falls
-//     back to the "deactivated" pill.
+//     native fullscreen / zoom and toggles macOS's native green-button
+//     dropdown menu immediately (opens via AXShowMenu on first click; detects
+//     an open ThemeWidgetControlViewService / layer-101 popup live via
+//     CGWindowList and dismisses it cleanly with Escape on a second click).
+//     If a window does not offer AXShowMenu (e.g. certain dialogs or
+//     fullscreen chrome), falls back to the "deactivated" pill.
 //   • Red button (AXCloseButton): completely untouched.
 //
 // Why a tiny standalone Swift CGEventTap + Accessibility launch agent:
@@ -39,6 +41,9 @@ let defaultTimeoutMs = 50
 let minTimeoutMs = 10
 let maxTimeoutMs = 1000
 let greenClickReleaseTolerance = 28.0
+let zoomMenuServiceOwner = "ThemeWidgetControlViewService"
+let popupMenuWindowLayer = 101
+let escapeKeyCode: CGKeyCode = 53
 
 // ── geometry & toast placement (pure, unit-tested) ───────────────────────────
 
@@ -162,6 +167,60 @@ func findBlockedButton(in chain: [ElementSample], maxParentHops: Int = 2) -> Tra
     return nil
 }
 
+// ── green-button menu open detection (pure, unit-tested) ─────────────────────
+
+struct OnScreenWindowSample: Equatable {
+    let ownerName: String
+    let ownerPid: pid_t
+    let layer: Int
+    let bounds: QuartzRect
+}
+
+enum GreenMenuState: Equatable {
+    case closed
+    case openForThisButton
+    case openElsewhere
+}
+
+// macOS anchors the green-button dropdown right below (or above, near the
+// bottom edge) the button, overlapping horizontally even at screen edges.
+func isMenuRect(_ menu: QuartzRect, nearButton btn: QuartzRect) -> Bool {
+    guard menu.width > 0, menu.height > 0, btn.width > 0, btn.height > 0 else {
+        return false
+    }
+    let btnMidX = btn.x + btn.width / 2.0
+    let horizNear = btnMidX >= (menu.x - 40.0) && btnMidX <= (menu.x + menu.width + 40.0)
+    let belowGap = abs(menu.y - (btn.y + btn.height))
+    let aboveGap = abs((menu.y + menu.height) - btn.y)
+    return horizNear && (belowGap <= 40.0 || aboveGap <= 40.0)
+}
+
+func classifyGreenMenuState(
+    windows: [OnScreenWindowSample],
+    buttonFrame: QuartzRect?,
+    ownerPid: pid_t
+) -> GreenMenuState {
+    var sawServiceElsewhere = false
+    for w in windows where w.ownerName == zoomMenuServiceOwner && w.layer > 0 {
+        if let btn = buttonFrame {
+            if isMenuRect(w.bounds, nearButton: btn) {
+                return .openForThisButton
+            }
+            sawServiceElsewhere = true
+        } else {
+            return .openForThisButton
+        }
+    }
+    if let btn = buttonFrame {
+        for w in windows where w.ownerPid == ownerPid && w.layer == popupMenuWindowLayer {
+            if isMenuRect(w.bounds, nearButton: btn) {
+                return .openForThisButton
+            }
+        }
+    }
+    return sawServiceElsewhere ? .openElsewhere : .closed
+}
+
 // ── event-tap state machine (pure, unit-tested) ──────────────────────────────
 
 struct BlockedHit: Equatable {
@@ -190,6 +249,7 @@ enum TrafficEffect: Equatable {
     case none
     case showDeactivatedToast(anchor: AnchorPoint)
     case openGreenMenu(anchor: AnchorPoint)
+    case dismissGreenMenu
 }
 
 struct TapResult: Equatable {
@@ -201,23 +261,27 @@ final class TrafficGuardEngine {
     let dryRun: Bool
     let quiet: Bool
     private let probeAt: (Double, Double) -> BlockedHit?
+    private let greenMenuStateFor: (BlockedHit) -> GreenMenuState
     private let log: (String) -> Void
 
     private(set) var isSwallowingLeftClick = false
     private var pendingGreenDown: (x: Double, y: Double, hit: BlockedHit)?
     private(set) var blockedCount: UInt64 = 0
     private(set) var greenMenuCount: UInt64 = 0
+    private(set) var greenDismissCount: UInt64 = 0
     private(set) var reenableCount: UInt64 = 0
 
     init(
         dryRun: Bool,
         quiet: Bool,
         probeAt: @escaping (Double, Double) -> BlockedHit?,
+        greenMenuStateFor: @escaping (BlockedHit) -> GreenMenuState = { _ in .closed },
         log: @escaping (String) -> Void
     ) {
         self.dryRun = dryRun
         self.quiet = quiet
         self.probeAt = probeAt
+        self.greenMenuStateFor = greenMenuStateFor
         self.log = log
     }
 
@@ -242,19 +306,43 @@ final class TrafficGuardEngine {
             if let hit = probeAt(x, y) {
                 blockedCount += 1
                 let owner = hit.appName ?? "pid \(hit.pid)"
+                let menuState: GreenMenuState = hit.kind.isGreen ? greenMenuStateFor(hit) : .closed
                 if dryRun {
                     isSwallowingLeftClick = false
-                    let actionDesc = hit.kind.isGreen ? "open green menu" : "block + show deactivated"
+                    let actionDesc: String
+                    if !hit.kind.isGreen {
+                        actionDesc = "block + show deactivated"
+                    } else if menuState == .openForThisButton {
+                        actionDesc = "dismiss green menu"
+                    } else {
+                        actionDesc = "open green menu"
+                    }
                     log("DRY-RUN: would \(actionDesc) for \(hit.kind.rawValue) in \(owner) at (\(Int(x)),\(Int(y)))")
                     return TapResult(decision: .passThrough, effect: .none)
                 }
                 isSwallowingLeftClick = true
                 if hit.kind.isGreen {
-                    pendingGreenDown = (x: x, y: y, hit: hit)
-                    if !quiet {
-                        log("intercepted \(hit.kind.rawValue) in \(owner) at (\(Int(x)),\(Int(y))) -> AXShowMenu")
+                    switch menuState {
+                    case .openForThisButton:
+                        greenDismissCount += 1
+                        if !quiet {
+                            log("dismissed green menu for \(hit.kind.rawValue) in \(owner) at (\(Int(x)),\(Int(y)))")
+                        }
+                        return TapResult(decision: .swallow, effect: .dismissGreenMenu)
+                    case .openElsewhere:
+                        pendingGreenDown = (x: x, y: y, hit: hit)
+                        greenDismissCount += 1
+                        if !quiet {
+                            log("switched green menu to \(hit.kind.rawValue) in \(owner) at (\(Int(x)),\(Int(y)))")
+                        }
+                        return TapResult(decision: .swallow, effect: .dismissGreenMenu)
+                    case .closed:
+                        pendingGreenDown = (x: x, y: y, hit: hit)
+                        if !quiet {
+                            log("intercepted \(hit.kind.rawValue) in \(owner) at (\(Int(x)),\(Int(y))) -> AXShowMenu")
+                        }
+                        return TapResult(decision: .swallow, effect: .none)
                     }
-                    return TapResult(decision: .swallow, effect: .none)
                 } else {
                     if !quiet {
                         log("blocked \(hit.kind.rawValue) in \(owner) at (\(Int(x)),\(Int(y)))")
@@ -518,6 +606,52 @@ func runSelfTests() -> Int32 {
         let farUp = eng.handle(.leftMouseUp(x: 200, y: 200))
         check("green drag-away cancels menu open", farUp == TapResult(decision: .swallow, effect: .none))
         check("greenMenuCount unchanged on drag-away", eng.greenMenuCount == 1)
+    }
+
+    // 6b. Green-menu window detection & click-to-toggle (open -> dismiss -> open, plus cross-window switch)
+    do {
+        let finderBtn = QuartzRect(x: 444, y: 173, width: 16, height: 16)
+        let finderMenu = QuartzRect(x: 412, y: 188, width: 310, height: 253)
+        let otherBtn = QuartzRect(x: 1200, y: 56, width: 16, height: 16)
+        let aboveBtn = QuartzRect(x: 444, y: 1000, width: 16, height: 16)
+        let aboveMenu = QuartzRect(x: 412, y: 747, width: 310, height: 253)
+        let serviceWin = OnScreenWindowSample(ownerName: zoomMenuServiceOwner, ownerPid: 3262, layer: 101, bounds: finderMenu)
+        let inProcessWin = OnScreenWindowSample(ownerName: "CustomApp", ownerPid: 555, layer: 101, bounds: finderMenu)
+        let unrelatedWin = OnScreenWindowSample(ownerName: "Finder", ownerPid: 1267, layer: 0, bounds: QuartzRect(x: 0, y: 38, width: 900, height: 1131))
+
+        check("no popup -> closed", classifyGreenMenuState(windows: [unrelatedWin], buttonFrame: finderBtn, ownerPid: 1267) == .closed)
+        check("ThemeWidgetControlViewService below button -> openForThisButton", classifyGreenMenuState(windows: [unrelatedWin, serviceWin], buttonFrame: finderBtn, ownerPid: 1267) == .openForThisButton)
+        check("ThemeWidgetControlViewService far from other window -> openElsewhere", classifyGreenMenuState(windows: [serviceWin], buttonFrame: otherBtn, ownerPid: 888) == .openElsewhere)
+        check("ThemeWidgetControlViewService without frame -> openForThisButton", classifyGreenMenuState(windows: [serviceWin], buttonFrame: nil, ownerPid: 1267) == .openForThisButton)
+        check("menu flipped above button near bottom edge -> openForThisButton", isMenuRect(aboveMenu, nearButton: aboveBtn))
+        check("in-process layer-101 popup for same pid -> openForThisButton", classifyGreenMenuState(windows: [inProcessWin], buttonFrame: finderBtn, ownerPid: 555) == .openForThisButton)
+        check("in-process layer-101 popup for different pid ignored", classifyGreenMenuState(windows: [inProcessWin], buttonFrame: finderBtn, ownerPid: 999) == .closed)
+
+        var liveState: GreenMenuState = .closed
+        var logs: [String] = []
+        let eng = TrafficGuardEngine(
+            dryRun: false,
+            quiet: false,
+            probeAt: { _, _ in BlockedHit(kind: .fullScreen, appName: "Finder", pid: 1267, buttonFrame: finderBtn) },
+            greenMenuStateFor: { _ in liveState },
+            log: { logs.append($0) }
+        )
+
+        // 1st click while closed -> opens on up
+        check("toggle 1st click down swallows", eng.handle(.leftMouseDown(x: 452, y: 181)) == TapResult(decision: .swallow, effect: .none))
+        check("toggle 1st click up opens menu", eng.handle(.leftMouseUp(x: 452, y: 181)) == TapResult(decision: .swallow, effect: .openGreenMenu(anchor: AnchorPoint(x: 452, y: 189))))
+
+        // 2nd click while open -> dismisses immediately on down, up does NOT reopen
+        liveState = .openForThisButton
+        check("toggle 2nd click down dismisses", eng.handle(.leftMouseDown(x: 452, y: 181)) == TapResult(decision: .swallow, effect: .dismissGreenMenu))
+        check("toggle 2nd click up stays closed", eng.handle(.leftMouseUp(x: 452, y: 181)) == TapResult(decision: .swallow, effect: .none))
+        check("dismiss count incremented, open count unchanged", eng.greenDismissCount == 1 && eng.greenMenuCount == 1)
+
+        // Clicking a different window's green button while another menu is open -> dismisses on down, opens new on up
+        liveState = .openElsewhere
+        check("cross-window click down dismisses old", eng.handle(.leftMouseDown(x: 452, y: 181)) == TapResult(decision: .swallow, effect: .dismissGreenMenu))
+        check("cross-window click up opens new", eng.handle(.leftMouseUp(x: 452, y: 181)) == TapResult(decision: .swallow, effect: .openGreenMenu(anchor: AnchorPoint(x: 452, y: 189))))
+        check("cross-window counts updated", eng.greenDismissCount == 2 && eng.greenMenuCount == 2)
     }
 
     // 7. Engine: tap disable clears swallow + pending green state and requests re-enable
@@ -839,8 +973,56 @@ final class TrafficGuardRuntime {
                 }
                 return res.hit
             },
+            greenMenuStateFor: { [weak self] hit in
+                guard let self = self else { return .closed }
+                return classifyGreenMenuState(
+                    windows: self.currentOnScreenWindows(),
+                    buttonFrame: hit.buttonFrame,
+                    ownerPid: hit.pid
+                )
+            },
             log: logLine
         )
+        // Warm up the WindowServer window-list connection once at startup so
+        // the very first green-button click checks menu state in ~0.2 ms.
+        _ = currentOnScreenWindows()
+    }
+
+    private func currentOnScreenWindows() -> [OnScreenWindowSample] {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
+            return []
+        }
+        var out: [OnScreenWindowSample] = []
+        out.reserveCapacity(list.count)
+        for w in list {
+            let layer = w[kCGWindowLayer as String] as? Int ?? 0
+            guard layer > 0 else { continue }
+            let owner = w[kCGWindowOwnerName as String] as? String ?? ""
+            let pid = pid_t(w[kCGWindowOwnerPID as String] as? Int ?? 0)
+            let b = w[kCGWindowBounds as String] as? [String: Any] ?? [:]
+            let rect = QuartzRect(
+                x: (b["X"] as? NSNumber)?.doubleValue ?? 0,
+                y: (b["Y"] as? NSNumber)?.doubleValue ?? 0,
+                width: (b["Width"] as? NSNumber)?.doubleValue ?? 0,
+                height: (b["Height"] as? NSNumber)?.doubleValue ?? 0
+            )
+            out.append(OnScreenWindowSample(ownerName: owner, ownerPid: pid, layer: layer, bounds: rect))
+        }
+        return out
+    }
+
+    private func dismissGreenMenu() {
+        DispatchQueue.global(qos: .userInteractive).async {
+            let src = CGEventSource(stateID: .privateState)
+            src?.localEventsSuppressionInterval = 0.0
+            if let down = CGEvent(keyboardEventSource: src, virtualKey: escapeKeyCode, keyDown: true),
+               let up = CGEvent(keyboardEventSource: src, virtualKey: escapeKeyCode, keyDown: false) {
+                down.flags = []
+                up.flags = []
+                down.post(tap: .cghidEventTap)
+                up.post(tap: .cghidEventTap)
+            }
+        }
     }
 
     func start() {
@@ -971,7 +1153,7 @@ final class TrafficGuardRuntime {
         retryTimer?.invalidate()
         retryTimer = nil
         loggedUntrusted = false
-        logLine("event tap active — yellow: blocked + deactivated pill, green: instant AXShowMenu")
+        logLine("event tap active — yellow: blocked + deactivated pill, green: click-to-toggle dropdown menu")
     }
 
     private func handleRawEvent(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
@@ -1010,6 +1192,8 @@ final class TrafficGuardRuntime {
                 pendingGreenElement = nil
                 triggerGreenMenu(element: el, fallbackAnchor: anchor)
             }
+        case .dismissGreenMenu:
+            dismissGreenMenu()
         }
 
         switch result.decision {
@@ -1068,7 +1252,7 @@ case let .run(config):
     let sigSources = [SIGTERM, SIGINT].map { sig -> DispatchSourceSignal in
         let src = DispatchSource.makeSignalSource(signal: sig, queue: .main)
         src.setEventHandler {
-            logLine("stopping (signal \(sig), blocked=\(runtime.engine.blockedCount), greenMenus=\(runtime.engine.greenMenuCount))")
+            logLine("stopping (signal \(sig), blocked=\(runtime.engine.blockedCount), greenMenus=\(runtime.engine.greenMenuCount), greenDismissed=\(runtime.engine.greenDismissCount))")
             runtime.stop()
             exit(0)
         }
