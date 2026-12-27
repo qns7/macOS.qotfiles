@@ -1,6 +1,17 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// traffic_guard — permanently deactivate the yellow (minimise) and green
-//                 (fullscreen / zoom) traffic-light buttons on every window.
+// traffic_guard — override the yellow (minimise) and green (fullscreen / zoom)
+//                 traffic-light buttons on every window.
+//
+// Behaviour:
+//   • Yellow button (AXMinimizeButton): permanently deactivated; clicking it
+//     swallows the click and flashes a tiny non-activating "deactivated" pill
+//     right beneath the button.
+//   • Green button (AXFullScreenButton / AXZoomButton): clicking it swallows
+//     native fullscreen / zoom and immediately opens macOS's native green
+//     button dropdown menu via AXShowMenu (no hover wait). If a window does
+//     not offer AXShowMenu (e.g. certain dialogs or fullscreen chrome), falls
+//     back to the "deactivated" pill.
+//   • Red button (AXCloseButton): completely untouched.
 //
 // Why a tiny standalone Swift CGEventTap + Accessibility launch agent:
 //   • macOS renders traffic lights per-process inside AppKit's NSThemeFrame
@@ -9,12 +20,9 @@
 //     like Vorssaint, with zero code injection or SIP/AMFI hacks.
 //   • On leftMouseDown, queries AXUIElementCopyElementAtPosition (~0.1–0.4 ms
 //     with a tight 50 ms timeout so a hung app can never stall input).
-//   • Swallows leftMouseDown (plus matching leftMouseDragged / leftMouseUp)
-//     whenever the hit element is AXMinimizeButton (yellow),
-//     AXFullScreenButton (green), or AXZoomButton (green on non-fullscreen
-//     windows such as System Settings). Leaves AXCloseButton (red) untouched.
-//   • Works on focused and unfocused windows, native fullscreen titlebars,
-//     Electron/Chromium/AppKit/SwiftUI apps, and multi-display setups.
+//   • Triggers AXShowMenu asynchronously on leftMouseUp (once hardware button
+//     state is released and within 28 pt of mouseDown) off the main/tap thread
+//     so the CGEventTap never blocks or times out.
 //   • Re-enables the tap automatically on timeout, user-input disable, wake,
 //     or screen unlock; if Accessibility is not yet granted at launch, polls
 //     quietly until granted instead of crash-looping under launchd.
@@ -30,6 +38,65 @@ import Foundation
 let defaultTimeoutMs = 50
 let minTimeoutMs = 10
 let maxTimeoutMs = 1000
+let greenClickReleaseTolerance = 28.0
+
+// ── geometry & toast placement (pure, unit-tested) ───────────────────────────
+
+struct QuartzRect: Equatable {
+    let x: Double
+    let y: Double
+    let width: Double
+    let height: Double
+}
+
+struct CocoaRect: Equatable {
+    let x: Double
+    let y: Double
+    let width: Double
+    let height: Double
+}
+
+struct AnchorPoint: Equatable {
+    let x: Double
+    let y: Double
+}
+
+// Anchor horizontally centred under the traffic-light button (in Quartz global
+// top-left coordinates), falling back to just below the raw click coordinates.
+func anchorBelowButton(buttonFrame: QuartzRect?, fallbackClick: (x: Double, y: Double)) -> AnchorPoint {
+    if let f = buttonFrame, f.width > 0, f.height > 0 {
+        return AnchorPoint(x: f.x + f.width / 2.0, y: f.y + f.height)
+    }
+    return AnchorPoint(x: fallbackClick.x, y: fallbackClick.y + 10.0)
+}
+
+// Convert a Quartz top-left anchor to a Cocoa bottom-left panel origin and
+// clamp inside the containing screen so the pill never clips off an edge.
+func tooltipOriginInCocoa(
+    anchor: AnchorPoint,
+    panelSize: (width: Double, height: Double),
+    primaryScreenHeight: Double,
+    containingScreenCocoaFrame: CocoaRect?,
+    gap: Double = 6.0,
+    margin: Double = 8.0
+) -> (x: Double, y: Double) {
+    var x = anchor.x - panelSize.width / 2.0
+    var y = primaryScreenHeight - (anchor.y + gap + panelSize.height)
+
+    if let screen = containingScreenCocoaFrame {
+        let minX = screen.x + margin
+        let maxX = screen.x + screen.width - panelSize.width - margin
+        if minX <= maxX {
+            x = min(max(x, minX), maxX)
+        }
+        let minY = screen.y + margin
+        let maxY = screen.y + screen.height - panelSize.height - margin
+        if minY <= maxY {
+            y = min(max(y, minY), maxY)
+        }
+    }
+    return (round(x), round(y))
+}
 
 // ── button classification (pure, unit-tested) ────────────────────────────────
 
@@ -37,6 +104,10 @@ enum TrafficButtonKind: String, Equatable {
     case minimize = "AXMinimizeButton"
     case fullScreen = "AXFullScreenButton"
     case zoom = "AXZoomButton"
+
+    var isGreen: Bool {
+        self == .fullScreen || self == .zoom
+    }
 }
 
 struct ElementSample: Equatable {
@@ -97,6 +168,7 @@ struct BlockedHit: Equatable {
     let kind: TrafficButtonKind
     let appName: String?
     let pid: pid_t
+    let buttonFrame: QuartzRect?
 }
 
 enum TapEvent: Equatable {
@@ -114,6 +186,17 @@ enum TapDecision: Equatable {
     case reenableTap
 }
 
+enum TrafficEffect: Equatable {
+    case none
+    case showDeactivatedToast(anchor: AnchorPoint)
+    case openGreenMenu(anchor: AnchorPoint)
+}
+
+struct TapResult: Equatable {
+    let decision: TapDecision
+    let effect: TrafficEffect
+}
+
 final class TrafficGuardEngine {
     let dryRun: Bool
     let quiet: Bool
@@ -121,7 +204,9 @@ final class TrafficGuardEngine {
     private let log: (String) -> Void
 
     private(set) var isSwallowingLeftClick = false
+    private var pendingGreenDown: (x: Double, y: Double, hit: BlockedHit)?
     private(set) var blockedCount: UInt64 = 0
+    private(set) var greenMenuCount: UInt64 = 0
     private(set) var reenableCount: UInt64 = 0
 
     init(
@@ -136,50 +221,75 @@ final class TrafficGuardEngine {
         self.log = log
     }
 
-    func handle(_ event: TapEvent) -> TapDecision {
+    func handle(_ event: TapEvent) -> TapResult {
         switch event {
         case .tapDisabledByTimeout:
             isSwallowingLeftClick = false
+            pendingGreenDown = nil
             reenableCount += 1
             log("event tap disabled by timeout — re-enabling")
-            return .reenableTap
+            return TapResult(decision: .reenableTap, effect: .none)
 
         case .tapDisabledByUserInput:
             isSwallowingLeftClick = false
+            pendingGreenDown = nil
             reenableCount += 1
             log("event tap disabled by user input — re-enabling")
-            return .reenableTap
+            return TapResult(decision: .reenableTap, effect: .none)
 
         case let .leftMouseDown(x, y):
+            pendingGreenDown = nil
             if let hit = probeAt(x, y) {
                 blockedCount += 1
                 let owner = hit.appName ?? "pid \(hit.pid)"
                 if dryRun {
                     isSwallowingLeftClick = false
-                    log("DRY-RUN: would block \(hit.kind.rawValue) in \(owner) at (\(Int(x)),\(Int(y)))")
-                    return .passThrough
+                    let actionDesc = hit.kind.isGreen ? "open green menu" : "block + show deactivated"
+                    log("DRY-RUN: would \(actionDesc) for \(hit.kind.rawValue) in \(owner) at (\(Int(x)),\(Int(y)))")
+                    return TapResult(decision: .passThrough, effect: .none)
                 }
                 isSwallowingLeftClick = true
-                if !quiet {
-                    log("blocked \(hit.kind.rawValue) in \(owner) at (\(Int(x)),\(Int(y)))")
+                if hit.kind.isGreen {
+                    pendingGreenDown = (x: x, y: y, hit: hit)
+                    if !quiet {
+                        log("intercepted \(hit.kind.rawValue) in \(owner) at (\(Int(x)),\(Int(y))) -> AXShowMenu")
+                    }
+                    return TapResult(decision: .swallow, effect: .none)
+                } else {
+                    if !quiet {
+                        log("blocked \(hit.kind.rawValue) in \(owner) at (\(Int(x)),\(Int(y)))")
+                    }
+                    let anchor = anchorBelowButton(buttonFrame: hit.buttonFrame, fallbackClick: (x: x, y: y))
+                    return TapResult(decision: .swallow, effect: .showDeactivatedToast(anchor: anchor))
                 }
-                return .swallow
             }
             isSwallowingLeftClick = false
-            return .passThrough
+            return TapResult(decision: .passThrough, effect: .none)
 
         case .leftMouseDragged:
-            return isSwallowingLeftClick ? .swallow : .passThrough
+            return TapResult(decision: isSwallowingLeftClick ? .swallow : .passThrough, effect: .none)
 
-        case .leftMouseUp:
+        case let .leftMouseUp(x, y):
             if isSwallowingLeftClick {
                 isSwallowingLeftClick = false
-                return .swallow
+                if let pending = pendingGreenDown {
+                    pendingGreenDown = nil
+                    if hypot(x - pending.x, y - pending.y) <= greenClickReleaseTolerance {
+                        greenMenuCount += 1
+                        let anchor = anchorBelowButton(
+                            buttonFrame: pending.hit.buttonFrame,
+                            fallbackClick: (x: pending.x, y: pending.y)
+                        )
+                        return TapResult(decision: .swallow, effect: .openGreenMenu(anchor: anchor))
+                    }
+                }
+                return TapResult(decision: .swallow, effect: .none)
             }
-            return .passThrough
+            pendingGreenDown = nil
+            return TapResult(decision: .passThrough, effect: .none)
 
         case .other:
-            return .passThrough
+            return TapResult(decision: .passThrough, effect: .none)
         }
     }
 }
@@ -279,6 +389,7 @@ func runSelfTests() -> Int32 {
     check("toolbar button untouched", classifyTrafficButton(role: "AXButton", subrole: "AXToolbarButton") == nil)
     check("regular button untouched", classifyTrafficButton(role: "AXButton", subrole: nil) == nil)
     check("non-button role with subrole rejected", classifyTrafficButton(role: "AXWindow", subrole: "AXZoomButton") == nil)
+    check("isGreen flag accurate", !TrafficButtonKind.minimize.isGreen && TrafficButtonKind.fullScreen.isGreen && TrafficButtonKind.zoom.isGreen)
 
     // 2. Parent-walk gating & chain lookup
     check("normal group does not walk parent", !shouldWalkParent(role: "AXGroup", subrole: nil))
@@ -307,7 +418,49 @@ func runSelfTests() -> Int32 {
         ElementSample(role: "AXButton", subrole: "AXZoomButton"),
     ], maxParentHops: 2) == nil)
 
-    // 3. Engine: normal click passes through with zero drag/up probe calls
+    // 3. Anchor & Quartz-to-Cocoa tooltip positioning (single + multi-display + edge clamping)
+    check("anchor uses button frame centre-bottom",
+        anchorBelowButton(buttonFrame: QuartzRect(x: 34, y: 49, width: 16, height: 16), fallbackClick: (40, 55))
+        == AnchorPoint(x: 42, y: 65))
+    check("anchor falls back to click when no frame",
+        anchorBelowButton(buttonFrame: nil, fallbackClick: (40, 55))
+        == AnchorPoint(x: 40, y: 65))
+    do {
+        // Primary display 1800x1169; yellow dot near left edge (x=42) -> clamps x to 8
+        let screen = CocoaRect(x: 0, y: 0, width: 1800, height: 1169)
+        let origin = tooltipOriginInCocoa(
+            anchor: AnchorPoint(x: 42, y: 65),
+            panelSize: (width: 106, height: 26),
+            primaryScreenHeight: 1169,
+            containingScreenCocoaFrame: screen
+        )
+        check("left-edge clamp keeps pill on screen", origin.x == 8 && origin.y == 1072)
+    }
+    do {
+        // External primary 2560x1440 + built-in display to the right at x=2560, Cocoa y=0..1169
+        // Quartz y=320 on built-in -> Cocoa y = 1440 - (320 + 6 + 26) = 1088
+        let rightScreen = CocoaRect(x: 2560, y: 0, width: 1800, height: 1169)
+        let origin = tooltipOriginInCocoa(
+            anchor: AnchorPoint(x: 2700, y: 320),
+            panelSize: (width: 106, height: 26),
+            primaryScreenHeight: 1440,
+            containingScreenCocoaFrame: rightScreen
+        )
+        check("secondary right-display Quartz->Cocoa conversion", origin.x == 2647 && origin.y == 1088)
+    }
+    do {
+        // Display to the left (negative x: -2560..0)
+        let leftScreen = CocoaRect(x: -2560, y: 0, width: 2560, height: 1440)
+        let origin = tooltipOriginInCocoa(
+            anchor: AnchorPoint(x: -2520, y: 65),
+            panelSize: (width: 106, height: 26),
+            primaryScreenHeight: 1440,
+            containingScreenCocoaFrame: leftScreen
+        )
+        check("negative left-display clamp keeps pill inside left screen", origin.x == -2552 && origin.y == 1343)
+    }
+
+    // 4. Engine: normal click passes through with zero drag/up probe calls
     do {
         var probeCalls = 0
         var logs: [String] = []
@@ -316,75 +469,98 @@ func runSelfTests() -> Int32 {
             return nil
         }, log: { logs.append($0) })
 
-        check("normal mouseDown passes", eng.handle(.leftMouseDown(x: 500, y: 400)) == .passThrough)
-        check("normal mouseDragged passes", eng.handle(.leftMouseDragged(x: 520, y: 410)) == .passThrough)
-        check("normal mouseUp passes", eng.handle(.leftMouseUp(x: 520, y: 410)) == .passThrough)
+        check("normal mouseDown passes", eng.handle(.leftMouseDown(x: 500, y: 400)) == TapResult(decision: .passThrough, effect: .none))
+        check("normal mouseDragged passes", eng.handle(.leftMouseDragged(x: 520, y: 410)) == TapResult(decision: .passThrough, effect: .none))
+        check("normal mouseUp passes", eng.handle(.leftMouseUp(x: 520, y: 410)) == TapResult(decision: .passThrough, effect: .none))
         check("probe called only on mouseDown", probeCalls == 1)
         check("normal click logs nothing", logs.isEmpty)
         check("blockedCount stays 0", eng.blockedCount == 0)
     }
 
-    // 4. Engine: blocked click swallows down + drag + up, then next normal click passes
+    // 5. Engine: yellow button swallows down/drag/up and triggers "deactivated" toast on down
     do {
         var probeCalls = 0
         var logs: [String] = []
+        let yellowFrame = QuartzRect(x: 41, y: 56, width: 16, height: 16)
         let eng = TrafficGuardEngine(dryRun: false, quiet: false, probeAt: { x, _ in
             probeCalls += 1
-            return x < 100 ? BlockedHit(kind: .minimize, appName: "Finder", pid: 42) : nil
+            return x < 100 ? BlockedHit(kind: .minimize, appName: "Finder", pid: 42, buttonFrame: yellowFrame) : nil
         }, log: { logs.append($0) })
 
-        check("blocked mouseDown swallowed", eng.handle(.leftMouseDown(x: 41, y: 56)) == .swallow)
+        let down = eng.handle(.leftMouseDown(x: 49, y: 64))
+        check("yellow mouseDown swallowed + shows toast", down == TapResult(decision: .swallow, effect: .showDeactivatedToast(anchor: AnchorPoint(x: 49, y: 72))))
         check("isSwallowingLeftClick set", eng.isSwallowingLeftClick)
-        check("drag during blocked click swallowed", eng.handle(.leftMouseDragged(x: 43, y: 58)) == .swallow)
-        check("up after blocked click swallowed", eng.handle(.leftMouseUp(x: 43, y: 58)) == .swallow)
+        check("yellow drag swallowed without effect", eng.handle(.leftMouseDragged(x: 50, y: 65)) == TapResult(decision: .swallow, effect: .none))
+        check("yellow up swallowed without effect", eng.handle(.leftMouseUp(x: 50, y: 65)) == TapResult(decision: .swallow, effect: .none))
         check("isSwallowingLeftClick cleared on up", !eng.isSwallowingLeftClick)
         check("probe not called on drag/up", probeCalls == 1)
-        check("subsequent normal click passes", eng.handle(.leftMouseDown(x: 400, y: 400)) == .passThrough)
-        check("blocked click logged with app name", logs.count == 1 && logs[0].contains("AXMinimizeButton") && logs[0].contains("Finder"))
-        check("blockedCount incremented", eng.blockedCount == 1)
+        check("subsequent normal click passes", eng.handle(.leftMouseDown(x: 400, y: 400)) == TapResult(decision: .passThrough, effect: .none))
+        check("yellow click logged with app name", logs.count == 1 && logs[0].contains("AXMinimizeButton") && logs[0].contains("Finder"))
+        check("blockedCount incremented", eng.blockedCount == 1 && eng.greenMenuCount == 0)
     }
 
-    // 5. Engine: tap disable clears swallow state and requests re-enable
+    // 6. Engine: green button swallows down/drag/up and opens dropdown menu on release
+    do {
+        var logs: [String] = []
+        let greenFrame = QuartzRect(x: 57, y: 49, width: 16, height: 16)
+        let eng = TrafficGuardEngine(dryRun: false, quiet: false, probeAt: { _, _ in
+            BlockedHit(kind: .fullScreen, appName: "Antigravity", pid: 99, buttonFrame: greenFrame)
+        }, log: { logs.append($0) })
+
+        check("green mouseDown swallows without opening yet", eng.handle(.leftMouseDown(x: 65, y: 57)) == TapResult(decision: .swallow, effect: .none))
+        check("green small jitter drag swallowed", eng.handle(.leftMouseDragged(x: 67, y: 58)) == TapResult(decision: .swallow, effect: .none))
+        let up = eng.handle(.leftMouseUp(x: 67, y: 58))
+        check("green mouseUp opens menu", up == TapResult(decision: .swallow, effect: .openGreenMenu(anchor: AnchorPoint(x: 65, y: 65))))
+        check("greenMenuCount incremented", eng.greenMenuCount == 1)
+
+        // Dragging far away before releasing cancels opening the menu
+        _ = eng.handle(.leftMouseDown(x: 65, y: 57))
+        let farUp = eng.handle(.leftMouseUp(x: 200, y: 200))
+        check("green drag-away cancels menu open", farUp == TapResult(decision: .swallow, effect: .none))
+        check("greenMenuCount unchanged on drag-away", eng.greenMenuCount == 1)
+    }
+
+    // 7. Engine: tap disable clears swallow + pending green state and requests re-enable
     do {
         var logs: [String] = []
         let eng = TrafficGuardEngine(dryRun: false, quiet: false, probeAt: { _, _ in
-            BlockedHit(kind: .fullScreen, appName: "Antigravity", pid: 99)
+            BlockedHit(kind: .fullScreen, appName: "Antigravity", pid: 99, buttonFrame: nil)
         }, log: { logs.append($0) })
 
-        check("start swallow", eng.handle(.leftMouseDown(x: 57, y: 49)) == .swallow)
-        check("timeout requests reenable", eng.handle(.tapDisabledByTimeout) == .reenableTap)
+        check("start swallow", eng.handle(.leftMouseDown(x: 57, y: 49)).decision == .swallow)
+        check("timeout requests reenable", eng.handle(.tapDisabledByTimeout) == TapResult(decision: .reenableTap, effect: .none))
         check("swallow state reset on timeout", !eng.isSwallowingLeftClick)
-        check("stray mouseUp after timeout passes", eng.handle(.leftMouseUp(x: 57, y: 49)) == .passThrough)
-        check("user-input disable requests reenable", eng.handle(.tapDisabledByUserInput) == .reenableTap)
-        check("reenableCount tracked", eng.reenableCount == 2)
+        check("stray mouseUp after timeout passes without opening menu", eng.handle(.leftMouseUp(x: 57, y: 49)) == TapResult(decision: .passThrough, effect: .none))
+        check("user-input disable requests reenable", eng.handle(.tapDisabledByUserInput) == TapResult(decision: .reenableTap, effect: .none))
+        check("reenableCount tracked", eng.reenableCount == 2 && eng.greenMenuCount == 0)
     }
 
-    // 6. Engine: dry-run logs without swallowing
+    // 8. Engine: dry-run logs without swallowing or triggering side effects
     do {
         var logs: [String] = []
         let eng = TrafficGuardEngine(dryRun: true, quiet: true, probeAt: { _, _ in
-            BlockedHit(kind: .zoom, appName: "System Settings", pid: 77)
+            BlockedHit(kind: .zoom, appName: "System Settings", pid: 77, buttonFrame: nil)
         }, log: { logs.append($0) })
 
-        check("dry-run passes mouseDown", eng.handle(.leftMouseDown(x: 64, y: 56)) == .passThrough)
+        check("dry-run passes mouseDown without effect", eng.handle(.leftMouseDown(x: 64, y: 56)) == TapResult(decision: .passThrough, effect: .none))
         check("dry-run does not arm swallow", !eng.isSwallowingLeftClick)
-        check("dry-run passes mouseUp", eng.handle(.leftMouseUp(x: 64, y: 56)) == .passThrough)
+        check("dry-run passes mouseUp without effect", eng.handle(.leftMouseUp(x: 64, y: 56)) == TapResult(decision: .passThrough, effect: .none))
         check("dry-run logs even with --quiet", logs.count == 1 && logs[0].contains("DRY-RUN") && logs[0].contains("AXZoomButton"))
     }
 
-    // 7. Engine: quiet suppresses normal blocked-click log lines
+    // 9. Engine: quiet suppresses normal blocked-click log lines
     do {
         var logs: [String] = []
         let eng = TrafficGuardEngine(dryRun: false, quiet: true, probeAt: { _, _ in
-            BlockedHit(kind: .minimize, appName: nil, pid: 12)
+            BlockedHit(kind: .minimize, appName: nil, pid: 12, buttonFrame: nil)
         }, log: { logs.append($0) })
 
-        check("quiet still swallows", eng.handle(.leftMouseDown(x: 41, y: 56)) == .swallow)
+        check("quiet still swallows + toasts", eng.handle(.leftMouseDown(x: 41, y: 56)).decision == .swallow)
         check("quiet suppresses click log", logs.isEmpty)
-        check("back-to-back mouseDown without mouseUp re-evaluates", eng.handle(.leftMouseDown(x: 41, y: 56)) == .swallow && eng.blockedCount == 2)
+        check("back-to-back mouseDown without mouseUp re-evaluates", eng.handle(.leftMouseDown(x: 41, y: 56)).decision == .swallow && eng.blockedCount == 2)
     }
 
-    // 8. CLI parsing
+    // 10. CLI parsing
     check("args default", parseArgs([]) == .run(RunConfig(dryRun: false, quiet: false, timeoutMs: 50)))
     check("args dry-run quiet timeout", parseArgs(["--dry-run", "--quiet", "--timeout", "100"]) == .run(RunConfig(dryRun: true, quiet: true, timeoutMs: 100)))
     check("args status", parseArgs(["--status"]) == .status)
@@ -403,7 +579,150 @@ func runSelfTests() -> Int32 {
     return failed == 0 ? 0 : 1
 }
 
+// ── subtle non-activating "deactivated" toast pill ───────────────────────────
+
+final class DeactivatedToastController {
+    private var panel: NSPanel?
+    private var panelSize: CGSize = .zero
+    private var generation: UInt64 = 0
+    private var hideWorkItem: DispatchWorkItem?
+
+    private func ensurePanel() -> NSPanel {
+        if let existing = panel {
+            return existing
+        }
+
+        let text = "deactivated"
+        let font = NSFont.systemFont(ofSize: 12, weight: .medium)
+        let textSize = (text as NSString).size(withAttributes: [.font: font])
+        let padX: CGFloat = 11
+        let dotSize: CGFloat = 7
+        let gap: CGFloat = 7
+        let width = ceil(padX * 2 + dotSize + gap + textSize.width + 2)
+        let height: CGFloat = 26
+        panelSize = CGSize(width: width, height: height)
+
+        let p = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: width, height: height),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        p.level = NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue + 1)
+        p.isOpaque = false
+        p.backgroundColor = .clear
+        p.hasShadow = true
+        p.ignoresMouseEvents = true
+        p.hidesOnDeactivate = false
+        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+
+        let bg = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: width, height: height))
+        bg.material = .hudWindow
+        bg.blendingMode = .behindWindow
+        bg.state = .active
+        bg.appearance = NSAppearance(named: .darkAqua)
+        bg.wantsLayer = true
+        bg.layer?.cornerRadius = height / 2
+        bg.layer?.masksToBounds = true
+        bg.layer?.borderWidth = 1
+        bg.layer?.borderColor = NSColor(white: 1.0, alpha: 0.22).cgColor
+
+        let dot = NSView(frame: NSRect(
+            x: padX,
+            y: round((height - dotSize) / 2),
+            width: dotSize,
+            height: dotSize
+        ))
+        dot.wantsLayer = true
+        dot.layer?.cornerRadius = dotSize / 2
+        dot.layer?.backgroundColor = NSColor(
+            srgbRed: 0xFE / 255.0,
+            green: 0xBC / 255.0,
+            blue: 0x2E / 255.0,
+            alpha: 0.85
+        ).cgColor
+        bg.addSubview(dot)
+
+        let label = NSTextField(labelWithString: text)
+        label.font = font
+        label.textColor = NSColor(white: 1.0, alpha: 0.92)
+        label.alignment = .left
+        let labelY = round((height - textSize.height) / 2)
+        label.frame = NSRect(
+            x: padX + dotSize + gap,
+            y: labelY,
+            width: ceil(textSize.width + 2),
+            height: ceil(textSize.height)
+        )
+        bg.addSubview(label)
+
+        p.contentView = bg
+        p.alphaValue = 0
+        panel = p
+        return p
+    }
+
+    func show(at anchor: AnchorPoint) {
+        let p = ensurePanel()
+        hideWorkItem?.cancel()
+        generation &+= 1
+        let currentGen = generation
+
+        let screens = NSScreen.screens
+        let primaryHeight = Double(screens.first?.frame.height ?? 0)
+        let cocoaAnchorPoint = NSPoint(x: anchor.x, y: primaryHeight - anchor.y)
+        let containingScreen = screens.first { $0.frame.contains(cocoaAnchorPoint) } ?? screens.first
+        let screenRect = containingScreen.map {
+            CocoaRect(
+                x: Double($0.frame.origin.x),
+                y: Double($0.frame.origin.y),
+                width: Double($0.frame.size.width),
+                height: Double($0.frame.size.height)
+            )
+        }
+
+        let origin = tooltipOriginInCocoa(
+            anchor: anchor,
+            panelSize: (width: Double(panelSize.width), height: Double(panelSize.height)),
+            primaryScreenHeight: primaryHeight,
+            containingScreenCocoaFrame: screenRect
+        )
+        p.setFrameOrigin(NSPoint(x: origin.x, y: origin.y))
+        p.orderFrontRegardless()
+
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.08
+            p.animator().alphaValue = 1.0
+        }
+
+        let work = DispatchWorkItem { [weak self] in
+            guard let self = self, self.generation == currentGen, let p = self.panel else { return }
+            NSAnimationContext.runAnimationGroup({ ctx in
+                ctx.duration = 0.22
+                p.animator().alphaValue = 0.0
+            }, completionHandler: { [weak self] in
+                guard let self = self, self.generation == currentGen else { return }
+                self.panel?.orderOut(nil)
+            })
+        }
+        hideWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.85, execute: work)
+    }
+
+    func hideImmediately() {
+        hideWorkItem?.cancel()
+        hideWorkItem = nil
+        generation &+= 1
+        panel?.orderOut(nil)
+    }
+}
+
 // ── live Accessibility probe ─────────────────────────────────────────────────
+
+struct LiveProbeResult {
+    let hit: BlockedHit
+    let element: AXUIElement
+}
 
 final class LiveAccessibilityProbe {
     private let systemWide: AXUIElement
@@ -423,6 +742,25 @@ final class LiveAccessibilityProbe {
         return value as? String
     }
 
+    private func copyButtonFrame(_ element: AXUIElement) -> QuartzRect? {
+        var posRef: CFTypeRef?
+        var sizeRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &posRef) == .success,
+              AXUIElementCopyAttributeValue(element, kAXSizeAttribute as CFString, &sizeRef) == .success,
+              let pRef = posRef, let sRef = sizeRef,
+              CFGetTypeID(pRef) == AXValueGetTypeID(),
+              CFGetTypeID(sRef) == AXValueGetTypeID() else {
+            return nil
+        }
+        var pos = CGPoint.zero
+        var size = CGSize.zero
+        guard AXValueGetValue(unsafeBitCast(pRef, to: AXValue.self), .cgPoint, &pos),
+              AXValueGetValue(unsafeBitCast(sRef, to: AXValue.self), .cgSize, &size) else {
+            return nil
+        }
+        return QuartzRect(x: Double(pos.x), y: Double(pos.y), width: Double(size.width), height: Double(size.height))
+    }
+
     private func copyParent(_ element: AXUIElement) -> AXUIElement? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXParentAttribute as CFString, &value) == .success,
@@ -435,14 +773,18 @@ final class LiveAccessibilityProbe {
         return parent
     }
 
-    private func hitInfo(element: AXUIElement, kind: TrafficButtonKind) -> BlockedHit {
+    private func hitResult(element: AXUIElement, kind: TrafficButtonKind) -> LiveProbeResult {
         var pid: pid_t = 0
         AXUIElementGetPid(element, &pid)
         let appName = pid > 0 ? NSRunningApplication(processIdentifier: pid)?.localizedName : nil
-        return BlockedHit(kind: kind, appName: appName, pid: pid)
+        let frame = copyButtonFrame(element)
+        return LiveProbeResult(
+            hit: BlockedHit(kind: kind, appName: appName, pid: pid, buttonFrame: frame),
+            element: element
+        )
     }
 
-    func probe(x: Double, y: Double) -> BlockedHit? {
+    func probe(x: Double, y: Double) -> LiveProbeResult? {
         var rawHit: AXUIElement?
         guard AXUIElementCopyElementAtPosition(systemWide, Float(x), Float(y), &rawHit) == .success,
               let el = rawHit else {
@@ -459,7 +801,7 @@ final class LiveAccessibilityProbe {
             }
             let role = copyStringAttribute(el, kAXRoleAttribute)
             if let kind = classifyTrafficButton(role: role, subrole: sub) {
-                return hitInfo(element: el, kind: kind)
+                return hitResult(element: el, kind: kind)
             }
             return nil
         }
@@ -475,7 +817,7 @@ final class LiveAccessibilityProbe {
             let pSub = copyStringAttribute(parent, kAXSubroleAttribute)
             let pRole = copyStringAttribute(parent, kAXRoleAttribute)
             if let kind = classifyTrafficButton(role: pRole, subrole: pSub) {
-                return hitInfo(element: parent, kind: kind)
+                return hitResult(element: parent, kind: kind)
             }
             if isBoundaryRole(pRole) {
                 return nil
@@ -489,14 +831,34 @@ final class LiveAccessibilityProbe {
 // ── live event tap runtime ───────────────────────────────────────────────────
 
 final class TrafficGuardRuntime {
-    let engine: TrafficGuardEngine
+    private let probe: LiveAccessibilityProbe
+    private let toast = DeactivatedToastController()
+    private let quiet: Bool
+    private var pendingGreenElement: AXUIElement?
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     private var retryTimer: Timer?
     private var loggedUntrusted = false
 
-    init(engine: TrafficGuardEngine) {
-        self.engine = engine
+    private(set) var engine: TrafficGuardEngine!
+
+    init(config: RunConfig) {
+        self.probe = LiveAccessibilityProbe(timeoutMs: config.timeoutMs)
+        self.quiet = config.quiet
+        self.engine = TrafficGuardEngine(
+            dryRun: config.dryRun,
+            quiet: config.quiet,
+            probeAt: { [weak self] x, y in
+                guard let self = self else { return nil }
+                self.pendingGreenElement = nil
+                guard let res = self.probe.probe(x: x, y: y) else { return nil }
+                if res.hit.kind.isGreen {
+                    self.pendingGreenElement = res.element
+                }
+                return res.hit
+            },
+            log: logLine
+        )
     }
 
     func start() {
@@ -522,6 +884,8 @@ final class TrafficGuardRuntime {
     func stop() {
         retryTimer?.invalidate()
         retryTimer = nil
+        pendingGreenElement = nil
+        toast.hideImmediately()
         if let tap = eventTap {
             CGEvent.tapEnable(tap: tap, enable: false)
         }
@@ -530,6 +894,42 @@ final class TrafficGuardRuntime {
             runLoopSource = nil
         }
         eventTap = nil
+    }
+
+    private func triggerGreenMenu(element: AXUIElement, fallbackAnchor: AnchorPoint) {
+        let quiet = self.quiet
+        DispatchQueue.global(qos: .userInteractive).async { [weak self] in
+            AXUIElementSetMessagingTimeout(element, 0.5)
+            var actionsRef: CFArray?
+            let actionsErr = AXUIElementCopyActionNames(element, &actionsRef)
+            let actions = (actionsRef as? [String]) ?? []
+            guard actionsErr == .success, actions.contains(kAXShowMenuAction as String) else {
+                if !quiet {
+                    logLine("green button lacks AXShowMenu (err=\(actionsErr.rawValue)) — showing deactivated pill")
+                }
+                DispatchQueue.main.async {
+                    self?.toast.show(at: fallbackAnchor)
+                }
+                return
+            }
+
+            let err = AXUIElementPerformAction(element, kAXShowMenuAction as CFString)
+            switch err {
+            case .success:
+                break
+            case .cannotComplete:
+                // Some apps keep the AX reply open while the menu is displayed;
+                // our 0.5 s client timeout does not close the menu.
+                break
+            default:
+                if !quiet {
+                    logLine("AXShowMenu failed (err=\(err.rawValue)) — showing deactivated pill")
+                }
+                DispatchQueue.main.async {
+                    self?.toast.show(at: fallbackAnchor)
+                }
+            }
+        }
     }
 
     private func tryAttachTap() {
@@ -589,7 +989,7 @@ final class TrafficGuardRuntime {
         retryTimer?.invalidate()
         retryTimer = nil
         loggedUntrusted = false
-        logLine("event tap active — blocking yellow (AXMinimizeButton) and green (AXFullScreenButton / AXZoomButton)")
+        logLine("event tap active — yellow: blocked + deactivated pill, green: instant AXShowMenu")
     }
 
     private func handleRawEvent(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
@@ -612,7 +1012,25 @@ final class TrafficGuardRuntime {
             tapEvent = .other
         }
 
-        switch engine.handle(tapEvent) {
+        let result = engine.handle(tapEvent)
+        switch result.effect {
+        case .none:
+            if case .leftMouseUp = tapEvent {
+                pendingGreenElement = nil
+            } else if result.decision == .reenableTap {
+                pendingGreenElement = nil
+            }
+        case let .showDeactivatedToast(anchor):
+            pendingGreenElement = nil
+            toast.show(at: anchor)
+        case let .openGreenMenu(anchor):
+            if let el = pendingGreenElement {
+                pendingGreenElement = nil
+                triggerGreenMenu(element: el, fallbackAnchor: anchor)
+            }
+        }
+
+        switch result.decision {
         case .passThrough:
             return Unmanaged.passUnretained(event)
         case .swallow:
@@ -650,15 +1068,7 @@ case let .run(config):
     let app = NSApplication.shared
     app.setActivationPolicy(.prohibited)
 
-    let probe = LiveAccessibilityProbe(timeoutMs: config.timeoutMs)
-    let engine = TrafficGuardEngine(
-        dryRun: config.dryRun,
-        quiet: config.quiet,
-        probeAt: { x, y in probe.probe(x: x, y: y) },
-        log: logLine
-    )
-    let runtime = TrafficGuardRuntime(engine: engine)
-
+    let runtime = TrafficGuardRuntime(config: config)
     logLine("started (dryRun=\(config.dryRun), quiet=\(config.quiet), timeout=\(config.timeoutMs)ms, accessibility=\(AXIsProcessTrusted()))")
     runtime.start()
 
@@ -676,7 +1086,7 @@ case let .run(config):
     let sigSources = [SIGTERM, SIGINT].map { sig -> DispatchSourceSignal in
         let src = DispatchSource.makeSignalSource(signal: sig, queue: .main)
         src.setEventHandler {
-            logLine("stopping (signal \(sig), blocked=\(engine.blockedCount))")
+            logLine("stopping (signal \(sig), blocked=\(runtime.engine.blockedCount), greenMenus=\(runtime.engine.greenMenuCount))")
             runtime.stop()
             exit(0)
         }
