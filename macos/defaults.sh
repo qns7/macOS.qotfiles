@@ -113,6 +113,7 @@ pref NSGlobalDomain SuppressPrivacyIndicatorOnExternalDisplays -bool true      #
 # ── Windows ────────────────────────────────────────────────────────────────────
 pref NSGlobalDomain AppleActionOnDoubleClick -string Fill                      # double-click a title bar: fill the screen
 pref NSGlobalDomain AppleMiniaturizeOnDoubleClick -bool false                  # …not minimise
+pref NSGlobalDomain NSZoomButtonMenuHoverTimeout -float 3600                   # green button hover menu: 1 h delay (click opens via traffic_guard)
 pref NSGlobalDomain AppleWindowTabbingMode -string manual                      # open documents in tabs: only when asked
 pref NSGlobalDomain NSQuitAlwaysKeepsWindows -bool true                        # reopen an app's windows when it starts again
 pref NSGlobalDomain NSCloseAlwaysConfirmsChanges -bool true                    # ask to keep changes when closing documents
