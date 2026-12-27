@@ -241,7 +241,9 @@ bin_scripts/keyboard_backlight base KBVAL=0.37
 bin_scripts/yabaitoggle base ARGS=fakecfg FAKEVAL=0.0000
 bin_scripts/yabaitoggle base ARGS=fakecfg FAKEVAL=1.0000
 bin_scripts/keylight base ARGS=toggle
-bin_scripts/open_folder base ARGS=/tmp EXPECT='mouse_guard" ok --anchor 1280,720 --key-anchor 100 --threshold 20' EXPECT='yabai -m window --focus \$YABAI_WINDOW_ID'
+bin_scripts/open_folder base ARGS=/tmp EXPECT='yabai -m window \$YABAI_WINDOW_ID --display 1' EXPECT='mouse_guard" ok --anchor 1280,720 --key-anchor 100 --threshold 20' EXPECT='yabai -m window --focus \$YABAI_WINDOW_ID'
+# TODO #2 (2026-12-27): mouse on display 2 → new Finder window moves to display 2 before left-half snap
+bin_scripts/open_folder base ARGS=/tmp MOUSE_POS=3460,603 EXPECT='yabai -m window \$YABAI_WINDOW_ID --display 2' EXPECT='--grid 1:2:0:0:1:1'
 # ctrl + alt - t: combined Trash (Finder's `trash` object, not ~/.Trash), left half, activate after creating so other Finder windows on this space come forward without switching spaces
 bin_scripts/open_folder base ARGS=--trash EXPECT='label=finder_open_once' EXPECT='--grid 1:2:0:0:1:1' EXPECT='make new Finder window to trash' EXPECT='set target of w to trash' EXPECT='activate' NOT='POSIX file'
 

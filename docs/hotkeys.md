@@ -151,7 +151,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl + cmd - w` | in SoundID Reference | close SoundID window, then restore mouse/focus |
 | `ctrl + cmd - w` | elsewhere | `~/bin/close_window` |
 | `ctrl + alt - w` |  | `open_or_focus "Pages"` |
-| `ctrl - e` |  | `open_folder ~/Shelf` — replaces text-field "end of line". TODO: odd when both displays have Finder windows |
+| `ctrl - e` |  | `open_folder ~/Shelf` — replaces text-field "end of line" |
 | `ctrl + cmd - e` |  | Finder to the front |
 | `ctrl + alt - e` |  | Karabiner-Elements |
 | `ctrl - r` |  | `open_or_focus Reaper` |

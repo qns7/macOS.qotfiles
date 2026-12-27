@@ -43,7 +43,7 @@ ctrl - w : open_or_focus "TextEdit"
     ctrl + alt - w : open_or_focus "Pages"
     # ctrl + alt + cmd - w: app to a new space, see window_space_and_display_management
 
-ctrl - e : open_folder ~/Shelf   # replaces text-field "end of line". TODO: odd when both displays have Finder windows
+ctrl - e : open_folder ~/Shelf   # replaces text-field "end of line"
     ctrl + cmd - e : read -r m k <<< "$(mouse_guard state 2>/dev/null)"; osascript -e 'tell application "System Events" to tell process "Finder" to set frontmost to true'; sleep 0.21; MOUSE_ANCHOR=$m KEY_ANCHOR=$k ~/bin/cliclick_focus   # Finder to the front
     ctrl + alt - e : if pgrep -x "Karabiner-Elements" >/dev/null; then open_or_focus "Karabiner-Elements"; else k=$(mouse_guard keys 2>/dev/null); open_or_focus "Karabiner-Elements"; sleep 0.37; { [ -z "$k" ] || mouse_guard ok --key-anchor "$k"; } && { open_or_focus "Karabiner-Elements"; sleep 0.1; still_focused "Karabiner-Elements" && { [ -z "$k" ] || mouse_guard ok --key-anchor "$k"; } && { skhd -k "ctrl - down"; sleep 0.37; still_focused "Karabiner-Elements" && open_or_focus "Karabiner-Elements"; }; }; fi   # Karabiner-Elements
 
