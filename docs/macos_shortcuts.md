@@ -22,7 +22,7 @@ in [docs/hotkeys.md](hotkeys.md).
 |---|---|---|---|
 | **0. Hardware / Power** | SMC / Apple Silicon PMU / IOHID | No | Power / Touch ID chords, hardware reboot |
 | **1. Kernel / WindowServer diagnostics** | `IOHIDEventSystem` / `sysdiagnose` / WindowServer | **Not reliably** (`CGEventTap` sits above some IOHID hooks) | Karabiner's DriverKit virtual HID *can* block these before WindowServer sees them |
-| **2. `AppleSymbolicHotKeys`** | WindowServer (`com.apple.symbolichotkeys.plist`) | Usually yes, or switch off in System Settings | Saved in `macos/symbolichotkeys.plist` (91 off, 18 on) |
+| **2. `AppleSymbolicHotKeys`** | WindowServer (`com.apple.symbolichotkeys.plist`) | Usually yes, or switch off in System Settings | Saved in `macos/symbolichotkeys.plist` (98 off, 11 on) |
 | **3. Globe (`fn`) & Window Tiling** | WindowServer / AppKit `Window → Move & Resize` | Yes (except bare `fn` tap → set `AppleFnUsageType=0`) | Many `fn` chords aren't shown in System Settings |
 | **4. App Menu Bar & `NSUserKeyEquivalents`** | Frontmost app (`AppKit`) | Yes (`skhd` sees keys before the app) | Standard `cmd` shortcuts; bypassed in `.blacklist` apps |
 | **5. Text Fields (`StandardKeyBinding.dict`)** | Focused `NSTextView` / text field | Yes (`skhd` sees keys before the app) | Cocoa/Emacs `ctrl-*` bindings; stay active in `.blacklist` terminals |
@@ -62,12 +62,10 @@ never appear in System Settings.
 
 ## 2. System Settings → Keyboard Shortcuts (`AppleSymbolicHotKeys`)
 
-Saved in `macos/symbolichotkeys.plist`: **109 entries** total (**18 enabled**,
-**91 disabled**).
+Saved in `macos/symbolichotkeys.plist`: **109 entries** total (**11 enabled**,
+**98 disabled**).
 
-### 2a. Currently ENABLED (18 entries)
-
-**Intentionally active or remapped (11):**
+### 2a. Currently ENABLED (11 entries — all intentional)
 
 | ID | Category | Action | Stock default | Current binding | Used by |
 |---:|---|---|---|---|---|
@@ -83,25 +81,13 @@ Saved in `macos/symbolichotkeys.plist`: **109 entries** total (**18 enabled**,
 | `190` | Mission Control | Quick Note | `fn - q` | `hyper - n` | `skhd/ctrl_hotkeys` (`ctrl + shift - q`) |
 | `238` | Windows | Center window (macOS tiling) | `fn + ctrl - c` | `fn + ctrl - c` | `skhd/window_space_…` (`ctrl - down`, `ctrl + alt - down`, `fn - k`, `fn + alt - k`), DeepL, Strobe Tuner, Logi Tune |
 
-**Legacy / subtle entries still enabled in `macos/symbolichotkeys.plist` (7):**
-
-| ID | Category | Action | Current binding | Note |
-|---:|---|---|---|---|
-| `34` | Mission Control | Mission Control *(slow animation)* | `fn + ctrl + shift - up` | Left enabled when ID `32` (`ctrl - up`) was turned off |
-| `51` | Legacy / Dock | Legacy Dock / focus symbolic hotkey | `alt + cmd - ´` | Not listed in modern System Settings UI (ID `52` is modern Dock hiding, which is off) |
-| `55` | Display | Decrease display brightness *(prefs)* | `fn + alt - F14` | Opens Display Settings (`skhd/deactivation_of_stock_hotkeys` blocks `alt - f14` without `fn`) |
-| `56` | Display | Increase display brightness *(prefs)* | `fn + alt - F15` | Opens Display Settings (`skhd/deactivation_of_stock_hotkeys` blocks `alt - f15` without `fn`) |
-| `62` | Legacy | Show Dashboard | `F12` | Legacy macOS Dashboard (removed in Catalina+; harmless no-op) |
-| `63` | Legacy | Show Dashboard *(slow animation)* | `shift - F12` | Legacy macOS Dashboard (harmless no-op) |
-| `176` | Siri / Assistive | Legacy Siri / Ironwood hotkey | `ctrl + shift - s` | Not shown in standard Keyboard Shortcuts UI; check before binding `ctrl + shift - s` |
-
-### 2b. Disabled in `macos/symbolichotkeys.plist` (91 entries, all `enabled = false`)
+### 2b. Disabled in `macos/symbolichotkeys.plist` (98 entries, all `enabled = false`)
 
 | Category | IDs | Stock defaults (all switched OFF) |
 |---|---|---|
-| **Dock** | `52` | `alt + cmd - d` (Turn Dock hiding on/off) |
-| **Display** | `53`, `54` | `F14` / `F15` (Decrease / Increase brightness) |
-| **Mission Control / Exposé** | `32`, `35`, `37`, `80`, `82`, `163`, `175`, `222`, `260` | `ctrl - up` (Mission Control), slow Exposé/Desktop/Spaces, Notification Center, DND, Stage Manager, `cmd - esc` (Game Overlay) |
+| **Dock** | `51`, `52` | `alt + cmd - ´` (legacy Dock/focus), `alt + cmd - d` (Turn Dock hiding on/off) |
+| **Display** | `53`, `54`, `55`, `56` | `F14` / `F15` (Decrease / Increase brightness) and `fn + alt - F14/F15` (Display prefs) |
+| **Mission Control / Exposé** | `32`, `34`, `35`, `37`, `62`, `63`, `80`, `82`, `163`, `175`, `176`, `222`, `260` | `ctrl - up` (Mission Control), slow Mission Control/Exposé/Desktop/Spaces, legacy Dashboard (`F12`), Notification Center, DND, legacy Siri/Ironwood (`ctrl + shift - s`), Stage Manager, `cmd - esc` (Game Overlay) |
 | **Spaces 1–16** | `118`–`130` *(131–133 unset)* | `ctrl - 1..0`, `ctrl + alt - 1..6` |
 | **Windows (Sequoia+ Tiling)** | `233`, `235`, `237`, `239`–`251`, `256`–`258` | `cmd - m` (Minimize), Zoom, `fn + ctrl - f` (Fill), `fn + ctrl - r` (Previous Size), `fn + ctrl - arrows` (Halves), `fn + ctrl + shift - arrows` (Arrange), Quarters, Full Screen Tiles *(ID `238` Center stays ON)* |
 | **Keyboard Navigation** | `7`–`13`, `57` *(156 unset)* | `ctrl - F1..F8` (Keyboard access, Menu Bar, Dock, Active window, Toolbar, Floating window, Tab focus, Status menus); `ctrl + shift - space` (Trackpad Handwriting) |
@@ -235,7 +221,7 @@ most of them everywhere else.
 |---|---|---|---|
 | `alt - F1 / F2` | Display / Karabiner | Open Display Settings (stock) | Overridden → fine brightness steps (Karabiner) |
 | `alt - F10 / F11 / F12` | Audio / Karabiner | Open Sound Settings (stock) | Overridden → mute / fine volume steps (Karabiner) |
-| `alt - F14 / F15` | Display (IDs `55`/`56`) | Open Display Settings (legacy brightness keys) | **Blocked** (`skhd/deactivation_of_stock_hotkeys`; note IDs `55`/`56` still have `fn + alt` enabled) |
+| `alt - F14 / F15` | Display (IDs `55`/`56`) | Open Display Settings (legacy brightness keys) | Off in plist **and blocked** (`skhd/deactivation_of_stock_hotkeys`) |
 | `shift + alt - brightness / volume` | macOS HID | Quarter-step fine brightness / volume | **Active stock** |
 | `ctrl + alt + cmd - 8` (`0x1C`) | Universal Access (ID `21`) | Invert colors | Off in plist **and blocked** (`skhd/deactivation_of_stock_hotkeys`) |
 | `ctrl + alt + cmd - , / .` (`0x2B` / `0x2F`) | Universal Access (IDs `26`/`25`) | Reduce / Increase contrast | Off in plist **and blocked** (`skhd/deactivation_of_stock_hotkeys`) |

@@ -394,7 +394,7 @@ because choosing and setting them up does half the job for you imho.
 
 <a id="blocked"></a>
 Many stock macOS hotkeys are either switched off in
-`System Settings > Keyboard > Keyboard Shortcuts…` (91 of 109 — saved in
+`System Settings > Keyboard > Keyboard Shortcuts…` (98 of 109 — saved in
 `macos/symbolichotkeys.plist`) or, where macOS doesn't let you change them,
 overwritten in skhd with a new function or with `return`
 (`skhd/deactivation_of_stock_hotkeys`), e.g. `alt + cmd - h : return   # hide others`.
@@ -652,7 +652,7 @@ two are hidden by the notch) ·
 | [**DeskLight**](tools/DeskLight) | native macOS control panel for the Elgato Key Light (`ELG` in the bar): opens centred on the built-in display with the 19 px notch offset, talks directly to the Key Light REST API with Bonjour fallback, needs no Accessibility or Automation permissions. |
 | `capslock_off` | tiny Swift tool that switches caps lock off (`tools/capslock_off`). Wiping the keyboard in cleaning mode (KC in the bar) presses caps lock too, and macOS still toggles it even though KeyboardCleanTool blocks the keys — so leaving cleaning mode runs this first. There's no simple built-in command for it. |
 | `display_watcher` | tiny Swift listener (`tools/display_watcher`, run as a launch agent) that runs `custom_wake` on Babyface Pro USB attach/detach, reloads SketchyBar on display-only switches, and renders the dimmed status HUD pills. |
-| `mouse_guard` | fast (~3 ms) Swift CLI (`tools/mouse_guard`) that moves the cursor without freezing input and suppresses automatic centring / delayed focus pulls when you move the mouse, hold a button, or press a new key. |
+| `mouse_guard` | fast (~3 ms) Swift CLI (`tools/mouse_guard`) that moves the cursor without freezing input, suppresses automatic centring / delayed focus pulls when you move the mouse, hold a button, or press a new key, reports WindowServer front-to-back window z-order (`zorder`), and sends edge-delta pushes (`push`) for fullscreen Dock and hidden menu bar reveals. |
 | `ai_panel` | tiny non-activating Swift `NSPanel` (`tools/ai_panel`) that renders the `C:1:2:3:G` dropdown directly beneath the bar on the built-in display, even when triggered via `ctrl + shift + cmd - a` while focus and pointer are on an external monitor (SketchyBar only draws popups on the active display). |
 
 **The core** — what the setup is built on:
