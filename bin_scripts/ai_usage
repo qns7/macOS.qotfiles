@@ -12,13 +12,13 @@
 #   ai_usage fetch [--force|--force-quota] [--no-bar]
 #                                   parallel quota fetch for all 5 accounts
 #   ai_usage render [--force]       redraw bar items + open ai_panel from cache
-#   ai_usage hook <claude|agy> <working|waiting|task|idle>
+#   ai_usage hook <claude|agy|x1|x2|x3> <working|waiting|task|idle|pre_tool|post_tool>
 #                                   hook entrypoint (reads JSON on stdin)
 #   ai_usage click <toggle|refresh|claude|x1|x2|x3|ag|close>
 #                                   handles C:1:2:3:G and ai_panel dropdown clicks
 #   ai_usage status                 print current status + quotas to stdout
-#   ai_usage install-hooks          wire Claude Code + Antigravity hooks
-#   ai_usage uninstall-hooks        cleanly remove our hooks from both configs
+#   ai_usage install-hooks          wire Claude Code, Codex (1/2/3) & Antigravity hooks
+#   ai_usage uninstall-hooks        cleanly remove our hooks from all configs
 #   ai_usage --self-test            offline unit tests (no network, no bar)
 # ─────────────────────────────────────────────────────────────────────────────
 from __future__ import annotations
@@ -123,10 +123,23 @@ CACHE_TTL = 300          # background quota refresh every 5 min
 STORAGE_TTL = 1800       # background disk-usage scan every 30 min
 NO_SUB_TTL = 1800        # unsubscribed / signed-out accounts back off to 30 min
 POPUP_REFRESH_TTL = 60   # re-fetch when clicking open if cache > 60 s old
-HOOK_WORK_TTL = 900      # auto-expire stuck working hook after 15 min
-HOOK_TASK_TTL = 1800     # auto-expire stuck background-task hook after 30 min
-HOOK_WAIT_TTL = 1800     # auto-expire stuck waiting hook after 30 min
-CODEX_WORK_TTL = 600     # auto-expire Codex open turn if log quiet > 10 min
+HOOK_WORK_TTL = 3600     # auto-expire stuck working hook after 60 min (DB-verified for agy)
+HOOK_TASK_TTL = 7200     # auto-expire stuck background-task hook after 2 h
+HOOK_WAIT_TTL = 43200    # keep waiting (yellow) alive up to 12 h while app stays open
+CODEX_WORK_TTL = 1800    # rollout fallback: auto-expire quiet open turn after 30 min
+CODEX_STOP_SUPPRESS = 5  # ignore stale rollout for 5 s after Stop/Interrupt hook
+AGY_APPROVAL_DELAY = 4.0 # grace window (s) before approval-gated agy tool flips blue -> yellow
+AGY_DB_PATHS = (
+    os.path.join(HOME, ".gemini", "antigravity", "conversation_summaries.db"),
+    os.path.join(HOME, ".gemini", "antigravity-cli", "conversation_summaries.db"),
+)
+AGY_RUNNING_STATUSES = frozenset(
+    ("CASCADE_RUN_STATUS_RUNNING", "CASCADE_RUN_STATUS_BUSY", "CASCADE_RUN_STATUS_CANCELING")
+)
+CLAUDE_WAIT_NOTIFICATION_TYPES = frozenset(
+    ("permission_prompt", "elicitation_dialog", "elicitation_url_dialog", "agent_needs_input")
+)
+HOOK_AGENTS = ("claude", "agy", "x1", "x2", "x3")
 ALL_AGENTS = ("cl", "x1", "x2", "x3", "ag")
 
 
@@ -1286,70 +1299,296 @@ def _hook_lock(agent: str):
         fd.close()
 
 
+def _norm_path(path: str) -> str:
+    return os.path.normpath(os.path.abspath(os.path.expanduser(path)))
+
+
+def _path_outside_workspaces(path: Any, workspace_paths: Any, artifact_dir: Any) -> bool:
+    if not isinstance(path, str) or not path.strip():
+        return False
+    bases = [
+        _norm_path(w)
+        for w in (workspace_paths if isinstance(workspace_paths, list) else [])
+        if isinstance(w, str) and w.strip()
+    ]
+    if not bases:
+        return False
+    if isinstance(artifact_dir, str) and artifact_dir.strip():
+        bases.append(_norm_path(artifact_dir))
+    target = _norm_path(path)
+    return not any(target == b or target.startswith(b + os.sep) for b in bases)
+
+
+def classify_agy_pre_tool(payload: dict[str, Any]) -> str:
+    """Classify an Antigravity PreToolUse hook payload:
+    - 'immediate': always pauses for user input (ask_question, RequestFeedback artifact)
+    - 'delayed':   may pause for approval unless Turbo/auto-approved (BypassSandbox
+                   run_command, SafeToAutoRun=false, or edit/write outside workspace)
+    - 'none':      regular tool call (stays blue)
+    """
+    tc = payload.get("toolCall") if isinstance(payload.get("toolCall"), dict) else {}
+    name = str(tc.get("name") or "")
+    args = tc.get("args") if isinstance(tc.get("args"), dict) else {}
+    if name == "ask_question":
+        return "immediate"
+    if name in ("write_file", "edit_file"):
+        meta = args.get("ArtifactMetadata")
+        if isinstance(meta, dict) and meta.get("RequestFeedback") is True:
+            return "immediate"
+        if _path_outside_workspaces(args.get("Path"), payload.get("workspacePaths"), payload.get("artifactDirectoryPath")):
+            return "delayed"
+    if name == "run_command":
+        bypass = args.get("BypassSandbox")
+        safe = args.get("SafeToAutoRun")
+        if bypass is True or (isinstance(bypass, str) and bypass.lower() == "true") or safe is False:
+            return "delayed"
+    return "none"
+
+
+def effective_session_state(info: dict[str, Any], now: float) -> tuple[str, float]:
+    """Resolve a stored hook session's current state, promoting delayed wait_tools
+    to 'waiting' once their grace timestamp has elapsed."""
+    st = str(info.get("state") or "idle")
+    started = float(info.get("started_at") or now)
+    wait_tools = info.get("wait_tools")
+    if isinstance(wait_tools, dict) and wait_tools:
+        ready_ts: list[float] = []
+        for ts in wait_tools.values():
+            try:
+                t = float(ts)
+            except (TypeError, ValueError):
+                continue
+            if now >= t:
+                ready_ts.append(t)
+        if ready_ts:
+            return "waiting", min(ready_ts)
+    return st, started
+
+
 def select_hook_activity(active: list[dict[str, Any]], now: float) -> dict[str, Any]:
     if not active:
         return {"state": "idle"}
     # Priority: waiting (yellow) > working (blue) > task (cyan/teal);
     # pick earliest started among top priority.
-    waiting = [s for s in active if s.get("state") == "waiting"]
-    working = [s for s in active if s.get("state") == "working"]
+    resolved = [(effective_session_state(s, now), s) for s in active]
+    waiting = [(st_ts, s) for (st, st_ts), s in resolved if st == "waiting"]
+    working = [(st_ts, s) for (st, st_ts), s in resolved if st == "working"]
+    tasks = [(st_ts, s) for (st, st_ts), s in resolved if st == "task"]
     if waiting:
         chosen_state, chosen_pool = "waiting", waiting
     elif working:
         chosen_state, chosen_pool = "working", working
+    elif tasks:
+        chosen_state, chosen_pool = "task", tasks
     else:
-        chosen_state, chosen_pool = "task", active
-    chosen = min(chosen_pool, key=lambda s: float(s.get("started_at") or now))
+        return {"state": "idle"}
+    chosen_started, chosen = min(chosen_pool, key=lambda pair: pair[0])
     cwd = chosen.get("cwd") or ""
     return {
         "state": chosen_state,
-        "started_at": float(chosen.get("started_at") or now),
+        "started_at": chosen_started,
         "project": os.path.basename(cwd.rstrip("/")) if cwd else "",
         "count": len(active),
     }
 
 
-def read_hook_activity(agent: str, is_open: bool, now: float) -> dict[str, Any]:
+def _first_workspace_from_uris(raw: Any) -> str:
+    if not isinstance(raw, str) or not raw.strip():
+        return ""
+    uris: list[str] = []
+    s = raw.strip()
+    if s.startswith("["):
+        try:
+            parsed = json.loads(s)
+            if isinstance(parsed, list):
+                uris = [str(u) for u in parsed if isinstance(u, str)]
+        except ValueError:
+            uris = []
+    else:
+        uris = [u.strip() for u in s.split(",") if u.strip()]
+    for u in uris:
+        if u.startswith("file://"):
+            p = urllib.parse.unquote(urllib.parse.urlparse(u).path)
+            if p:
+                return p
+        elif u.startswith("/"):
+            return u
+    return ""
+
+
+def read_agy_db_states(db_paths: tuple[str, ...] | list[str] = AGY_DB_PATHS) -> dict[str, dict[str, Any]]:
+    """Read live Antigravity conversation states from local conversation_summaries.db
+    (read-only, ~1 ms) so active turns/approvals never expire to grey and crashed
+    turns clean up promptly."""
+    states: dict[str, dict[str, Any]] = {}
+    for db_path in db_paths:
+        if not os.path.isfile(db_path):
+            continue
+        try:
+            con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=0.5)
+            cols = {r[1] for r in con.execute("PRAGMA table_info(conversation_summaries)").fetchall()}
+            if "conversation_id" not in cols or "status" not in cols:
+                con.close()
+                continue
+            has_wait_col = "has_waiting_steps" in cols
+            has_nfi_col = "not_fully_idle" in cols
+            has_killed_col = "killed" in cols
+            has_ws_col = "workspace_uris" in cols
+            sel = [
+                "conversation_id",
+                "status",
+                "not_fully_idle" if has_nfi_col else "0",
+                "killed" if has_killed_col else "0",
+                "last_modified_time" if "last_modified_time" in cols else "NULL",
+                "workspace_uris" if has_ws_col else "''",
+                "has_waiting_steps" if has_wait_col else "0",
+            ]
+            rows = con.execute(
+                f"SELECT {', '.join(sel)} FROM conversation_summaries "
+                "ORDER BY last_modified_time DESC LIMIT 50"
+            ).fetchall()
+            con.close()
+        except sqlite3.Error:
+            continue
+        for cid, status, nfi, killed, lmt, ws_uris, hws in rows:
+            if not isinstance(cid, str) or not cid:
+                continue
+            mod_ts = parse_iso_timestamp(lmt)
+            prev = states.get(cid)
+            if prev and prev.get("modified_at") is not None and mod_ts is not None and prev["modified_at"] > mod_ts:
+                continue
+            states[cid] = {
+                "running": str(status or "") in AGY_RUNNING_STATUSES,
+                "not_fully_idle": bool(nfi),
+                "killed": bool(killed),
+                "waiting": bool(hws),
+                "modified_at": mod_ts,
+                "cwd": _first_workspace_from_uris(ws_uris),
+            }
+    return states
+
+
+def _read_hook_store(
+    agent: str,
+    is_open: bool,
+    now: float,
+    agy_db_states: dict[str, dict[str, Any]] | None = None,
+) -> tuple[dict[str, Any], dict[str, float]]:
     # If neither app nor CLI is running, stale hook entries are dead
     if not is_open:
-        return {"state": "idle"}
+        return {"state": "idle"}, {}
+
+    db_states: dict[str, dict[str, Any]] = {}
+    if agent == "agy":
+        db_states = agy_db_states if agy_db_states is not None else read_agy_db_states()
 
     path = os.path.join(CACHE_DIR, f"hooks.{agent}.json")
-    if not os.path.isfile(path):
-        return {"state": "idle"}
-
     active: list[dict[str, Any]] = []
-    with _hook_lock(agent):
-        data = read_json(path, {}) or {}
-        sessions = data.get("sessions") if isinstance(data, dict) else {}
-        if not isinstance(sessions, dict) or not sessions:
-            return {"state": "idle"}
+    kept_sids: set[str] = set()
+    recent_idle: dict[str, float] = {}
 
-        dirty = False
-        kept: dict[str, Any] = {}
-        for sid, info in sessions.items():
-            if not isinstance(info, dict):
-                dirty = True
+    if os.path.isfile(path):
+        with _hook_lock(agent):
+            data = read_json(path, {}) or {}
+            sessions = data.get("sessions") if isinstance(data, dict) else {}
+            if not isinstance(sessions, dict):
+                sessions = {}
+            raw_idle = data.get("recent_idle") if isinstance(data, dict) else {}
+            if isinstance(raw_idle, dict):
+                for sid, ts in raw_idle.items():
+                    try:
+                        t = float(ts)
+                    except (TypeError, ValueError):
+                        continue
+                    if (now - t) <= CODEX_STOP_SUPPRESS * 2:
+                        recent_idle[str(sid)] = t
+
+            dirty = len(recent_idle) != (len(raw_idle) if isinstance(raw_idle, dict) else 0)
+            kept: dict[str, Any] = {}
+            for sid, info in sessions.items():
+                if not isinstance(info, dict):
+                    dirty = True
+                    continue
+                eff_st, _ = effective_session_state(info, now)
+                updated = float(info.get("updated_at") or info.get("started_at") or 0)
+                has_pending_wait = bool(isinstance(info.get("wait_tools"), dict) and info["wait_tools"])
+
+                db = db_states.get(sid) if agent == "agy" else None
+                if db is not None:
+                    db_alive = (not db["killed"]) and (
+                        db["running"] or db["waiting"] or (eff_st == "task" and db["not_fully_idle"])
+                    )
+                    db_dead = db["killed"] or (not db["running"] and not db["not_fully_idle"] and not db["waiting"])
+                    if db_alive:
+                        kept[sid] = info
+                        kept_sids.add(sid)
+                        entry = dict(info)
+                        if db["waiting"] and eff_st != "waiting":
+                            entry["state"] = "waiting"
+                        active.append(entry)
+                        continue
+                    if db_dead and (now - updated) > 15:
+                        dirty = True
+                        continue
+
+                if eff_st == "waiting" or has_pending_wait:
+                    ttl = HOOK_WAIT_TTL
+                elif eff_st == "task":
+                    ttl = HOOK_TASK_TTL
+                else:
+                    ttl = HOOK_WORK_TTL
+                if eff_st in ("working", "waiting", "task") and (now - updated) <= ttl:
+                    kept[sid] = info
+                    kept_sids.add(sid)
+                    active.append(info)
+                else:
+                    dirty = True
+            if dirty:
+                try:
+                    payload_out: dict[str, Any] = {"sessions": kept}
+                    if recent_idle:
+                        payload_out["recent_idle"] = recent_idle
+                    atomic_write_json(path, payload_out)
+                except OSError:
+                    pass
+
+    # Fallback for Antigravity if /tmp hook cache was cleared mid-turn
+    if agent == "agy" and db_states:
+        for cid, db in db_states.items():
+            if cid in kept_sids or db["killed"]:
                 continue
-            st = info.get("state")
-            updated = float(info.get("updated_at") or info.get("started_at") or 0)
-            if st == "waiting":
-                ttl = HOOK_WAIT_TTL
-            elif st == "task":
-                ttl = HOOK_TASK_TTL
-            else:
-                ttl = HOOK_WORK_TTL
-            if st in ("working", "waiting", "task") and (now - updated) <= ttl:
-                kept[sid] = info
-                active.append(info)
-            else:
-                dirty = True
-        if dirty:
-            try:
-                atomic_write_json(path, {"sessions": kept})
-            except OSError:
-                pass
-    return select_hook_activity(active, now)
+            mod_ts = db.get("modified_at")
+            if mod_ts is None or (now - mod_ts) > 7200:
+                continue
+            if db["waiting"] or db["running"]:
+                active.append(
+                    {
+                        "state": "waiting" if db["waiting"] else "working",
+                        "started_at": mod_ts,
+                        "cwd": db.get("cwd") or "",
+                    }
+                )
+
+    return select_hook_activity(active, now), recent_idle
+
+
+def read_hook_activity(
+    agent: str,
+    is_open: bool,
+    now: float,
+    agy_db_states: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    act, _ = _read_hook_store(agent, is_open, now, agy_db_states=agy_db_states)
+    return act
+
+
+def merge_activities(primary: dict[str, Any], secondary: dict[str, Any]) -> dict[str, Any]:
+    """Merge two activity dicts (e.g. Codex hooks + rollout fallback), prioritizing
+    waiting (yellow) > working (blue) > task (cyan) > idle (grey)."""
+    rank = {"waiting": 3, "working": 2, "task": 1, "idle": 0}
+    r1 = rank.get(str(primary.get("state") or "idle"), 0)
+    r2 = rank.get(str(secondary.get("state") or "idle"), 0)
+    return primary if r1 >= r2 else secondary
 
 
 CODEX_IN_TURN_RESPONSE_TYPES = frozenset(
@@ -1362,8 +1601,10 @@ def parse_codex_session_tail(lines: list[bytes], mtime: float, now: float) -> di
     state = "idle"
     started_at: float | None = None
     project = ""
+    session_id = ""
     has_lifecycle = False
     has_in_turn = False
+    pending_user_input: dict[str, float] = {}
     for raw in lines:
         try:
             obj = json.loads(raw)
@@ -1378,29 +1619,54 @@ def parse_codex_session_tail(lines: list[bytes], mtime: float, now: float) -> di
             cwd = payload.get("cwd")
             if isinstance(cwd, str) and cwd:
                 project = os.path.basename(cwd.rstrip("/"))
+            if otype == "session_meta":
+                sid = payload.get("id")
+                if isinstance(sid, str) and sid:
+                    session_id = sid
         elif otype == "event_msg":
             ptype = payload.get("type")
             if ptype == "task_started":
                 has_lifecycle = True
                 state = "working"
                 started_at = parse_iso_timestamp(payload.get("started_at")) or ts or mtime
+                pending_user_input.clear()
             elif ptype in ("task_complete", "turn_aborted"):
                 has_lifecycle = True
                 has_in_turn = False
                 state = "idle"
                 started_at = None
+                pending_user_input.clear()
             elif ptype == "item_completed":
                 has_in_turn = True
         elif otype == "response_item":
-            if payload.get("type") in CODEX_IN_TURN_RESPONSE_TYPES:
+            rtype = payload.get("type")
+            if rtype in CODEX_IN_TURN_RESPONSE_TYPES:
                 has_in_turn = True
+            if rtype == "function_call" and payload.get("name") == "request_user_input":
+                cid = str(payload.get("call_id") or "__req__")
+                pending_user_input[cid] = ts or mtime
+            elif rtype == "function_call_output":
+                cid = str(payload.get("call_id") or "")
+                pending_user_input.pop(cid, None)
 
     if not has_lifecycle and has_in_turn:
         state = "working"
-    if state == "working" and (now - mtime) > CODEX_WORK_TTL:
+    if state == "working" and pending_user_input:
+        state = "waiting"
+        started_at = min(pending_user_input.values())
+    if state == "waiting" and (now - mtime) > HOOK_WAIT_TTL:
         state = "idle"
         started_at = None
-    return {"state": state, "started_at": started_at, "project": project, "has_lifecycle": has_lifecycle}
+    elif state == "working" and (now - mtime) > CODEX_WORK_TTL:
+        state = "idle"
+        started_at = None
+    return {
+        "state": state,
+        "started_at": started_at,
+        "project": project,
+        "session_id": session_id,
+        "has_lifecycle": has_lifecycle,
+    }
 
 
 def discover_recent_codex_rollouts(codex_home: str, now: float) -> list[tuple[float, str]]:
@@ -1450,13 +1716,24 @@ def discover_recent_codex_rollouts(codex_home: str, now: float) -> list[tuple[fl
     return candidates
 
 
-def read_codex_activity(codex_home: str, is_open: bool, now: float) -> dict[str, Any]:
+def read_codex_activity(
+    codex_home: str,
+    is_open: bool,
+    now: float,
+    agent_key: str | None = None,
+) -> dict[str, Any]:
     if not is_open:
         return {"state": "idle"}
-    candidates = discover_recent_codex_rollouts(codex_home, now)
-    if not candidates:
-        return {"state": "idle"}
 
+    hook_act: dict[str, Any] = {"state": "idle"}
+    recent_idle: dict[str, float] = {}
+    if agent_key:
+        hook_act, recent_idle = _read_hook_store(agent_key, is_open, now)
+        if hook_act.get("state") == "waiting":
+            return hook_act
+
+    rollout_act: dict[str, Any] = {"state": "idle"}
+    candidates = discover_recent_codex_rollouts(codex_home, now)
     # Check up to 3 most recently modified rollout files (in case multiple tabs exist).
     # Expand the tail read (64 KB -> 512 KB -> 2 MB -> 8 MB) only if a long turn
     # pushed task_started beyond the initial 64 KB window.
@@ -1478,17 +1755,23 @@ def read_codex_activity(codex_home: str, is_open: bool, now: float) -> dict[str,
             res = parse_codex_session_tail(lines, mt, now)
             if res.get("has_lifecycle") or size <= tail_bytes:
                 break
-        if res["state"] == "working":
-            return res
-    return {"state": "idle"}
+        # Suppress brief flush race if Stop/Interrupt hook just closed this session
+        sid = str(res.get("session_id") or "")
+        stopped_at = recent_idle.get(sid) if sid else None
+        if stopped_at is not None and (now - stopped_at) <= CODEX_STOP_SUPPRESS and mt <= stopped_at + 1.0:
+            continue
+        rollout_act = merge_activities(rollout_act, res)
+        if rollout_act.get("state") == "waiting":
+            break
+    return merge_activities(hook_act, rollout_act)
 
 
 def collect_activities(running: dict[str, bool], now: float) -> dict[str, dict[str, Any]]:
     return {
         "cl": read_hook_activity("claude", running["cl"], now),
-        "x1": read_codex_activity(PRIMARY_CODEX_HOME, running["x1"], now),
-        "x2": read_codex_activity(SECONDARY_CODEX_HOME, running["x2"], now),
-        "x3": read_codex_activity(TERTIARY_CODEX_HOME, running["x3"], now),
+        "x1": read_codex_activity(PRIMARY_CODEX_HOME, running["x1"], now, agent_key="x1"),
+        "x2": read_codex_activity(SECONDARY_CODEX_HOME, running["x2"], now, agent_key="x2"),
+        "x3": read_codex_activity(TERTIARY_CODEX_HOME, running["x3"], now, agent_key="x3"),
         "ag": read_hook_activity("agy", running["ag"], now),
     }
 
@@ -2251,18 +2534,115 @@ def cmd_tick(force_bar: bool = False) -> None:
 
 
 def effective_hook_state(state: str, payload: dict[str, Any]) -> str:
-    """Keep a session active in 'task' (cyan/teal) when Antigravity fires Stop
-    with fullyIdle=false (background shell command / subagent still running),
-    unless the user canceled or the turn errored."""
+    """Resolve hook state from event payload:
+    - Antigravity Stop with fullyIdle=false stays in 'task' (cyan/teal) unless
+      canceled or errored.
+    - Claude Notification hooks only trigger 'waiting' for actionable types
+      (permission_prompt, elicitation_dialog, agent_needs_input), ignoring
+      idle_prompt / auth_success so finished sessions never falsely turn yellow.
+    """
     if state == "idle" and payload.get("fullyIdle") is False:
         reason = str(payload.get("terminationReason") or "")
         if reason not in ("USER_CANCELED", "ERROR"):
             return "task"
+    if state == "waiting" and (
+        payload.get("hook_event_name") == "Notification" or "notification_type" in payload
+    ):
+        ntype = str(payload.get("notification_type") or "").strip()
+        if ntype and ntype not in CLAUDE_WAIT_NOTIFICATION_TYPES:
+            return "ignore"
     return state
 
 
+def apply_hook_transition(
+    sessions: dict[str, Any],
+    recent_idle: dict[str, float],
+    agent: str,
+    state: str,
+    payload: dict[str, Any],
+    now: float,
+) -> tuple[str, bool]:
+    """Mutate sessions/recent_idle for one hook event. Returns (eff_state, schedule_wakeup)."""
+    eff_state = effective_hook_state(state, payload)
+    if eff_state == "ignore":
+        return "ignore", False
+
+    sid = str(
+        payload.get("rootConversationId")
+        or payload.get("conversationId")
+        or payload.get("session_id")
+        or "default"
+    )
+    cwd = str(payload.get("cwd") or "")
+    if not cwd and isinstance(payload.get("workspacePaths"), list) and payload["workspacePaths"]:
+        cwd = str(payload["workspacePaths"][0])
+
+    schedule_wakeup = False
+    if eff_state == "idle":
+        sessions.pop(sid, None)
+        if agent in ("x1", "x2", "x3"):
+            recent_idle[sid] = now
+        return "idle", False
+
+    recent_idle.pop(sid, None)
+    existing = sessions.get(sid) if isinstance(sessions.get(sid), dict) else {}
+    wait_tools = dict(existing.get("wait_tools")) if isinstance(existing.get("wait_tools"), dict) else {}
+    started_at = float(existing.get("started_at") or now)
+    new_cwd = cwd or str(existing.get("cwd") or "")
+
+    if eff_state == "pre_tool":
+        tc = payload.get("toolCall") if isinstance(payload.get("toolCall"), dict) else {}
+        tname = str(tc.get("name") or "")
+        tid = str(tc.get("id") or f"anon:{tname}")
+        kind = classify_agy_pre_tool(payload)
+        if kind == "immediate":
+            wait_tools[tid] = now
+        elif kind == "delayed":
+            wait_tools[tid] = now + AGY_APPROVAL_DELAY
+            schedule_wakeup = True
+        new_state = existing.get("state") if existing.get("state") == "waiting" else "working"
+        entry: dict[str, Any] = {
+            "state": new_state,
+            "started_at": started_at,
+            "updated_at": now,
+            "cwd": new_cwd,
+        }
+        if wait_tools:
+            entry["wait_tools"] = wait_tools
+        sessions[sid] = entry
+        return ("waiting" if kind == "immediate" else str(new_state)), schedule_wakeup
+
+    if eff_state == "post_tool":
+        tc = payload.get("toolCall") if isinstance(payload.get("toolCall"), dict) else {}
+        tid = str(tc.get("id") or "")
+        if tid:
+            wait_tools.pop(tid, None)
+        else:
+            wait_tools.clear()
+        entry = {
+            "state": "working",
+            "started_at": started_at,
+            "updated_at": now,
+            "cwd": new_cwd,
+        }
+        if wait_tools:
+            entry["wait_tools"] = wait_tools
+        sessions[sid] = entry
+        return "working", False
+
+    # Explicit working / waiting / task transitions clear per-tool wait tracking
+    # (PreInvocation, UserPromptSubmit, PostToolUse, Stop fullyIdle=false, etc.)
+    sessions[sid] = {
+        "state": eff_state,
+        "started_at": started_at,
+        "updated_at": now,
+        "cwd": new_cwd,
+    }
+    return eff_state, False
+
+
 def cmd_hook(agent: str, state: str) -> None:
-    if agent not in ("claude", "agy") or state not in ("working", "waiting", "task", "idle"):
+    if agent not in HOOK_AGENTS or state not in ("working", "waiting", "task", "idle", "pre_tool", "post_tool"):
         return
     now = time.time()
     payload: dict[str, Any] = {}
@@ -2274,34 +2654,26 @@ def cmd_hook(agent: str, state: str) -> None:
     except Exception:
         payload = {}
 
-    eff_state = effective_hook_state(state, payload)
-    sid = str(
-        payload.get("rootConversationId")
-        or payload.get("conversationId")
-        or payload.get("session_id")
-        or "default"
-    )
-    cwd = str(payload.get("cwd") or "")
-    if not cwd and isinstance(payload.get("workspacePaths"), list) and payload["workspacePaths"]:
-        cwd = str(payload["workspacePaths"][0])
-
     path = os.path.join(CACHE_DIR, f"hooks.{agent}.json")
+    eff_state = "ignore"
+    schedule_wakeup = False
     try:
         with _hook_lock(agent):
             data = read_json(path, {}) or {}
             sessions = data.get("sessions") if isinstance(data, dict) and isinstance(data.get("sessions"), dict) else {}
-
-            if eff_state == "idle":
-                sessions.pop(sid, None)
-            else:
-                existing = sessions.get(sid) if isinstance(sessions.get(sid), dict) else {}
-                sessions[sid] = {
-                    "state": eff_state,
-                    "started_at": float(existing.get("started_at") or now),
-                    "updated_at": now,
-                    "cwd": cwd or existing.get("cwd") or "",
-                }
-            atomic_write_json(path, {"sessions": sessions})
+            raw_idle = data.get("recent_idle") if isinstance(data, dict) and isinstance(data.get("recent_idle"), dict) else {}
+            recent_idle = {
+                str(k): float(v)
+                for k, v in raw_idle.items()
+                if isinstance(v, (int, float)) and (now - float(v)) <= CODEX_STOP_SUPPRESS * 2
+            }
+            eff_state, schedule_wakeup = apply_hook_transition(sessions, recent_idle, agent, state, payload, now)
+            if eff_state == "ignore":
+                return
+            out_data: dict[str, Any] = {"sessions": sessions}
+            if recent_idle:
+                out_data["recent_idle"] = recent_idle
+            atomic_write_json(path, out_data)
     except OSError:
         return
 
@@ -2317,6 +2689,15 @@ def cmd_hook(agent: str, state: str) -> None:
             stderr=subprocess.DEVNULL,
             start_new_session=True,
         )
+        if schedule_wakeup:
+            delay = f"{AGY_APPROVAL_DELAY + 0.25:.2f}"
+            subprocess.Popen(
+                ["/bin/sh", "-c", f'sleep {delay}; exec "$1" --trigger ai_status', "_", sb],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
     except OSError:
         pass
     if eff_state == "idle":
@@ -2520,6 +2901,85 @@ def is_our_hook_command(cmd: Any) -> bool:
     return "/bin/ai_usage" in s and " hook " in s
 
 
+def _merge_hook_entries(
+    hooks: dict[str, Any],
+    specs: list[tuple[str, str | None, dict[str, Any]]],
+) -> None:
+    """Idempotently replace our ai_usage hook entries in a Claude/Codex hooks dict
+    while preserving all other hooks untouched."""
+    # First strip any previously installed ai_usage entries across all events
+    for ev in list(hooks.keys()):
+        entries = hooks.get(ev)
+        if not isinstance(entries, list):
+            continue
+        filtered = [
+            e
+            for e in entries
+            if not (
+                isinstance(e, dict)
+                and any(
+                    isinstance(h, dict) and is_our_hook_command(h.get("command"))
+                    for h in (e.get("hooks") or [])
+                )
+            )
+        ]
+        if filtered:
+            hooks[ev] = filtered
+        elif ev not in {s[0] for s in specs}:
+            hooks.pop(ev, None)
+        else:
+            hooks[ev] = []
+
+    for event, matcher, handler in specs:
+        entries = hooks.setdefault(event, [])
+        if not isinstance(entries, list):
+            entries = []
+            hooks[event] = entries
+        entry: dict[str, Any] = {"hooks": [handler]}
+        if matcher is not None:
+            entry["matcher"] = matcher
+        entries.append(entry)
+
+
+def _remove_our_hook_entries(hooks: dict[str, Any]) -> bool:
+    changed = False
+    for event in list(hooks.keys()):
+        entries = hooks.get(event)
+        if not isinstance(entries, list):
+            continue
+        filtered = [
+            e
+            for e in entries
+            if not (
+                isinstance(e, dict)
+                and any(
+                    isinstance(h, dict) and is_our_hook_command(h.get("command"))
+                    for h in (e.get("hooks") or [])
+                )
+            )
+        ]
+        if len(filtered) != len(entries):
+            if filtered:
+                hooks[event] = filtered
+            else:
+                hooks.pop(event, None)
+            changed = True
+    return changed
+
+
+def build_codex_hook_specs(bin_path: str, agent_key: str) -> list[tuple[str, str | None, dict[str, Any]]]:
+    cmd = lambda st: f"{bin_path} hook {agent_key} {st}"
+    return [
+        ("UserPromptSubmit", None, {"type": "command", "command": cmd("working"), "timeout": 5, "async": True}),
+        ("PreToolUse", "request_user_input.*", {"type": "command", "command": cmd("waiting"), "timeout": 5, "async": True}),
+        ("PermissionRequest", None, {"type": "command", "command": cmd("waiting"), "timeout": 5, "async": True}),
+        ("PostToolUse", None, {"type": "command", "command": cmd("working"), "timeout": 5, "async": True}),
+        ("Stop", None, {"type": "command", "command": cmd("idle"), "timeout": 5, "async": True}),
+        ("Interrupt", None, {"type": "command", "command": cmd("idle"), "timeout": 3, "async": True}),
+        ("SessionEnd", None, {"type": "command", "command": cmd("idle"), "timeout": 3}),
+    ]
+
+
 def install_hooks() -> None:
     bin_path = os.path.join(HOME, "bin", "ai_usage")
 
@@ -2535,14 +2995,14 @@ def install_hooks() -> None:
         ],
         "PreToolUse": [
             {
-                "matcher": "ask_question",
-                "hooks": [{"type": "command", "command": f"{bin_path} hook agy waiting", "timeout": 5}],
+                "matcher": "ask_question|run_command|write_file|edit_file",
+                "hooks": [{"type": "command", "command": f"{bin_path} hook agy pre_tool", "timeout": 5}],
             }
         ],
         "PostToolUse": [
             {
                 "matcher": ".*",
-                "hooks": [{"type": "command", "command": f"{bin_path} hook agy working", "timeout": 5}],
+                "hooks": [{"type": "command", "command": f"{bin_path} hook agy post_tool", "timeout": 5}],
             }
         ],
         "Stop": [
@@ -2563,37 +3023,48 @@ def install_hooks() -> None:
         hooks = {}
         cl_data["hooks"] = hooks
 
-    mapping = {
-        "UserPromptSubmit": "working",
-        "PostToolUse": "working",
-        "PermissionRequest": "waiting",
-        "Notification": "waiting",
-        "Stop": "idle",
-        "StopFailure": "idle",
-        "SessionEnd": "idle",
-    }
-    for event, state in mapping.items():
-        entries = hooks.setdefault(event, [])
-        if not isinstance(entries, list):
-            entries = []
-            hooks[event] = entries
-        # Remove any previous ai_usage entry first for idempotency
-        entries[:] = [
-            e
-            for e in entries
-            if not (
-                isinstance(e, dict)
-                and any(
-                    isinstance(h, dict) and is_our_hook_command(h.get("command"))
-                    for h in (e.get("hooks") or [])
-                )
-            )
-        ]
-        entries.append(
-            {"hooks": [{"type": "command", "command": f'"{bin_path}" hook claude {state}', "timeout": 5}]}
-        )
+    cl_cmd = lambda st: f'"{bin_path}" hook claude {st}'
+    cl_specs: list[tuple[str, str | None, dict[str, Any]]] = [
+        ("UserPromptSubmit", None, {"type": "command", "command": cl_cmd("working"), "timeout": 5}),
+        ("PreToolUse", "AskUserQuestion|ExitPlanMode", {"type": "command", "command": cl_cmd("waiting"), "timeout": 5}),
+        ("PermissionRequest", None, {"type": "command", "command": cl_cmd("waiting"), "timeout": 5}),
+        ("Elicitation", None, {"type": "command", "command": cl_cmd("waiting"), "timeout": 5}),
+        (
+            "Notification",
+            "permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input",
+            {"type": "command", "command": cl_cmd("waiting"), "timeout": 5},
+        ),
+        ("PostToolUse", None, {"type": "command", "command": cl_cmd("working"), "timeout": 5}),
+        ("PostToolUseFailure", None, {"type": "command", "command": cl_cmd("working"), "timeout": 5}),
+        ("PermissionDenied", None, {"type": "command", "command": cl_cmd("working"), "timeout": 5}),
+        ("ElicitationResult", None, {"type": "command", "command": cl_cmd("working"), "timeout": 5}),
+        ("Stop", None, {"type": "command", "command": cl_cmd("idle"), "timeout": 5}),
+        ("StopFailure", None, {"type": "command", "command": cl_cmd("idle"), "timeout": 5}),
+        ("SessionEnd", None, {"type": "command", "command": cl_cmd("idle"), "timeout": 5}),
+    ]
+    _merge_hook_entries(hooks, cl_specs)
     atomic_write_json(cl_path, cl_data, indent=2)
     print(f"updated {cl_path}")
+
+    # 3. Codex / ChatGPT hooks (<CODEX_HOME>/hooks.json for profiles 1/2/3)
+    for key, codex_home in (
+        ("x1", PRIMARY_CODEX_HOME),
+        ("x2", SECONDARY_CODEX_HOME),
+        ("x3", TERTIARY_CODEX_HOME),
+    ):
+        if not os.path.isdir(codex_home):
+            continue
+        cx_path = os.path.join(codex_home, "hooks.json")
+        cx_data = read_json(cx_path, {})
+        if not isinstance(cx_data, dict):
+            cx_data = {}
+        cx_hooks = cx_data.setdefault("hooks", {})
+        if not isinstance(cx_hooks, dict):
+            cx_hooks = {}
+            cx_data["hooks"] = cx_hooks
+        _merge_hook_entries(cx_hooks, build_codex_hook_specs(bin_path, key))
+        atomic_write_json(cx_path, cx_data, indent=2)
+        print(f"updated {cx_path}")
 
 
 def uninstall_hooks() -> None:
@@ -2613,28 +3084,22 @@ def uninstall_hooks() -> None:
     cl_path = os.path.join(HOME, ".claude", "settings.json")
     cl_data = read_json(cl_path)
     if isinstance(cl_data, dict) and isinstance(cl_data.get("hooks"), dict):
-        changed = False
-        for event in list(cl_data["hooks"].keys()):
-            entries = cl_data["hooks"][event]
-            if not isinstance(entries, list):
-                continue
-            filtered = [
-                e
-                for e in entries
-                if not (
-                    isinstance(e, dict)
-                    and any(
-                        isinstance(h, dict) and is_our_hook_command(h.get("command"))
-                        for h in (e.get("hooks") or [])
-                    )
-                )
-            ]
-            if len(filtered) != len(entries):
-                cl_data["hooks"][event] = filtered
-                changed = True
-        if changed:
+        if _remove_our_hook_entries(cl_data["hooks"]):
             atomic_write_json(cl_path, cl_data, indent=2)
             print(f"removed ai_usage hooks from {cl_path}")
+
+    # 3. Codex profiles 1/2/3
+    for codex_home in (PRIMARY_CODEX_HOME, SECONDARY_CODEX_HOME, TERTIARY_CODEX_HOME):
+        cx_path = os.path.join(codex_home, "hooks.json")
+        cx_data = read_json(cx_path)
+        if isinstance(cx_data, dict) and isinstance(cx_data.get("hooks"), dict):
+            if _remove_our_hook_entries(cx_data["hooks"]):
+                if cx_data["hooks"] or any(k != "hooks" for k in cx_data):
+                    atomic_write_json(cx_path, cx_data, indent=2)
+                    print(f"removed ai_usage hooks from {cx_path}")
+                else:
+                    os.unlink(cx_path)
+                    print(f"removed empty {cx_path}")
 
 
 # ── Offline unit tests (--self-test) ─────────────────────────────────────────
@@ -2858,16 +3323,28 @@ def run_self_test() -> None:
         json.dumps({"timestamp": now - 3, "type": "response_item", "payload": {"type": "compaction"}}).encode(),
         json.dumps({"timestamp": now - 2, "type": "event_msg", "payload": {"type": "thread_settings_applied"}}).encode(),
     ]
+    sample_wait_req = sample_open + [
+        json.dumps({"timestamp": now - 15, "type": "response_item", "payload": {"type": "function_call", "name": "request_user_input", "call_id": "c1"}}).encode(),
+    ]
+    sample_wait_done = sample_wait_req + [
+        json.dumps({"timestamp": now - 5, "type": "response_item", "payload": {"type": "function_call_output", "call_id": "c1"}}).encode(),
+    ]
     r_open = parse_codex_session_tail(sample_open, now - 10, now)
     r_done = parse_codex_session_tail(sample_done, now - 5, now)
-    r_stale = parse_codex_session_tail(sample_open, now - 900, now)
+    r_still_open = parse_codex_session_tail(sample_open, now - 900, now)
+    r_stale = parse_codex_session_tail(sample_open, now - (CODEX_WORK_TTL + 60), now)
     r_mid = parse_codex_session_tail(sample_in_turn, now - 2, now)
     r_compact = parse_codex_session_tail(sample_compaction_only, now - 2, now)
+    r_wait = parse_codex_session_tail(sample_wait_req, now - 15, now)
+    r_wait_done = parse_codex_session_tail(sample_wait_done, now - 5, now)
     check(r_open["state"] == "working" and r_open["project"] == ".config" and r_open["has_lifecycle"], "codex tail open turn")
     check(r_done["state"] == "idle" and r_done["has_lifecycle"], "codex tail completed turn")
-    check(r_stale["state"] == "idle", "codex tail stale guard")
+    check(r_still_open["state"] == "working", "codex tail keeps 15m open turn alive")
+    check(r_stale["state"] == "idle", "codex tail stale guard past CODEX_WORK_TTL")
     check(r_mid["state"] == "working" and not r_mid["has_lifecycle"], "codex tail detects in-turn activity past 64KB")
     check(r_compact["state"] == "idle", "codex tail ignores compaction-only thread")
+    check(r_wait["state"] == "waiting", "codex tail detects unanswered request_user_input")
+    check(r_wait_done["state"] == "working", "codex tail returns to working once request_user_input answered")
 
     # 8. Popup formatting: zero leading spaces (avoids CoreText clipping) + clean column alignment
     c_row, lc_row, m_row, meta_row, mc_row = build_agent_rows(
@@ -3042,6 +3519,151 @@ def run_self_test() -> None:
         and meta_t is not None and "running task 1m20s (.config)" in meta_t,
         "task row renders cyan/teal with running task label",
     )
+
+    # 16. Claude Notification filtering (never false-yellow on idle_prompt / auth_success)
+    check(
+        effective_hook_state("waiting", {"hook_event_name": "Notification", "notification_type": "permission_prompt"}) == "waiting",
+        "claude permission_prompt notification maps to waiting",
+    )
+    check(
+        effective_hook_state("waiting", {"hook_event_name": "Notification", "notification_type": "elicitation_dialog"}) == "waiting",
+        "claude elicitation_dialog notification maps to waiting",
+    )
+    check(
+        effective_hook_state("waiting", {"hook_event_name": "Notification", "notification_type": "idle_prompt"}) == "ignore",
+        "claude idle_prompt notification is ignored",
+    )
+    check(
+        effective_hook_state("waiting", {"hook_event_name": "Notification", "notification_type": "auth_success"}) == "ignore",
+        "claude auth_success notification is ignored",
+    )
+
+    # 17. Antigravity PreToolUse classification & parallel tool-ID wait tracking
+    check(classify_agy_pre_tool({"toolCall": {"name": "ask_question", "args": {}}}) == "immediate", "ask_question is immediate wait")
+    check(
+        classify_agy_pre_tool(
+            {"toolCall": {"name": "write_file", "args": {"Path": "/Users/q/a.md", "ArtifactMetadata": {"RequestFeedback": True}}}}
+        ) == "immediate",
+        "RequestFeedback artifact is immediate wait",
+    )
+    check(
+        classify_agy_pre_tool({"toolCall": {"name": "run_command", "args": {"BypassSandbox": True}}}) == "delayed",
+        "BypassSandbox run_command is delayed wait",
+    )
+    check(
+        classify_agy_pre_tool({"toolCall": {"name": "run_command", "args": {"CommandLine": "ls"}}}) == "none",
+        "normal sandboxed run_command stays working",
+    )
+    check(
+        classify_agy_pre_tool(
+            {
+                "toolCall": {"name": "edit_file", "args": {"Path": "/Users/q/Developer/handover.md"}},
+                "workspacePaths": ["/Users/q/.config"],
+                "artifactDirectoryPath": "/Users/q/.gemini/antigravity/brain/abc",
+            }
+        ) == "delayed",
+        "out-of-workspace edit_file is delayed wait",
+    )
+    check(
+        classify_agy_pre_tool(
+            {
+                "toolCall": {"name": "edit_file", "args": {"Path": "/Users/q/.config/README.md"}},
+                "workspacePaths": ["/Users/q/.config"],
+            }
+        ) == "none",
+        "in-workspace edit_file stays working",
+    )
+    sess_map: dict[str, Any] = {}
+    idle_map: dict[str, float] = {}
+    st1, wake1 = apply_hook_transition(
+        sess_map,
+        idle_map,
+        "agy",
+        "pre_tool",
+        {"conversationId": "c1", "cwd": "/Users/q/.config", "toolCall": {"id": "t1", "name": "run_command", "args": {"BypassSandbox": True}}},
+        now,
+    )
+    check(st1 == "working" and wake1, "BypassSandbox starts working and schedules wakeup")
+    check(select_hook_activity(list(sess_map.values()), now + 2.0)["state"] == "working", "stays blue during grace window")
+    check(
+        select_hook_activity(list(sess_map.values()), now + AGY_APPROVAL_DELAY + 0.5)["state"] == "waiting",
+        "flips yellow once approval grace window passes",
+    )
+    # Parallel non-gated tool completing must NOT cancel t1's wait
+    apply_hook_transition(
+        sess_map,
+        idle_map,
+        "agy",
+        "post_tool",
+        {"conversationId": "c1", "toolCall": {"id": "t2", "name": "read_file"}},
+        now + 5.0,
+    )
+    check(select_hook_activity(list(sess_map.values()), now + 5.5)["state"] == "waiting", "parallel post_tool keeps t1 waiting")
+    # Completing t1 itself returns to working (blue)
+    apply_hook_transition(
+        sess_map,
+        idle_map,
+        "agy",
+        "post_tool",
+        {"conversationId": "c1", "toolCall": {"id": "t1", "name": "run_command"}},
+        now + 6.0,
+    )
+    check(select_hook_activity(list(sess_map.values()), now + 6.5)["state"] == "working", "t1 post_tool clears waiting back to blue")
+
+    # 18. Antigravity conversation_summaries.db live reconciliation (no premature grey)
+    with tempfile.TemporaryDirectory(prefix="ai-bar-agy-db-") as td:
+        db_app = os.path.join(td, "app.db")
+        con = sqlite3.connect(db_app)
+        con.execute(
+            "CREATE TABLE conversation_summaries ("
+            "conversation_id TEXT PRIMARY KEY, status TEXT, not_fully_idle INTEGER, "
+            "killed INTEGER, last_modified_time TEXT, workspace_uris TEXT, has_waiting_steps INTEGER)"
+        )
+        iso_recent = datetime.datetime.fromtimestamp(now - 30, tz=datetime.timezone.utc).isoformat()
+        con.execute("INSERT INTO conversation_summaries VALUES ('c_alive', 'CASCADE_RUN_STATUS_RUNNING', 1, 0, ?, '[\"file:///Users/q/.config\"]', 0)", (iso_recent,))
+        con.execute("INSERT INTO conversation_summaries VALUES ('c_wait', 'CASCADE_RUN_STATUS_RUNNING', 1, 0, ?, '[\"file:///Users/q/.config\"]', 1)", (iso_recent,))
+        con.execute("INSERT INTO conversation_summaries VALUES ('c_done', 'CASCADE_RUN_STATUS_IDLE', 0, 0, ?, '[\"file:///Users/q/.config\"]', 0)", (iso_recent,))
+        con.commit()
+        con.close()
+        db_st = read_agy_db_states([db_app])
+        check(db_st["c_alive"]["running"] and not db_st["c_alive"]["waiting"], "agy DB reads running row")
+        check(db_st["c_wait"]["waiting"] and db_st["c_wait"]["cwd"] == "/Users/q/.config", "agy DB reads has_waiting_steps + workspace")
+        check(not db_st["c_done"]["running"] and not db_st["c_done"]["not_fully_idle"], "agy DB reads idle row")
+
+        # Verify read_hook_activity keeps DB-alive session past HOOK_WORK_TTL and prunes DB-idle session
+        old_cache_dir = globals()["CACHE_DIR"]
+        try:
+            globals()["CACHE_DIR"] = td
+            atomic_write_json(
+                os.path.join(td, "hooks.agy.json"),
+                {
+                    "sessions": {
+                        "c_alive": {"state": "working", "started_at": now - 7200, "updated_at": now - 7200, "cwd": "/Users/q/.config"},
+                        "c_done": {"state": "working", "started_at": now - 120, "updated_at": now - 120, "cwd": "/Users/q/.config"},
+                    }
+                },
+            )
+            act_alive = read_hook_activity("agy", True, now, agy_db_states={"c_alive": db_st["c_alive"], "c_done": db_st["c_done"]})
+            check(act_alive["state"] == "working" and act_alive["count"] == 1, "DB-alive session survives TTL; DB-idle pruned")
+            act_wait = read_hook_activity("agy", True, now, agy_db_states={"c_wait": db_st["c_wait"]})
+            check(act_wait["state"] == "waiting", "DB has_waiting_steps promotes to yellow even without hook file")
+        finally:
+            globals()["CACHE_DIR"] = old_cache_dir
+
+    # 19. Codex hook/rollout merge, Stop suppress, and hook installer idempotency
+    check(merge_activities({"state": "waiting"}, {"state": "working"})["state"] == "waiting", "merge prioritizes waiting over working")
+    check(merge_activities({"state": "idle"}, {"state": "working"})["state"] == "working", "merge falls back to rollout working")
+    cx_sess: dict[str, Any] = {"s1": {"state": "working", "started_at": now - 20, "updated_at": now - 20, "cwd": "/Users/q/.config"}}
+    cx_idle: dict[str, float] = {}
+    apply_hook_transition(cx_sess, cx_idle, "x1", "idle", {"session_id": "s1"}, now)
+    check("s1" not in cx_sess and cx_idle.get("s1") == now, "Codex Stop clears session and records recent_idle")
+    ext_hooks: dict[str, Any] = {
+        "PreToolUse": [{"hooks": [{"type": "command", "command": "/Users/q/.config/iterm2/it2 handle-agent-hook"}]}]
+    }
+    _merge_hook_entries(ext_hooks, build_codex_hook_specs("/Users/q/bin/ai_usage", "x1"))
+    _merge_hook_entries(ext_hooks, build_codex_hook_specs("/Users/q/bin/ai_usage", "x1"))
+    check(len(ext_hooks["PreToolUse"]) == 2 and "it2" in ext_hooks["PreToolUse"][0]["hooks"][0]["command"], "hook merge preserves external hooks and is idempotent")
+    check(_remove_our_hook_entries(ext_hooks) and len(ext_hooks["PreToolUse"]) == 1 and "PermissionRequest" not in ext_hooks, "hook uninstall removes only our entries")
 
     print(f"ai_usage self-test: {passed}/{passed} passed")
 

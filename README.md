@@ -831,7 +831,7 @@ it does and who calls it.
 | `open_or_focus [--cold-start <s>] <app>` | bring an app to the front (and the mouse onto it), or open it |
 | `chatgpt_switch [focus\|switch\|mode\|primary\|secondary\|tertiary\|status]` | switch between three isolated ChatGPT/Codex desktop profiles, toggle concurrent ↔ single mode, with HUD pill feedback ([docs/chatgpt_profiles.md](docs/chatgpt_profiles.md)) |
 | `chatgpt_handover [--from P] [--to Q] [--no-switch]` | 100 % local Codex session handover: distills the active thread's rollout + live git state into a ready-to-paste continuation prompt & `/tmp/codex-handover/` archive and switches to the freshest non-limited profile |
-| `ai_usage [tick\|fetch\|render\|hook\|click\|status\|install-hooks\|uninstall-hooks]` | power the `C:1:2:3:G` SketchyBar AI monitor and dropdown (5h/7d remaining quotas, Claude Code / Antigravity hooks, Codex active-profile tracking) |
+| `ai_usage [tick\|fetch\|render\|hook\|click\|status\|install-hooks\|uninstall-hooks]` | power the `C:1:2:3:G` SketchyBar AI monitor and dropdown (5h/7d remaining quotas, Claude Code / Codex / Antigravity lifecycle & approval hooks, active-profile tracking) |
 | `win_grid <layout>` | put the focused window on the grid, mouse onto it |
 | `quit_script [--one]` | quit the frontmost app the way that app needs (all ChatGPT instances by default, or `--one` for just the front one), then put focus in order |
 | `close_window` | close the front window, then put mouse and focus back together on the display you were on (like `quit_script`) — unless the window stayed (a tab) or you already moved the mouse |
