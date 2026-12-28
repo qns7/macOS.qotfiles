@@ -135,6 +135,24 @@ focus_window() {
         # User already switched away via mouse or keyboard (e.g. cmd+tab / alt+tab):
         # skip forcing focus and centring back to this window.
         mouse_idle || return 0
+        # Off-space `yabai -m query --windows` does not return front-to-back
+        # z-order (macOS SkyLight reverts invisible spaces to a static order,
+        # e.g. jumping Firefox from the active window to an older window on the
+        # same space — desk trace 2026-12-28). Now that $space is visible,
+        # re-pick the topmost non-minimized window of this app on $space when
+        # the app has more than one window there.
+        if [[ "$space" =~ ^[0-9]+$ ]]; then
+            local n_on_space top_id
+            n_on_space=$(jq -r --argjson sp "$space" \
+                "$APP_WINDOWS"' | map(select(."has-ax-reference" != false and ."is-minimized" == false and .space == $sp)) | length' \
+                --args "${YABAI_NAMES[@]}" <<< "$ALL" 2>/dev/null)
+            if [[ "${n_on_space:-0}" -gt 1 ]]; then
+                top_id=$(yabai -m query --windows --space "$space" 2>/dev/null | jq -r \
+                    "$APP_WINDOWS"' | map(select(."has-ax-reference" != false and ."is-minimized" == false))
+                     | .[0].id // empty' --args "${YABAI_NAMES[@]}")
+                [[ -n "$top_id" ]] && id="$top_id"
+            fi
+        fi
     fi
 
     yabai -m window --focus "$id" 2>/dev/null

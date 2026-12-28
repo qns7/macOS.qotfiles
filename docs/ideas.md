@@ -6,7 +6,6 @@ of from scratch. When one is done, delete it here and say so in the commit.
 
 ## Small, but needs testing at the desk
 
-- **Cross-space `open_or_focus` occasionally switches away from the last-focused Firefox window** (2026-12-27): when jumping from another space to a multi-window app (especially Firefox), the last-focused window sometimes appears briefly and then switches to another window. Needs a read-only desk trace (yabai focused window, target space `.windows`, and `.optionOnScreenOnly` every ~30 ms while reproducing) before fixing — either yabai's off-space order is stale (candidate fix: `yabai` `window_focused` + `application_front_switched` MRU file `/tmp/window_mru`) or macOS/Firefox switches windows after `yabai -m space --focus`. **Do not** use `CGWindowListCopyWindowInfo([.optionAll])`: on macOS only `.optionOnScreenOnly` returns front-to-back z-order; `.optionAll` returns roughly newest-created / highest-window-ID order and broke Firefox worse (`8572e12`/`606c7b0`, reverted).
 - **`alt + cmd - e` onto an empty space: once, nothing got the focus**
   (desk trace 2026-12-11, review B7: 1 of 11 jumps). The mouse arrived on
   the empty laptop space, but the desktop was never activated — Claude on
