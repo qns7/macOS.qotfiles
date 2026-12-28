@@ -1,0 +1,23 @@
+#!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# on_display_change — lightweight refresh after a display-only change (e.g.
+#                     switching the external monitor to the Xbox and back while
+#                     the RME Babyface Pro stays attached, so custom_wake does
+#                     not run).
+#
+#   1. reload SketchyBar so bar geometry and space items match the new displays
+#   2. quietly restart AltTab in the background (open -g): AltTab can drop
+#      off-space Firefox windows after 2 → 1 → 2 display topology switches
+#
+# Triggered by: tools/display_watcher (--on-display-change, via
+#               launchagents/com.q.display_watcher.plist).
+# ─────────────────────────────────────────────────────────────────────────────
+source "$HOME/.config/lib/common.sh"
+
+stopped() { ! pgrep -qf "/$1\.app/Contents/MacOS/"; }
+
+t 10 sketchybar --reload &>/dev/null
+
+killall AltTab &>/dev/null
+wait_for 5 stopped AltTab || { killall -9 AltTab &>/dev/null; sleep 0.2; }
+t 5 open -g -a "AltTab" &>/dev/null

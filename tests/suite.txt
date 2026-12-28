@@ -245,6 +245,9 @@ bin_scripts/custom_wake single NOT='mouse_follows_focus' NOT='killall coreaudiod
 # coreaudiod hung / not answering: triggers proxy kickstart + killall coreaudiod + killall -9 fallback
 bin_scripts/custom_wake single AUDIO_FAIL=1 EXPECT='^sudo -n killall -9 coreaudiod$'
 bin_scripts/custom_start base EXPECT='^yabai -m query --displays$' EXPECT='^custom_wake[[:space:]]*$' NOT='^sketchybar --reload$'
+# display-only switch (monitor ↔ Xbox while Babyface stays attached): reload SketchyBar and quietly restart AltTab
+bin_scripts/on_display_change base PGREP_RUNNING=AltTab PGREP_STOP_AFTER='killall AltTab' EXPECT='^sketchybar --reload$' EXPECT='^killall AltTab$' EXPECT='^open -g -a AltTab$' NOT='killall -9 AltTab'
+bin_scripts/on_display_change base PGREP_RUNNING=AltTab EXPECT='^sketchybar --reload$' EXPECT='^killall AltTab$' EXPECT='^killall -9 AltTab$' EXPECT='^open -g -a AltTab$'
 bin_scripts/toggle_brightness base BRVAL=0.470000
 bin_scripts/toggle_brightness base BRVAL=0.000000
 bin_scripts/keyboard_backlight base KBVAL=0.37
