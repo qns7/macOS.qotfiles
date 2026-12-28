@@ -5,6 +5,7 @@ tap "felixkratz/formulae", "https://github.com/FelixKratz/homebrew-formulae", tr
 tap "gantoreno/macfetch", trusted: true
 tap "gbevin/tools", trusted: true
 tap "mklement0/ttab", "https://github.com/mklement0/ttab.git", trusted: true
+tap "qorvyx/tap"
 tap "rakalex/mac-brightnessctl", trusted: true
 tap "shinokada/tera", trusted: true
 tap "xykong/tap", trusted: true
@@ -133,6 +134,8 @@ brew "gbevin/tools/receivemidi"
 brew "gbevin/tools/sendmidi"
 # CLI for opening tabs/windows in Terminal, iTerm2, or Gnome Terminal
 brew "mklement0/ttab/ttab"
+# Temporary email from the terminal, with provider fallback and OTP waiting
+brew "qorvyx/tap/tmpmail", trusted: true
 # CLI tool for controlling keyboard backlight brightness on Mac
 brew "rakalex/mac-brightnessctl/mac-brightnessctl"
 # Terminal-based internet radio player
