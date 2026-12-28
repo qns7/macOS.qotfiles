@@ -6,6 +6,16 @@ of from scratch. When one is done, delete it here and say so in the commit.
 
 ## Small, but needs testing at the desk
 
+- **`open_or_focus` with one app's windows on several spaces** (2026-12-28).
+  The desk trace fix only re-picks the top window *within* the target space
+  (off-space yabai order is static; it is right again once the space is
+  visible). If Firefox has windows on space 2 and space 3, which space it
+  goes to is still yabai's first window, not the one used last. Not done:
+  the user keeps one app's windows on one space. If that changes: a
+  `window_focused` yabai signal writing an MRU list (`/tmp/window_mru`) and
+  `open_or_focus` picking from it. **Do not** use
+  `CGWindowListCopyWindowInfo([.optionAll])` for this (not z-order;
+  `8572e12`/`606c7b0`, reverted).
 - **`alt + cmd - e` onto an empty space: once, nothing got the focus**
   (desk trace 2026-12-11, review B7: 1 of 11 jumps). The mouse arrived on
   the empty laptop space, but the desktop was never activated — Claude on
