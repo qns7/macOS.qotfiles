@@ -474,7 +474,7 @@
                                         "optional": ["left_option"]
                                     }
                                 },
-                                "to": [{ "shell_command": "[ -x \"$HOME/bin/mouse_guard\" ] && exec \"$HOME/bin/mouse_guard\" center --force || exec \"$HOME/bin/cliclick_focus\" --force" }],
+                                "to": [{ "shell_command": "\"$HOME/bin/mouse_guard\" center --force 2>/dev/null || \"$HOME/bin/cliclick_focus\" --force" }],
                                 "type": "basic"
                             },
                             {
