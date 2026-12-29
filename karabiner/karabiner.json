@@ -471,7 +471,7 @@
                                     "key_code": "n",
                                     "modifiers": {
                                         "mandatory": ["right_command"],
-                                        "optional": ["left_option"]
+                                        "optional": ["left_option", "caps_lock"]
                                     }
                                 },
                                 "to": [{ "shell_command": "\"$HOME/bin/mouse_guard\" center --force 2>/dev/null || \"$HOME/bin/cliclick_focus\" --force" }],

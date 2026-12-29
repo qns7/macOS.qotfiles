@@ -316,6 +316,10 @@ func yabaiSocketQuery(_ args: [String], timeoutMs: Int = 500) -> YabaiSocketResu
     guard fd >= 0 else { return .transportError }
     defer { close(fd) }
 
+    var noSigPipe: Int32 = 1
+    _ = withUnsafePointer(to: &noSigPipe) { ptr in
+        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, ptr, socklen_t(MemoryLayout<Int32>.size))
+    }
     var tv = timeval(tv_sec: timeoutMs / 1000, tv_usec: __darwin_suseconds_t((timeoutMs % 1000) * 1000))
     _ = withUnsafePointer(to: &tv) { ptr in
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, ptr, socklen_t(MemoryLayout<timeval>.size))
@@ -337,9 +341,13 @@ func yabaiSocketQuery(_ args: [String], timeoutMs: Int = 500) -> YabaiSocketResu
     }
 
     let addrLen = socklen_t(MemoryLayout<sockaddr_un>.size)
-    let connected = withUnsafePointer(to: &addr) { ptr in
+    let connected: Int32 = withUnsafePointer(to: &addr) { ptr in
         ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
-            connect(fd, sa, addrLen)
+            var rc: Int32
+            repeat {
+                rc = connect(fd, sa, addrLen)
+            } while rc != 0 && errno == EINTR
+            return rc
         }
     }
     guard connected == 0 else { return .transportError }
@@ -360,7 +368,11 @@ func yabaiSocketQuery(_ args: [String], timeoutMs: Int = 500) -> YabaiSocketResu
         var total = 0
         while total < msg.count {
             let n = send(fd, base.advanced(by: total), msg.count - total, 0)
-            if n <= 0 { return false }
+            if n < 0 {
+                if errno == EINTR { continue }
+                return false
+            }
+            if n == 0 { return false }
             total += n
         }
         return true
@@ -376,6 +388,8 @@ func yabaiSocketQuery(_ args: [String], timeoutMs: Int = 500) -> YabaiSocketResu
             response.append(buf, count: n)
         } else if n == 0 {
             break
+        } else if errno == EINTR {
+            continue
         } else {
             return .transportError
         }
