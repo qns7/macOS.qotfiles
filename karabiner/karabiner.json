@@ -321,7 +321,7 @@
                         "description": "Right cmd + keys → mouse (replaces Mouseless free mode)",
                         "description_notes": [
                             "- rcmd + U/O/I/K/J/L: scroll left / right / up / down / up fast / down fast",
-                            "- rcmd + M / , / .: left / middle / right click · rcmd + N: cliclick_focus",
+                            "- rcmd + M / , / .: left / middle / right click · rcmd + N: centre cursor on focused window (works with left alt speed boost)",
                             "- rcmd + ö / - / ä / #: move cursor up / down / left / right (+ left alt = 3.7× momentary speed boost; must stay above ctrl + I/J/K/L)"
                         ],
                         "manipulators": [
@@ -471,10 +471,10 @@
                                     "key_code": "n",
                                     "modifiers": {
                                         "mandatory": ["right_command"],
-                                        "optional": []
+                                        "optional": ["left_option"]
                                     }
                                 },
-                                "to": [{ "shell_command": "$HOME/bin/cliclick_focus --force" }],
+                                "to": [{ "shell_command": "[ -x \"$HOME/bin/mouse_guard\" ] && exec \"$HOME/bin/mouse_guard\" center --force || exec \"$HOME/bin/cliclick_focus\" --force" }],
                                 "type": "basic"
                             },
                             {

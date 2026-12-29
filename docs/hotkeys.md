@@ -186,7 +186,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `ctrl + shift + cmd - h` | in ChatGPT | `~/bin/chatgpt_handover` |
 | `ctrl + shift + cmd - h` | elsewhere | *passes through* |
 | `ctrl - 0x29` |  | *blocked* |
-| `ctrl - 0x32` |  | `~/bin/cliclick_focus --force` |
+| `ctrl - 0x32` |  | centre cursor on focused window |
 | `ctrl + cmd - 0x32` |  | screenshot options (skhdrc) |
 | `ctrl + alt - 0x32` |  | *blocked* |
 | `ctrl + alt + cmd - 0x32` |  | *blocked* |
@@ -301,7 +301,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
    - works with left shift, right shift, or Q1 P3 held (optional: [] keeps hyper + button3 untouched)
 7. Right cmd + keys → mouse (replaces Mouseless free mode)
    - rcmd + U/O/I/K/J/L: scroll left / right / up / down / up fast / down fast
-   - rcmd + M / , / .: left / middle / right click · rcmd + N: cliclick_focus
+   - rcmd + M / , / .: left / middle / right click · rcmd + N: centre cursor on focused window (works with left alt speed boost)
    - rcmd + ö / - / ä / #: move cursor up / down / left / right (+ left alt = 3.7× momentary speed boost; must stay above ctrl + I/J/K/L)
 8. ctrl + I/J/K/L → arrow keys
    - left_control + I/J/K/L → ↑ / ← / ↓ / → (optional: any — works with shift, alt, cmd)
