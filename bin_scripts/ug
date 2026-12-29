@@ -65,8 +65,10 @@ fi
 # ── snapshots: files that live outside the repo ─────────────────────────────
 spin "Snapshotting"
 
-# Mouseless is sandboxed and only reads its config from its own container.
-MOUSELESS_CONFIG="$HOME/Library/Containers/net.sonuscape.mouseless/Data/.mouseless/configs/config.yaml"
+# Mouseless 1.1+ stores its config in Application Support (earlier sandboxed
+# previews used the container path — keep it as a fallback).
+MOUSELESS_CONFIG="$HOME/Library/Application Support/Mouseless/configs/config.yaml"
+[[ -f "$MOUSELESS_CONFIG" ]] || MOUSELESS_CONFIG="$HOME/Library/Containers/net.sonuscape.mouseless/Data/.mouseless/configs/config.yaml"
 [[ -f "$MOUSELESS_CONFIG" ]] && cp -p "$MOUSELESS_CONFIG" mouseless_gh-backup/config.yaml
 
 # launchd wants real files in ~/Library/LaunchAgents, so these are copies.
