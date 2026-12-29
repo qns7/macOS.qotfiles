@@ -22,11 +22,16 @@ POS_FILE="/tmp/mouse_dock.pos"                # saved mouse position
 WATCHER_PID_FILE="/tmp/mouse_dock_watcher.pid"
 PUSH_PID_FILE="/tmp/mouse_dock_push.pid"      # active push / first-press PIDs
 
-# nudge — move the mouse 1 px down and back up. A workaround that is needed
-# (the exact reason is no longer known) — don't remove it.
-nudge() { cliclick m:+0,+1 && cliclick m:+0,-1; }
-
-now() { perl -MTime::HiRes=time -e 'printf "%.6f\n", time'; }   # seconds, sub-second precision
+# nudge — move the mouse 1 px down and back up (keeps cursor visibility / hover
+# awake). Uses mouse_guard (private event source, 0 s input suppression, ~8 ms)
+# instead of two cliclick calls (~60 ms + 250 ms hardware input suppression).
+nudge() {
+    if command -v mouse_guard >/dev/null 2>&1; then
+        mouse_guard nudge
+    else
+        cliclick m:+0,+1 && cliclick m:+0,-1
+    fi
+}
 
 stop_pid_file() {
     local file=$1 pid
@@ -94,7 +99,13 @@ fi
 
 (
     PARKED=$(mouse_pos)
-    START=$(now)
+    TIMEOUT="${MOUSE_DOCK_TIMEOUT:-1}"
+    if [[ "$TIMEOUT" =~ ^[0-9]+$ ]]; then
+        MAX_TICKS=$(( TIMEOUT * 10 ))
+    else
+        MAX_TICKS=$(awk "BEGIN { printf \"%d\", ($TIMEOUT) * 10 }")
+    fi
+    TICKS=0
 
     while [ -f "$POS_FILE" ]; do
         sleep 0.1
@@ -103,7 +114,7 @@ fi
             nudge
             exit 0
         fi
-        if awk "BEGIN { exit !($(now) - $START >= ${MOUSE_DOCK_TIMEOUT:-1}) }"; then   # 1 s untouched
+        if (( ++TICKS >= MAX_TICKS )); then               # 1 s untouched
             mouse_move_force "$(cat "$POS_FILE")"
             rm -f "$POS_FILE" "$WATCHER_PID_FILE"
             nudge

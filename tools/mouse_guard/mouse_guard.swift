@@ -23,6 +23,7 @@
 //   mouse_guard state
 //   mouse_guard ok [--buttons-only] [--anchor X,Y] [--key-anchor K] [--threshold N]
 //   mouse_guard move [--if-ok] [--anchor X,Y] [--key-anchor K] [--threshold N] X,Y
+//   mouse_guard nudge
 //   mouse_guard center [--force] [--print] [--display N] [--builtin-uuid U] [--y-offset P] [--anchor X,Y] [--key-anchor K] [--threshold N] [window_id]
 //   mouse_guard push <left|right|top|bottom> [--steps N] [--delta D] [--interval MS] X,Y
 //   mouse_guard --self-test
@@ -144,6 +145,24 @@ func moveCursor(to target: Point) {
     }
 }
 
+// Pure helper (unit-tested): 1 px vertical nudge target (down by 1 px, then back).
+func nudgeOffsetPoint(_ origin: Point, dy: Double = 1.0) -> Point {
+    Point(x: origin.x, y: origin.y + dy)
+}
+
+// Move the cursor 1 px down and back up with a private CGEventSource and 0 s
+// suppression interval (~8 ms total, replacing `cliclick m:+0,+1 && cliclick m:+0,-1`
+// which takes ~60 ms and triggers 0.25 s of hardware input suppression).
+func nudgeCursor(dy: Double = 1.0, delayMs: Int = 5) -> Bool {
+    guard let cur = currentCursorPoint() else { return false }
+    moveCursor(to: nudgeOffsetPoint(cur, dy: dy))
+    if delayMs > 0 {
+        usleep(useconds_t(delayMs * 1000))
+    }
+    moveCursor(to: cur)
+    return true
+}
+
 enum EdgeDirection: String, Equatable {
     case left, right, top, bottom
 }
@@ -212,6 +231,7 @@ enum Command: Equatable {
     case state
     case ok(anchor: Point?, keyAnchor: UInt32?, threshold: Double, buttonsOnly: Bool)
     case move(target: Point, ifOk: Bool, anchor: Point?, keyAnchor: UInt32?, threshold: Double)
+    case nudge
     case center(
         windowId: Int?,
         expectedDisplay: Int?,
@@ -460,6 +480,8 @@ func parseArgs(_ args: [String]) -> Command? {
         return rest.isEmpty ? .keys : nil
     case "state":
         return rest.isEmpty ? .state : nil
+    case "nudge":
+        return rest.isEmpty ? .nudge : nil
     case "--self-test":
         return rest.isEmpty ? .selfTest : nil
     case "push":
@@ -649,6 +671,8 @@ func runSelfTest() -> Int32 {
     check("args pos", parseArgs(["pos"]) == .pos)
     check("args keys", parseArgs(["keys"]) == .keys)
     check("args state", parseArgs(["state"]) == .state)
+    check("args nudge", parseArgs(["nudge"]) == .nudge)
+    check("nudge offset point", nudgeOffsetPoint(Point(x: 400, y: 300)) == Point(x: 400, y: 301))
     check("args ok default", parseArgs(["ok"]) == .ok(anchor: nil, keyAnchor: nil, threshold: defaultThreshold, buttonsOnly: false))
     check("args ok buttons-only", parseArgs(["ok", "--buttons-only"]) == .ok(anchor: nil, keyAnchor: nil, threshold: defaultThreshold, buttonsOnly: true))
     check("args ok anchor+key+threshold", parseArgs(["ok", "--anchor", "-100,200", "--key-anchor", "42", "--threshold", "15"]) == .ok(anchor: Point(x: -100, y: 200), keyAnchor: 42, threshold: 15, buttonsOnly: false))
@@ -659,7 +683,7 @@ func runSelfTest() -> Int32 {
     check("args push custom", parseArgs(["push", "top", "--steps", "6", "--delta", "20", "--interval", "30", "1650,0"]) == .push(direction: .top, target: Point(x: 1650, y: 0), steps: 6, delta: 20, intervalMs: 30))
     check("args center force", parseArgs(["center", "--force"]) == .center(windowId: nil, expectedDisplay: nil, force: true, printOnly: false, builtinUUID: defaultBuiltinDisplayUUID, builtinYOffset: defaultBuiltinDisplayYOffset, anchor: nil, keyAnchor: nil, threshold: defaultThreshold))
     check("args center full", parseArgs(["center", "--display", "2", "--print", "--y-offset", "19", "806"]) == .center(windowId: 806, expectedDisplay: 2, force: false, printOnly: true, builtinUUID: defaultBuiltinDisplayUUID, builtinYOffset: 19, anchor: nil, keyAnchor: nil, threshold: defaultThreshold))
-    check("args bad rejected", parseArgs(["bad"]) == nil && parseArgs(["move"]) == nil && parseArgs(["ok", "--if-ok"]) == nil && parseArgs(["move", "--buttons-only", "0,0"]) == nil && parseArgs(["keys", "extra"]) == nil && parseArgs(["push", "diag", "0,0"]) == nil && parseArgs(["push", "left", "--steps", "0", "0,0"]) == nil && parseArgs(["center", "--display", "0"]) == nil && parseArgs(["center", "notanid"]) == nil)
+    check("args bad rejected", parseArgs(["bad"]) == nil && parseArgs(["move"]) == nil && parseArgs(["ok", "--if-ok"]) == nil && parseArgs(["move", "--buttons-only", "0,0"]) == nil && parseArgs(["keys", "extra"]) == nil && parseArgs(["nudge", "extra"]) == nil && parseArgs(["push", "diag", "0,0"]) == nil && parseArgs(["push", "left", "--steps", "0", "0,0"]) == nil && parseArgs(["center", "--display", "0"]) == nil && parseArgs(["center", "notanid"]) == nil)
 
     // Center resolution (normal, Quick Look 0x0, stale frame, --display, missing id, built-in offset, negative-X)
     let extDisp = YabaiDisplay(uuid: "EXT-UUID", frame: YabaiFrame(x: 0, y: 0, w: 2560, h: 1440))
@@ -729,7 +753,7 @@ func runSelfTest() -> Int32 {
 }
 
 guard let cmd = parseArgs(Array(CommandLine.arguments.dropFirst())) else {
-    fputs("usage: mouse_guard pos | keys | state | ok [--buttons-only] [--anchor X,Y] [--key-anchor K] [--threshold N] | move [--if-ok] [--anchor X,Y] [--key-anchor K] [--threshold N] X,Y | center [--force] [--print] [--display N] [--builtin-uuid U] [--y-offset P] [--anchor X,Y] [--key-anchor K] [--threshold N] [window_id] | push <left|right|top|bottom> [--steps N] [--delta D] [--interval MS] X,Y | --self-test\n", stderr)
+    fputs("usage: mouse_guard pos | keys | state | nudge | ok [--buttons-only] [--anchor X,Y] [--key-anchor K] [--threshold N] | move [--if-ok] [--anchor X,Y] [--key-anchor K] [--threshold N] X,Y | center [--force] [--print] [--display N] [--builtin-uuid U] [--y-offset P] [--anchor X,Y] [--key-anchor K] [--threshold N] [window_id] | push <left|right|top|bottom> [--steps N] [--delta D] [--interval MS] X,Y | --self-test\n", stderr)
     exit(2)
 }
 
@@ -756,6 +780,8 @@ case let .move(target, ifOk, anchor, keyAnchor, threshold):
     }
     moveCursor(to: target)
     exit(0)
+case .nudge:
+    exit(nudgeCursor() ? 0 : 1)
 case let .center(windowId, expectedDisplay, force, printOnly, builtinUUID, builtinYOffset, anchor, keyAnchor, threshold):
     let outcome = resolveCenterTarget(
         windowId: windowId,

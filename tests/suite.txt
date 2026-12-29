@@ -253,10 +253,10 @@ bin_scripts/toggle_brightness base BRVAL=0.000000
 bin_scripts/keyboard_backlight base KBVAL=0.37
 bin_scripts/yabaitoggle base ARGS=fakecfg FAKEVAL=0.0000 EXPECT='^mouse_guard push top --steps 5 --delta 15 --interval 40 2411,0$'
 bin_scripts/yabaitoggle base ARGS=fakecfg FAKEVAL=1.0000 NOT='^mouse_guard push '
-# mouse_dock: global sustained edge push (steps=6) everywhere; early user takeover skips auto-return
-bin_scripts/mouse_dock base MOUSE_DOCK_TIMEOUT=0 EXPECT='^mouse_guard push left --steps 6 --delta 20 --interval 40 0,720$' EXPECT='^mouse_guard move 1280,720$'
-bin_scripts/mouse_dock fsfocused MOUSE_DOCK_TIMEOUT=0 EXPECT='^mouse_guard push left --steps 6 --delta 20 --interval 40 0,720$' EXPECT='^mouse_guard move 1280,720$'
-bin_scripts/mouse_dock base MOUSE_DOCK_TIMEOUT=0 MOUSE_PUSH_ABORT=30,500 EXPECT='^mouse_guard push left --steps 6 --delta 20 --interval 40 0,720$' EXPECT='^mouse_guard push aborted$' EXPECT='^mouse at 30,500$' NOT='^mouse_guard move 1280,720$'
+# mouse_dock: global sustained edge push (steps=6) everywhere; mouse_guard nudge (no cliclick input suppression); early user takeover skips auto-return
+bin_scripts/mouse_dock base MOUSE_DOCK_TIMEOUT=0 EXPECT='^mouse_guard push left --steps 6 --delta 20 --interval 40 0,720$' EXPECT='^mouse_guard move 1280,720$' EXPECT='^mouse_guard nudge$' NOT='^cliclick '
+bin_scripts/mouse_dock fsfocused MOUSE_DOCK_TIMEOUT=0 EXPECT='^mouse_guard push left --steps 6 --delta 20 --interval 40 0,720$' EXPECT='^mouse_guard move 1280,720$' EXPECT='^mouse_guard nudge$' NOT='^cliclick '
+bin_scripts/mouse_dock base MOUSE_DOCK_TIMEOUT=0 MOUSE_PUSH_ABORT=30,500 EXPECT='^mouse_guard push left --steps 6 --delta 20 --interval 40 0,720$' EXPECT='^mouse_guard push aborted$' EXPECT='^mouse at 30,500$' EXPECT='^mouse_guard nudge$' NOT='^mouse_guard move 1280,720$' NOT='^cliclick '
 bin_scripts/keylight base ARGS=toggle
 bin_scripts/keylight base ARGS=prompt EXPECT='reveal hotkey window hw' EXPECT='create hotkey window with profile "zsh_iTerm2"' EXPECT='write text "keylight set"' EXPECT='create tab with default profile command' NOT='without newline' NOT='skhd'
 bin_scripts/type_char base ARGS=² EXPECT='org\.nspasteboard\.TransientType' EXPECT='de\.petermaurer\.TransientPasteboardType' EXPECT='skhd", "-k", "cmd - v'

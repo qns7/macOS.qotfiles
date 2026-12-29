@@ -68,6 +68,10 @@ case "$sub" in
         echo "$(mouse_pos) $(key_count_now)"
         exit 0
         ;;
+    nudge)
+        echo "mouse_guard nudge" >> "$LOG"
+        exit 0
+        ;;
     push)
         dir=${1:-}
         shift || true
