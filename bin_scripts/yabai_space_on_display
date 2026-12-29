@@ -23,20 +23,14 @@ if [ -f /tmp/mission_control.open ]; then     # set by a yabai signal (yabairc)
     exit 0
 fi
 
-CURRENT_SPACE=$(yabai -m query --spaces --space | jq '.index')
-CURRENT_DISPLAY=$(yabai -m query --displays --display | jq '.index')
-SPACES=$(yabai -m query --spaces --display "$CURRENT_DISPLAY")
-ALL=$(echo "$SPACES" | jq ".[].index")
-
-# shellcheck disable=SC2086  # word splitting of the index lists is intended
-if [ "$1" = next ]; then
-    # first space after the current one, else wrap to the first
-    HIGHER=$(echo "$SPACES" | jq ".[] | select(.index > $CURRENT_SPACE) | .index")
-    if [ -n "$HIGHER" ]; then set -- $HIGHER; else set -- $ALL; fi
-    yabai -m space --focus "$1"
-else
-    # last space before the current one, else wrap to the last
-    LOWER=$(echo "$SPACES" | jq ".[] | select(.index < $CURRENT_SPACE) | .index")
-    if [ -n "$LOWER" ]; then set -- $LOWER; else set -- $ALL; fi
-    yabai -m space --focus "${@: -1}"
-fi
+TARGET=$(yabai -m query --spaces 2>/dev/null | jq -r --arg dir "$1" '
+    ([.[] | select(."has-focus")] | first) as $cur |
+    if $cur == null then empty else
+        ([.[] | select(.display == $cur.display) | .index] | sort) as $all |
+        if $dir == "next" then
+            ([$all[] | select(. > $cur.index)] | first) // $all[0]
+        else
+            ([$all[] | select(. < $cur.index)] | last) // $all[-1]
+        end
+    end')
+[[ -n "$TARGET" ]] && yabai -m space --focus "$TARGET"
