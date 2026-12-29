@@ -30,7 +30,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `cmd - f` | elsewhere | *passes through* |
 | `alt + cmd - down` | in Finder | `osascript ~/bin/open_in_new_window.applescript` |
 | `alt + cmd - down` | elsewhere | *passes through* |
-| `alt + cmd - 0x0A` |  | `cliclick m:+0,+1 && cliclick m:+0,-1 && ~/bin/cliclick_focus && skh…` |
+| `alt + cmd - 0x0A` |  | App Exposé |
 | `alt + cmd - 0x14` |  | Mission Control |
 | `alt + cmd - tab` |  | next window |
 | `fn + alt - tab` |  | `skhd -k "hyper - tab"; sleep 0.07; win_grid fill; sketchybar --trig…` |
