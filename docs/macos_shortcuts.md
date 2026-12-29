@@ -79,7 +79,7 @@ Saved in `macos/symbolichotkeys.plist`: **109 entries** total (**11 enabled**,
 | `159` | Keyboard | Show contextual menu | `ctrl - return` | `ctrl - return` | **Active stock** (kept) |
 | `184` | Screenshots | Screenshot & recording options | `shift + cmd - 5` | `hyper - <` | `skhd/ctrl_hotkeys` (`ctrl + cmd - <`) |
 | `190` | Mission Control | Quick Note | `fn - q` | `hyper - n` | `skhd/ctrl_hotkeys` (`ctrl + shift - q`) |
-| `238` | Windows | Center window (macOS tiling) | `fn + ctrl - c` | `fn + ctrl - c` | `skhd/window_space_…` (`ctrl - down`, `ctrl + alt - down`, `fn - k`, `fn + alt - k`), DeepL, Strobe Tuner, Logi Tune |
+| `238` | Windows | Center window (macOS tiling) | `fn + ctrl - c` | `fn + ctrl - c` | `skhd/window_space_…` (`ctrl - down`, `ctrl + alt - down`, `fn - k`, `fn + alt - k`), Strobe Tuner, Logi Tune |
 
 ### 2b. Disabled in `macos/symbolichotkeys.plist` (98 entries, all `enabled = false`)
 

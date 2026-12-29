@@ -854,7 +854,7 @@ it does and who calls it.
 | `mouse_dock` | show the Dock by moving the mouse to it, then bring the mouse back |
 | `mouse_display` | print the index of the display the mouse is on |
 | `quicklook_mouse` | mouse to the centre while Finder's Quick Look is open, back when it closes (yabai signal) |
-| `place_on_mouse_display` | a freshly started app opens on the display with the mouse — maximised if it came up on the other one; `SoundID Reference`, `TotalMix FX`, `Notes` and `foobar2000` always open on the built-in display (`TotalMix FX` at 1178×770, centred), focused with the mouse following (yabai signal) |
+| `place_on_mouse_display` | a freshly started app opens on the display with the mouse — maximised if it came up on the other one (`DeepL` at 1737×1073, centred); `SoundID Reference`, `TotalMix FX`, `Notes` and `foobar2000` always open on the built-in display (`TotalMix FX` at 1178×770, centred), focused with the mouse following (yabai signal) |
 | `show_desktop` | macOS' "Show Desktop", then put focus back in order |
 | `open_folder <path \| --trash>` | open a folder (or the combined Trash) in a new Finder window on the left half, mouse on it |
 | `open_in_new_window.applescript` | open every folder selected in Finder in its own new window |
@@ -872,6 +872,7 @@ it does and who calls it.
 | `macos_background_noise` | start / stop a rain recording as background noise |
 | `yt-clip.sh` | download the clipboard URL with yt-dlp in a self-closing iTerm window |
 | `qdl`, `update_qobuz_env` | Qobuz command-line tool and the refresh of its settings |
+| `deepl_start` | focus DeepL if running, or cold-start it at 1737×1073 centred on the mouse's display (via `place_on_mouse_display` + `center_on_display` fallback) and reload once ready |
 | `thunderbird_start` | open Thunderbird on a fresh space of the mouse's display, or jump to it |
 | `threema_start` | open Threema, or focus it |
 | `quit_all_apps.applescript` | quit every app with a window, Finder and Keysmith stay (`qaa`) |

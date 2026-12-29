@@ -34,6 +34,7 @@ DESKLIGHT_APP_ID=com.q.DeskLight                                # our Key Light 
 # same process name as macOS's own Control Center, so always match by path.
 ELGATO_APP_ID=com.corsair.ControlCenter
 ELGATO_APP_EXE="/Applications/ControlCenter.app/Contents/MacOS/ControlCenter"
+DEEPL_APP_PATH="$HOME/Applications/DeepL.app"
 
 # ── ChatGPT multi-profile (bin_scripts/chatgpt_switch, quit_script) ──────────
 CHATGPT_APP_ID="com.openai.codex"
@@ -128,6 +129,37 @@ wait_for() {
 
 # app_running <process name> — exact process-name match.
 app_running() { pgrep -xq "$1"; }
+
+# still_focused_app <app> — exit 0 if <app> is still the frontmost focused
+# window (matching both yabai and macOS's real frontmost app via lsappinfo)
+# and no mouse button is currently held down.
+still_focused_app() {
+    local want="${1:-}" want_norm yabai_app asn front_name
+    [[ -n "$want" ]] || return 1
+
+    # Never resize, centre, or send keys while the user is clicking or dragging.
+    if command -v mouse_guard >/dev/null 2>&1; then
+        mouse_guard ok --buttons-only || return 1
+    fi
+
+    want_norm=$(tr '[:upper:]' '[:lower:]' <<<"${want#$'\xe2\x80\x8e'}")
+
+    # Check yabai's focused window first.
+    yabai_app=$(yabai -m query --windows --window 2>/dev/null | jq -r '.app // empty')
+    [[ -n "$yabai_app" && "$(tr '[:upper:]' '[:lower:]' <<<"${yabai_app#$'\xe2\x80\x8e'}")" == "$want_norm" ]] || return 1
+
+    # Cross-check macOS's real frontmost app (catches apps yabai can't track
+    # focus for, such as has-ax-reference: false windows or Logi Tune).
+    asn=$(lsappinfo front 2>/dev/null)
+    if [[ -n "$asn" ]]; then
+        front_name=$(lsappinfo info -only name "$asn" 2>/dev/null | sed -n 's/.*"LSDisplayName"="\([^"]*\)".*/\1/p')
+        if [[ -n "$front_name" && "$(tr '[:upper:]' '[:lower:]' <<<"${front_name#$'\xe2\x80\x8e'}")" != "$want_norm" ]]; then
+            return 1
+        fi
+    fi
+
+    return 0
+}
 
 # ── displays, spaces, cursor ─────────────────────────────────────────────────
 
@@ -300,9 +332,12 @@ maximise_on_display() {
 # centred on their display; nothing for all others (they get maximised).
 #   TotalMix FX main window: 1178×770, its size on 2026-12-10 (the settings
 #   and other small windows are left alone).
+#   DeepL (Safari web app): 1737×1073, centred on whichever display the mouse
+#   is on (also kept at that size when moved between displays).
 fixed_size() {
     case "$1|$2" in
         "TotalMix FX|RME TotalMix FX"*) echo "1178 770" ;;
+        "DeepL|"*)                      echo "1737 1073" ;;
     esac
 }
 
@@ -364,26 +399,47 @@ window_fully_on_display() {
           and $f.x + $f.w <= $s.x + $s.w + 1 and $f.y + $f.h <= $s.y + $s.h + 1' >/dev/null
 }
 
+# window_at_frame <window id> <x> <y> <w> <h> — yabai reports the window's
+# frame within 4 px of that position and size (macOS rounds Retina frames by
+# 1–2 px). Keeps center_on_display from stopping early when the window was
+# already on that display (where window_on_display is true immediately) and
+# its first --resize was clamped by the screen edge before --move ran.
+window_at_frame() {
+    yabai -m query --windows --window "$1" 2>/dev/null \
+        | jq -e --argjson x "$2" --argjson y "$3" --argjson w "$4" --argjson h "$5" '
+            .frame | (.x - $x) >= -4 and (.x - $x) <= 4
+                 and (.y - $y) >= -4 and (.y - $y) <= 4
+                 and (.w - $w) >= -4 and (.w - $w) <= 4
+                 and (.h - $h) >= -4 and (.h - $h) <= 4' >/dev/null
+}
+
 # center_on_display <window id> <display index> <w> <h> — give the window that
-# size and put it in the middle of the display, where macOS's own "Centre"
-# (ctrl + alt - down) puts it: on the external display the whole frame, on the
-# built-in one the part below the notch strip (shifted down by
-# BUILTIN_DISPLAY_Y_OFFSET, like display_center). Repeated (up to 3 times)
-# until yabai reports the window there.
+# size (clamped to the display's usable bounds) and put it in the middle of the
+# display, where macOS's own "Centre" (ctrl + alt - down) puts it: on the
+# external display the whole frame, on the built-in one the part below the
+# notch strip (shifted down by BUILTIN_DISPLAY_Y_OFFSET, like display_center).
+# Repeated (up to 3 times) until yabai reports the window on that display and
+# at that frame (within 4 px).
 center_on_display() {
-    local x y _
-    read -r x y < <(yabai -m query --displays --display "$2" 2>/dev/null \
+    local x y tw th i
+    read -r x y tw th < <(yabai -m query --displays --display "$2" 2>/dev/null \
         | jq -r --argjson w "$3" --argjson h "$4" \
             --arg builtin "$BUILTIN_DISPLAY_UUID" --argjson offset "$BUILTIN_DISPLAY_Y_OFFSET" '
             (if .uuid == $builtin then $offset else 0 end) as $dy
-            | .frame | "\((.x + (.w - $w) / 2) | floor) \((.y + (.h - $h) / 2 + $dy) | floor)"')
-    [[ -n "$x" && -n "$y" ]] || return 1
-    for _ in 1 2 3; do
-        yabai -m window "$1" --resize "abs:$3:$4" 2>/dev/null
+            | .frame
+            | (if $w < .w then $w else .w end) as $tw
+            | (if $h < (.h - 2 * $dy) then $h else (.h - 2 * $dy) end) as $th
+            | "\((.x + (.w - $tw) / 2) | floor) \((.y + (.h - $th) / 2 + $dy) | floor) \($tw | floor) \($th | floor)"')
+    [[ -n "$x" && -n "$y" && -n "$tw" && -n "$th" ]] || return 1
+    for i in 1 2 3; do
+        yabai -m window "$1" --resize "abs:$tw:$th" 2>/dev/null
         yabai -m window "$1" --move "abs:$x:$y" 2>/dev/null
-        poll 10 0.05 window_on_display "$1" "$2" && return 0
+        if poll 10 0.05 window_on_display "$1" "$2"; then
+            window_at_frame "$1" "$x" "$y" "$tw" "$th" && return 0
+            (( i < 3 )) && sleep 0.05
+        fi
     done
-    return 1
+    window_on_display "$1" "$2"
 }
 
 # place_on_display <window id> <display index> — after a window was sent to

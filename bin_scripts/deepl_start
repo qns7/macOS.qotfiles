@@ -1,0 +1,95 @@
+#!/bin/bash
+# ─────────────────────────────────────────────────────────────────────────────
+# deepl_start — open or focus the DeepL Safari web app; on a cold start,
+#               ensure it lands at 1737×1073 centred on the mouse's display
+#               and reload the page once ready.
+#
+# Sizing and centring on cold start (and when moving displays) are handled
+# natively by place_on_mouse_display via lib/common.sh's fixed_size() +
+# center_on_display() — no abs:0:0 jump, no synthetic "fn + ctrl - c", and no
+# blind 0.73 s race against still_focused. If yabai's window_created signal
+# ever misses, this script falls back to center_on_display itself before
+# reloading.
+#
+# Bound to: ctrl + alt - d  (skhd/ctrl_hotkeys)
+# ─────────────────────────────────────────────────────────────────────────────
+source "$HOME/.config/lib/common.sh"
+
+# Already running: just focus it (don't resize a tiled layout or reload text).
+if pgrep -f "$DEEPL_APP_PATH" >/dev/null 2>&1; then
+    open_or_focus "$DEEPL_APP_PATH"
+    exit $?
+fi
+
+mouse_anchor
+KEY_START="${KEY_ANCHOR:-}"
+START_DISPLAY=$(yabai -m query --displays --display mouse 2>/dev/null | jq -r '.index // empty')
+
+# User pressed a new key (e.g. switched apps) since ctrl + alt - d?
+user_pressed_key() {
+    [[ -n "$KEY_START" && "$(key_count)" != "$KEY_START" ]]
+}
+
+# Standard DeepL window ID once the Safari Web App has created its window.
+deepl_window_id() {
+    yabai -m query --windows 2>/dev/null \
+        | jq -r '[.[] | select(.app == "DeepL" and .subrole == "AXStandardWindow" and ."has-ax-reference" != false)][0].id // empty'
+}
+
+open_or_focus "$DEEPL_APP_PATH" || exit $?
+
+# Wait up to 5 s for DeepL's first window (replacing the old fixed sleep 0.73
+# that raced against place_on_mouse_display's busy lock + still_focused).
+ID=""
+for ((i = 0; i < 50; i++)); do
+    user_pressed_key && exit 0
+    ID=$(deepl_window_id)
+    [[ -n "$ID" ]] && break
+    sleep 0.1
+done
+[[ -n "$ID" ]] || exit 0
+
+STATE_DIR="/tmp/place_on_mouse_display"
+BUSY="$STATE_DIR/busy.$ID"
+HANDLED="$STATE_DIR/handled.$ID"
+
+# Give yabai's window_created signal (place_on_mouse_display) a moment to claim
+# the window, then wait for it to finish sizing, centring, and focusing.
+for _ in 1 2 3 4 5 6; do
+    [[ -e "$BUSY" || -e "$HANDLED" ]] && break
+    sleep 0.05
+done
+for ((i = 0; i < 60; i++)); do
+    [[ -e "$BUSY" ]] || break
+    sleep 0.05
+done
+
+# Fallback if place_on_mouse_display didn't handle this window (e.g. yabai
+# missed the window_created signal): centre and focus it ourselves using the
+# exact same helper.
+if [[ ! -e "$HANDLED" ]]; then
+    user_pressed_key && exit 0
+    if ! command -v mouse_guard >/dev/null 2>&1 || mouse_guard ok --buttons-only; then
+        TARGET="$START_DISPLAY"
+        [[ -n "$TARGET" ]] || TARGET=$(yabai -m query --windows --window "$ID" 2>/dev/null | jq -r '.display // empty')
+        if [[ -n "$TARGET" ]]; then
+            if ! window_on_display "$ID" "$TARGET"; then
+                yabai -m window "$ID" --display "$TARGET" 2>/dev/null
+                sleep 0.1
+            fi
+            read -r W H < <(fixed_size "DeepL" "")
+            [[ -n "$W" && -n "$H" ]] && center_on_display "$ID" "$TARGET" "$W" "$H"
+            if mouse_idle; then
+                yabai -m window --focus "$ID" 2>/dev/null
+                cliclick_focus --display "$TARGET" "$ID"
+            fi
+        fi
+    fi
+fi
+
+# Give the Web App view a beat to settle, then reload — only if DeepL is still
+# frontmost, no mouse button is held, and no new key was pressed.
+sleep 0.37
+user_pressed_key && exit 0
+still_focused_app DeepL && skhd -k "cmd - r"
+exit 0

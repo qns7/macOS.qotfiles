@@ -312,3 +312,16 @@ bin_scripts/toggle_totalmix totalmix EXPECT='^yabai -m window 900 --lower$' EXPE
 bin_scripts/toggle_totalmix totalmix YABAI_FAIL='--lower' EXPECT='^yabai -m window --focus 946$' EXPECT='^yabai -m window --focus 806$' EXPECT='^cliclick_focus 806$' NOT='^quit_script'
 # tmx_all_anlb: JBL reminder pill + SoundID headphones + 48V_MUTE (note 59) → 3 s max output → 1 s ALL_ANLB (note 57)
 bin_scripts/tmx_all_anlb base EXPECT='^display_watcher --hud Turn off JBLs to avoid feedback! --hud-done ALL_ANLB live --hud-dim 0\.0 --hud-timeout 20$' EXPECT='^sendmidi dev IAC Driver SID cc 2 1$' EXPECT='^sendmidi dev IAC Driver TMX ch 1 on 59 0$' EXPECT='^sleep 3$' EXPECT='^sendmidi dev IAC Driver SID cc 0 127$' EXPECT='^sleep 1$' EXPECT='^sendmidi dev IAC Driver TMX ch 1 on 57 0$'
+# DeepL native yabai centring (1737×1073 on the mouse's display, no synthetic fn + ctrl - c)
+bin_scripts/place_on_mouse_display deepl YABAI_WINDOW_ID=970 PS_ETIME=00:03 MOUSE_POS=1280,720 EXPECT='--resize abs:1737:1073$' EXPECT='--move abs:411:183$' EXPECT='^yabai -m window --focus 970$' EXPECT='^cliclick_focus --display 1 970$' NOT='^yabai -m window 970 --display '
+bin_scripts/place_on_mouse_display deepl YABAI_WINDOW_ID=971 PS_ETIME=00:03 MOUSE_POS=1280,720 EXPECT='--resize abs:1737:1073$' EXPECT='--move abs:411:183$' NOT='^sleep 0\.05$'
+bin_scripts/place_on_mouse_display deepl YABAI_WINDOW_ID=970 PS_ETIME=00:03 MOUSE_POS=3460,603 EXPECT='^yabai -m window 970 --display 2$' EXPECT='--resize abs:1737:1073$' EXPECT='--move abs:2591:67$' EXPECT='^yabai -m window --focus 970$' EXPECT='^cliclick_focus --display 2 970$'
+bin_scripts/place_on_mouse_display deepl YABAI_WINDOW_ID=970 PS_ETIME=05:00 MOUSE_POS=3460,603 EXPECT='^yabai -m window 970 --display 2$' EXPECT='--resize abs:1737:1073$' EXPECT='--move abs:2591:67$' EXPECT='^yabai -m window --focus 970$' EXPECT='^cliclick_focus --display 2 970$'
+bin_scripts/move_current_window_to_display deepl ARGS=next EXPECT='--resize abs:1737:1073$' EXPECT='--move abs:2591:67$' NOT='--grid 1:1:0:0:1:1$'
+# deepl_start: already-running fast path; cold start on external & built-in display; abort on user key, wrong front app, or held button
+bin_scripts/deepl_start deepl PGREP_RUNNING=DeepL EXPECT='^open_or_focus .*/DeepL\.app$' NOT='--resize ' NOT='^skhd -k cmd - r$'
+bin_scripts/deepl_start deepl MOUSE_POS=1280,720 EXPECT='^open_or_focus .*/DeepL\.app$' EXPECT='--resize abs:1737:1073$' EXPECT='--move abs:411:183$' EXPECT='^yabai -m window --focus 970$' EXPECT='^cliclick_focus --display 1 970$' EXPECT='^skhd -k cmd - r$' NOT='fn \+ ctrl - c'
+bin_scripts/deepl_start deepl MOUSE_POS=3460,603 EXPECT='^yabai -m window 970 --display 2$' EXPECT='--resize abs:1737:1073$' EXPECT='--move abs:2591:67$' EXPECT='^yabai -m window --focus 970$' EXPECT='^cliclick_focus --display 2 970$' EXPECT='^skhd -k cmd - r$'
+bin_scripts/deepl_start deepl MOUSE_POS=1280,720 MOUSE_USER_KEY=2 EXPECT='^open_or_focus .*/DeepL\.app$' NOT='--resize ' NOT='--move ' NOT='^skhd -k cmd - r$'
+bin_scripts/deepl_start deepl MOUSE_POS=1280,720 LSAPPINFO_FRONT_NAME=Firefox EXPECT='--resize abs:1737:1073$' EXPECT='--move abs:411:183$' NOT='^skhd -k cmd - r$'
+bin_scripts/deepl_start deepl MOUSE_POS=1280,720 MOUSE_BUTTON_DOWN=1 EXPECT='^open_or_focus .*/DeepL\.app$' NOT='--resize ' NOT='--move ' NOT='^skhd -k cmd - r$'

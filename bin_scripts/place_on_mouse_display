@@ -16,9 +16,9 @@
 # ctrl + cmd - right / left (move_current_window_to_display). On the right
 # display already, the app's own size and place are kept.
 #
-# Fixed-size windows (lib/common.sh: fixed_size — TotalMix FX) get their size,
-# centred on the display, every time they open: at a fresh start on the
-# mouse's display, otherwise on the one they came up on.
+# Fixed-size windows (lib/common.sh: fixed_size — TotalMix FX, DeepL) get their
+# size, centred on the display, every time they open: on their display_rule
+# display (TotalMix FX), else on the mouse's display (DeepL).
 # (yabai's application_launched comes only after the first window, so it
 # can't be used to note the display — desk trace 2026-12-10.)
 #
@@ -202,7 +202,7 @@ has_yabai_rule && exit 0
 FRAME=$(wait_until_placed) || exit 0
 
 FROM=$(jq -r '.display' <<<"$FRAME")
-[[ -n "$TARGET" ]] || TARGET=$FROM   # fixed-size window of a running app
+[[ -n "$TARGET" ]] || TARGET=${MOUSE_DISPLAY:-$FROM}   # fixed-size window of a running app: mouse's display
 # Keep the app's own size/position only when already wholly inside TARGET
 # (fresh launches that restore an oversized/off-screen frame still get maximised).
 if [[ -z "$FIXED" ]] && window_on_display "$ID" "$TARGET" && window_fully_on_display "$ID" "$TARGET"; then

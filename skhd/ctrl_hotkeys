@@ -80,8 +80,8 @@ ctrl - s : open_or_focus "Safari"
     ctrl + alt + cmd - s : return
 
 ctrl - d : mouse_dock   # replaces text-field "forward delete"
-    # DeepL (web app): if not running, open it at a fixed size, centre it and reload
-    ctrl + alt - d : if pgrep -fl "DeepL.app" >/dev/null; then open_or_focus ~/Applications/DeepL.app; else open_or_focus ~/Applications/DeepL.app && sleep 0.73 && still_focused DeepL && { m=$(mouse_guard pos 2>/dev/null); yabai -m window --move abs:0:0; sleep 0.1; yabai -m window --resize abs:1737:1073; sleep 0.1; skhd -k "fn + ctrl - c"; k=$(mouse_guard keys 2>/dev/null); sleep 0.73; MOUSE_ANCHOR=$m KEY_ANCHOR=$k ~/bin/cliclick_focus && sleep 0.37 && still_focused DeepL && [[ -z "$k" || "$(mouse_guard keys 2>/dev/null)" == "$k" ]] && skhd -k "cmd - r"; }; fi   # DeepL (web app)
+    # DeepL (web app): focus if running, else cold-start at 1737×1073 centred on the mouse's display and reload
+    ctrl + alt - d : deepl_start   # DeepL (web app)
     ctrl + alt + cmd - d :  open_folder ~/Downloads
 
 # Firefox twice: the first call doesn't always get the window to the front (skip the 2nd if already focused, mouse moved, or a key was pressed)
