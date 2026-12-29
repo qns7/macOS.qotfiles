@@ -23,16 +23,21 @@
 //   mouse_guard state
 //   mouse_guard ok [--buttons-only] [--anchor X,Y] [--key-anchor K] [--threshold N]
 //   mouse_guard move [--if-ok] [--anchor X,Y] [--key-anchor K] [--threshold N] X,Y
+//   mouse_guard center [--force] [--print] [--display N] [--builtin-uuid U] [--y-offset P] [--anchor X,Y] [--key-anchor K] [--threshold N] [window_id]
 //   mouse_guard push <left|right|top|bottom> [--steps N] [--delta D] [--interval MS] X,Y
 //   mouse_guard --self-test
 //
 // Built by: install.sh (swiftc -O, signed com.q.mouse_guard, linked in ~/bin)
 // ─────────────────────────────────────────────────────────────────────────────
 import CoreGraphics
+import Darwin
 import Foundation
 
 let defaultThreshold: Double = 20.0
 let pushAbortDistance: Double = 5.0
+// Keep in sync with lib/common.sh (BUILTIN_DISPLAY_UUID / BUILTIN_DISPLAY_Y_OFFSET).
+let defaultBuiltinDisplayUUID = "37D8832A-2D66-02CA-B9F7-8F30A301B230"
+let defaultBuiltinDisplayYOffset: Double = 19.0
 
 struct Point: Equatable {
     let x: Double
@@ -207,8 +212,227 @@ enum Command: Equatable {
     case state
     case ok(anchor: Point?, keyAnchor: UInt32?, threshold: Double, buttonsOnly: Bool)
     case move(target: Point, ifOk: Bool, anchor: Point?, keyAnchor: UInt32?, threshold: Double)
+    case center(
+        windowId: Int?,
+        expectedDisplay: Int?,
+        force: Bool,
+        printOnly: Bool,
+        builtinUUID: String,
+        builtinYOffset: Double,
+        anchor: Point?,
+        keyAnchor: UInt32?,
+        threshold: Double
+    )
     case push(direction: EdgeDirection, target: Point, steps: Int, delta: Int64, intervalMs: Int)
     case selfTest
+}
+
+struct YabaiFrame: Equatable, Decodable {
+    let x: Double
+    let y: Double
+    let w: Double
+    let h: Double
+}
+
+struct YabaiWindow: Equatable, Decodable {
+    let frame: YabaiFrame
+    let display: Int?
+}
+
+struct YabaiDisplay: Equatable, Decodable {
+    let uuid: String?
+    let frame: YabaiFrame
+}
+
+enum CenterOutcome: Equatable {
+    case move(Point)
+    case missingWindow
+    case noTarget
+}
+
+func displayCenterPoint(_ display: YabaiDisplay, builtinUUID: String, builtinYOffset: Double) -> Point {
+    let dy = (display.uuid == builtinUUID) ? builtinYOffset : 0.0
+    return Point(
+        x: floor(display.frame.x + display.frame.w / 2.0),
+        y: floor(display.frame.y + display.frame.h / 2.0 + dy)
+    )
+}
+
+func frameContains(_ frame: YabaiFrame, point: Point) -> Bool {
+    point.x >= frame.x && point.x < frame.x + frame.w
+        && point.y >= frame.y && point.y < frame.y + frame.h
+}
+
+// Pure decision function (unit-tested by --self-test): mirrors bin_scripts/cliclick_focus
+// for normal windows, 0x0 Quick Look panels, stale frames after cross-display moves,
+// explicit window IDs that disappeared, and built-in display notch offset.
+func resolveCenterTarget(
+    windowId: Int?,
+    expectedDisplay: Int?,
+    builtinUUID: String,
+    builtinYOffset: Double,
+    fetchWindow: (Int?) -> YabaiWindow?,
+    fetchDisplay: (Int?) -> YabaiDisplay?
+) -> CenterOutcome {
+    let win = fetchWindow(windowId)
+    if windowId != nil && win == nil {
+        return .missingWindow
+    }
+    if let w = win, w.frame.w > 0 && w.frame.h > 0 {
+        let pos = Point(
+            x: floor(w.frame.x + w.frame.w / 2.0),
+            y: floor(w.frame.y + w.frame.h / 2.0)
+        )
+        let checkDisplay = expectedDisplay ?? w.display
+        if let dIdx = checkDisplay {
+            if let disp = fetchDisplay(dIdx) {
+                if !frameContains(disp.frame, point: pos) {
+                    return .move(displayCenterPoint(disp, builtinUUID: builtinUUID, builtinYOffset: builtinYOffset))
+                }
+            } else if let fallbackDisp = fetchDisplay(expectedDisplay) {
+                return .move(displayCenterPoint(fallbackDisp, builtinUUID: builtinUUID, builtinYOffset: builtinYOffset))
+            }
+        }
+        return .move(pos)
+    }
+    if let disp = fetchDisplay(expectedDisplay) {
+        return .move(displayCenterPoint(disp, builtinUUID: builtinUUID, builtinYOffset: builtinYOffset))
+    }
+    return .noTarget
+}
+
+enum YabaiSocketResult {
+    case ok(Data)
+    case yabaiError
+    case transportError
+}
+
+// Query yabai directly over its Unix domain socket (/tmp/yabai_<user>.socket)
+// in ~1 ms without spawning yabai/bash/jq. Falls back to the yabai CLI only if
+// the socket transport itself cannot connect.
+func yabaiSocketQuery(_ args: [String], timeoutMs: Int = 500) -> YabaiSocketResult {
+    let sockPath = "/tmp/yabai_\(NSUserName()).socket"
+    let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+    guard fd >= 0 else { return .transportError }
+    defer { close(fd) }
+
+    var tv = timeval(tv_sec: timeoutMs / 1000, tv_usec: __darwin_suseconds_t((timeoutMs % 1000) * 1000))
+    _ = withUnsafePointer(to: &tv) { ptr in
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, ptr, socklen_t(MemoryLayout<timeval>.size))
+    }
+    _ = withUnsafePointer(to: &tv) { ptr in
+        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, ptr, socklen_t(MemoryLayout<timeval>.size))
+    }
+
+    var addr = sockaddr_un()
+    addr.sun_family = sa_family_t(AF_UNIX)
+    let pathBytes = Array(sockPath.utf8)
+    let maxPathLen = MemoryLayout.size(ofValue: addr.sun_path)
+    guard pathBytes.count < maxPathLen else { return .transportError }
+    withUnsafeMutableBytes(of: &addr.sun_path) { raw in
+        for (idx, byte) in pathBytes.enumerated() {
+            raw[idx] = byte
+        }
+        raw[pathBytes.count] = 0
+    }
+
+    let addrLen = socklen_t(MemoryLayout<sockaddr_un>.size)
+    let connected = withUnsafePointer(to: &addr) { ptr in
+        ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
+            connect(fd, sa, addrLen)
+        }
+    }
+    guard connected == 0 else { return .transportError }
+
+    var payload = Data()
+    for (idx, arg) in args.enumerated() {
+        if idx > 0 { payload.append(0) }
+        payload.append(contentsOf: arg.utf8)
+    }
+    payload.append(contentsOf: [0, 0])
+
+    var length = UInt32(payload.count).littleEndian
+    var msg = Data(bytes: &length, count: MemoryLayout<UInt32>.size)
+    msg.append(payload)
+
+    let sentAll: Bool = msg.withUnsafeBytes { raw in
+        guard let base = raw.baseAddress else { return false }
+        var total = 0
+        while total < msg.count {
+            let n = send(fd, base.advanced(by: total), msg.count - total, 0)
+            if n <= 0 { return false }
+            total += n
+        }
+        return true
+    }
+    guard sentAll else { return .transportError }
+    _ = shutdown(fd, SHUT_WR)
+
+    var response = Data()
+    var buf = [UInt8](repeating: 0, count: 16384)
+    while true {
+        let n = recv(fd, &buf, buf.count, 0)
+        if n > 0 {
+            response.append(buf, count: n)
+        } else if n == 0 {
+            break
+        } else {
+            return .transportError
+        }
+    }
+    guard let first = response.first else { return .yabaiError }
+    if first == 0x07 {
+        return .yabaiError
+    }
+    return .ok(response)
+}
+
+func yabaiCLIQuery(_ args: [String]) -> Data? {
+    let candidates = ["/opt/homebrew/bin/yabai", "/usr/local/bin/yabai"]
+    guard let bin = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else {
+        return nil
+    }
+    let proc = Process()
+    proc.executableURL = URL(fileURLWithPath: bin)
+    proc.arguments = ["-m"] + args
+    let outPipe = Pipe()
+    proc.standardOutput = outPipe
+    proc.standardError = FileHandle.nullDevice
+    do {
+        try proc.run()
+    } catch {
+        return nil
+    }
+    let data = outPipe.fileHandleForReading.readDataToEndOfFile()
+    proc.waitUntilExit()
+    guard proc.terminationStatus == 0, !data.isEmpty else { return nil }
+    return data
+}
+
+func yabaiQuery<T: Decodable>(_ args: [String], as type: T.Type) -> T? {
+    let data: Data
+    switch yabaiSocketQuery(args) {
+    case let .ok(d):
+        data = d
+    case .yabaiError:
+        return nil
+    case .transportError:
+        guard let fallback = yabaiCLIQuery(args) else { return nil }
+        data = fallback
+    }
+    return try? JSONDecoder().decode(T.self, from: data)
+}
+
+func fetchLiveWindow(_ windowId: Int?) -> YabaiWindow? {
+    var args = ["query", "--windows", "--window"]
+    if let id = windowId { args.append(String(id)) }
+    return yabaiQuery(args, as: YabaiWindow.self)
+}
+
+func fetchLiveDisplay(_ displayIndex: Int?) -> YabaiDisplay? {
+    var args = ["query", "--displays", "--display"]
+    if let idx = displayIndex { args.append(String(idx)) }
+    return yabaiQuery(args, as: YabaiDisplay.self)
 }
 
 func parseArgs(_ args: [String]) -> Command? {
@@ -252,6 +476,71 @@ func parseArgs(_ args: [String]) -> Command? {
         }
         guard positional.count == 1, let target = parsePoint(positional[0]) else { return nil }
         return .push(direction: dir, target: target, steps: steps, delta: delta, intervalMs: intervalMs)
+    case "center":
+        var expectedDisplay: Int? = nil
+        var force = false
+        var printOnly = false
+        var builtinUUID = defaultBuiltinDisplayUUID
+        var builtinYOffset = defaultBuiltinDisplayYOffset
+        var anchor: Point? = nil
+        var keyAnchor: UInt32? = nil
+        var threshold: Double = defaultThreshold
+        var positional: [String] = []
+        var i = 0
+        while i < rest.count {
+            switch rest[i] {
+            case "--force":
+                force = true
+                i += 1
+            case "--print":
+                printOnly = true
+                i += 1
+            case "--display":
+                guard i + 1 < rest.count, let d = Int(rest[i + 1]), d >= 1 else { return nil }
+                expectedDisplay = d
+                i += 2
+            case "--builtin-uuid":
+                guard i + 1 < rest.count, !rest[i + 1].isEmpty else { return nil }
+                builtinUUID = rest[i + 1]
+                i += 2
+            case "--y-offset":
+                guard i + 1 < rest.count, let y = Double(rest[i + 1]), y.isFinite else { return nil }
+                builtinYOffset = y
+                i += 2
+            case "--anchor":
+                guard i + 1 < rest.count else { return nil }
+                anchor = parsePoint(rest[i + 1])
+                i += 2
+            case "--key-anchor":
+                guard i + 1 < rest.count else { return nil }
+                keyAnchor = UInt32(rest[i + 1].trimmingCharacters(in: .whitespaces))
+                i += 2
+            case "--threshold":
+                guard i + 1 < rest.count, let t = Double(rest[i + 1]), t.isFinite, t >= 0 else { return nil }
+                threshold = t
+                i += 2
+            default:
+                positional.append(rest[i])
+                i += 1
+            }
+        }
+        guard positional.count <= 1 else { return nil }
+        var windowId: Int? = nil
+        if let rawId = positional.first {
+            guard let id = Int(rawId), id > 0 else { return nil }
+            windowId = id
+        }
+        return .center(
+            windowId: windowId,
+            expectedDisplay: expectedDisplay,
+            force: force,
+            printOnly: printOnly,
+            builtinUUID: builtinUUID,
+            builtinYOffset: builtinYOffset,
+            anchor: anchor,
+            keyAnchor: keyAnchor,
+            threshold: threshold
+        )
     case "ok", "move":
         var anchor: Point? = nil
         var keyAnchor: UInt32? = nil
@@ -354,7 +643,58 @@ func runSelfTest() -> Int32 {
     check("args move force", parseArgs(["move", "-1280,720"]) == .move(target: Point(x: -1280, y: 720), ifOk: false, anchor: nil, keyAnchor: nil, threshold: defaultThreshold))
     check("args push default", parseArgs(["push", "left", "0,720"]) == .push(direction: .left, target: Point(x: 0, y: 720), steps: 5, delta: 15, intervalMs: 40))
     check("args push custom", parseArgs(["push", "top", "--steps", "6", "--delta", "20", "--interval", "30", "1650,0"]) == .push(direction: .top, target: Point(x: 1650, y: 0), steps: 6, delta: 20, intervalMs: 30))
-    check("args bad rejected", parseArgs(["bad"]) == nil && parseArgs(["move"]) == nil && parseArgs(["ok", "--if-ok"]) == nil && parseArgs(["move", "--buttons-only", "0,0"]) == nil && parseArgs(["keys", "extra"]) == nil && parseArgs(["push", "diag", "0,0"]) == nil && parseArgs(["push", "left", "--steps", "0", "0,0"]) == nil)
+    check("args center force", parseArgs(["center", "--force"]) == .center(windowId: nil, expectedDisplay: nil, force: true, printOnly: false, builtinUUID: defaultBuiltinDisplayUUID, builtinYOffset: defaultBuiltinDisplayYOffset, anchor: nil, keyAnchor: nil, threshold: defaultThreshold))
+    check("args center full", parseArgs(["center", "--display", "2", "--print", "--y-offset", "19", "806"]) == .center(windowId: 806, expectedDisplay: 2, force: false, printOnly: true, builtinUUID: defaultBuiltinDisplayUUID, builtinYOffset: 19, anchor: nil, keyAnchor: nil, threshold: defaultThreshold))
+    check("args bad rejected", parseArgs(["bad"]) == nil && parseArgs(["move"]) == nil && parseArgs(["ok", "--if-ok"]) == nil && parseArgs(["move", "--buttons-only", "0,0"]) == nil && parseArgs(["keys", "extra"]) == nil && parseArgs(["push", "diag", "0,0"]) == nil && parseArgs(["push", "left", "--steps", "0", "0,0"]) == nil && parseArgs(["center", "--display", "0"]) == nil && parseArgs(["center", "notanid"]) == nil)
+
+    // Center resolution (normal, Quick Look 0x0, stale frame, --display, missing id, built-in offset, negative-X)
+    let extDisp = YabaiDisplay(uuid: "EXT-UUID", frame: YabaiFrame(x: 0, y: 0, w: 2560, h: 1440))
+    let builtinDisp = YabaiDisplay(uuid: defaultBuiltinDisplayUUID, frame: YabaiFrame(x: 2560, y: 0, w: 1800, h: 1169))
+    let leftExtDisp = YabaiDisplay(uuid: "LEFT-UUID", frame: YabaiFrame(x: -2560, y: 0, w: 2560, h: 1440))
+    let dispMap: [Int: YabaiDisplay] = [1: extDisp, 2: builtinDisp, 3: leftExtDisp]
+    let fetchDisp: (Int?) -> YabaiDisplay? = { idx in dispMap[idx ?? 1] }
+
+    check("center normal window", resolveCenterTarget(
+        windowId: nil, expectedDisplay: nil, builtinUUID: defaultBuiltinDisplayUUID, builtinYOffset: 19,
+        fetchWindow: { _ in YabaiWindow(frame: YabaiFrame(x: 100, y: 200, w: 800, h: 600), display: 1) },
+        fetchDisplay: fetchDisp
+    ) == .move(Point(x: 500, y: 500)))
+
+    check("center Quick Look 0x0 -> display centre", resolveCenterTarget(
+        windowId: nil, expectedDisplay: nil, builtinUUID: defaultBuiltinDisplayUUID, builtinYOffset: 19,
+        fetchWindow: { _ in YabaiWindow(frame: YabaiFrame(x: 0, y: 0, w: 0, h: 0), display: 1) },
+        fetchDisplay: fetchDisp
+    ) == .move(Point(x: 1280, y: 720)))
+
+    check("center stale frame -> window display centre with builtin offset", resolveCenterTarget(
+        windowId: nil, expectedDisplay: nil, builtinUUID: defaultBuiltinDisplayUUID, builtinYOffset: 19,
+        fetchWindow: { _ in YabaiWindow(frame: YabaiFrame(x: 0, y: 0, w: 2560, h: 1440), display: 2) },
+        fetchDisplay: fetchDisp
+    ) == .move(Point(x: 3460, y: 603)))
+
+    check("center --display overrides stale .display", resolveCenterTarget(
+        windowId: 503, expectedDisplay: 2, builtinUUID: defaultBuiltinDisplayUUID, builtinYOffset: 19,
+        fetchWindow: { _ in YabaiWindow(frame: YabaiFrame(x: 0, y: 0, w: 2560, h: 1440), display: 1) },
+        fetchDisplay: fetchDisp
+    ) == .move(Point(x: 3460, y: 603)))
+
+    check("center explicit missing window -> missingWindow", resolveCenterTarget(
+        windowId: 99999, expectedDisplay: nil, builtinUUID: defaultBuiltinDisplayUUID, builtinYOffset: 19,
+        fetchWindow: { _ in nil },
+        fetchDisplay: fetchDisp
+    ) == .missingWindow)
+
+    check("center empty space -> focused display centre", resolveCenterTarget(
+        windowId: nil, expectedDisplay: nil, builtinUUID: defaultBuiltinDisplayUUID, builtinYOffset: 19,
+        fetchWindow: { _ in nil },
+        fetchDisplay: fetchDisp
+    ) == .move(Point(x: 1280, y: 720)))
+
+    check("center negative-X external display", resolveCenterTarget(
+        windowId: nil, expectedDisplay: 3, builtinUUID: defaultBuiltinDisplayUUID, builtinYOffset: 19,
+        fetchWindow: { _ in nil },
+        fetchDisplay: fetchDisp
+    ) == .move(Point(x: -1280, y: 720)))
 
     // Edge push deltas & early-abort on user takeover
     check("edgeDelta left", edgeDelta(direction: .left, magnitude: 15) == (-15, 0))
@@ -375,7 +715,7 @@ func runSelfTest() -> Int32 {
 }
 
 guard let cmd = parseArgs(Array(CommandLine.arguments.dropFirst())) else {
-    fputs("usage: mouse_guard pos | keys | state | ok [--buttons-only] [--anchor X,Y] [--key-anchor K] [--threshold N] | move [--if-ok] [--anchor X,Y] [--key-anchor K] [--threshold N] X,Y | push <left|right|top|bottom> [--steps N] [--delta D] [--interval MS] X,Y | --self-test\n", stderr)
+    fputs("usage: mouse_guard pos | keys | state | ok [--buttons-only] [--anchor X,Y] [--key-anchor K] [--threshold N] | move [--if-ok] [--anchor X,Y] [--key-anchor K] [--threshold N] X,Y | center [--force] [--print] [--display N] [--builtin-uuid U] [--y-offset P] [--anchor X,Y] [--key-anchor K] [--threshold N] [window_id] | push <left|right|top|bottom> [--steps N] [--delta D] [--interval MS] X,Y | --self-test\n", stderr)
     exit(2)
 }
 
@@ -402,6 +742,31 @@ case let .move(target, ifOk, anchor, keyAnchor, threshold):
     }
     moveCursor(to: target)
     exit(0)
+case let .center(windowId, expectedDisplay, force, printOnly, builtinUUID, builtinYOffset, anchor, keyAnchor, threshold):
+    let outcome = resolveCenterTarget(
+        windowId: windowId,
+        expectedDisplay: expectedDisplay,
+        builtinUUID: builtinUUID,
+        builtinYOffset: builtinYOffset,
+        fetchWindow: fetchLiveWindow,
+        fetchDisplay: fetchLiveDisplay
+    )
+    switch outcome {
+    case .missingWindow:
+        exit(1)
+    case .noTarget:
+        exit(0)
+    case let .move(target):
+        if printOnly {
+            print(formatPoint(target))
+            exit(0)
+        }
+        if !force && !shouldAllowCentering(snapshot: liveSnapshot(), anchor: anchor, keyAnchor: keyAnchor, threshold: threshold) {
+            exit(1)
+        }
+        moveCursor(to: target)
+        exit(0)
+    }
 case let .push(direction, target, steps, delta, intervalMs):
     exit(pushEdge(to: target, direction: direction, steps: steps, delta: delta, intervalMs: intervalMs) ? 0 : 1)
 case .selfTest:

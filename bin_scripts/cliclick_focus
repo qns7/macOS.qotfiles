@@ -48,18 +48,40 @@ WIN=$(yabai -m query --windows --window ${1:+"$1"} 2>/dev/null)
 # leave the mouse where it is. The display-centre fallback below is for
 # "no window has focus", not for a window that no longer exists.
 [[ -n "${1:-}" && -z "$WIN" ]] && exit 1
-POS=$(jq -r 'select(.frame.w > 0 and .frame.h > 0)
-    | .frame | "\(.x + (.w/2) | floor),\(.y + (.h/2) | floor)"' <<<"$WIN" 2>/dev/null)
+
+POS=""
+WIN_DISPLAY_FROM_WIN=""
+if [[ -n "$WIN" ]]; then
+    read -r POS WIN_DISPLAY_FROM_WIN < <(jq -r '
+        (if (.frame.w // 0) > 0 and (.frame.h // 0) > 0
+         then "\(.frame.x + (.frame.w/2) | floor),\(.frame.y + (.frame.h/2) | floor)"
+         else "-" end) + " " + (.display // "" | tostring)' <<<"$WIN" 2>/dev/null)
+    [[ "$POS" == "-" ]] && POS=""
+fi
 
 # After a move to another display yabai's frame (and sometimes .display too)
 # can be stale (old place): the mouse would jump back to the old display and
-# focus with it. Constrain to --display when known, else the window's .display.
+# focus with it. Constrain to --display when known, else the window's .display,
+# computing the fallback display centre in the same jq pass.
 if [[ -n "$POS" ]]; then
-    WIN_DISPLAY="${EXPECTED_DISPLAY:-$(jq -r '.display // empty' <<<"$WIN" 2>/dev/null)}"
-    if [[ -n "$WIN_DISPLAY" ]] && ! yabai -m query --displays --display "$WIN_DISPLAY" 2>/dev/null \
-        | jq -e --argjson x "${POS%,*}" --argjson y "${POS#*,}" \
-            '.frame | $x >= .x and $x < .x + .w and $y >= .y and $y < .y + .h' >/dev/null 2>&1; then
-        POS=$(display_center "$WIN_DISPLAY")
+    WIN_DISPLAY="${EXPECTED_DISPLAY:-$WIN_DISPLAY_FROM_WIN}"
+    if [[ -n "$WIN_DISPLAY" ]]; then
+        DISP=$(yabai -m query --displays --display "$WIN_DISPLAY" 2>/dev/null)
+        if [[ -n "$DISP" ]]; then
+            POS=$(jq -r --arg pos "$POS" \
+                --argjson x "${POS%,*}" --argjson y "${POS#*,}" \
+                --arg builtin "$BUILTIN_DISPLAY_UUID" \
+                --argjson offset "$BUILTIN_DISPLAY_Y_OFFSET" '
+                .frame as $f |
+                if $x >= $f.x and $x < $f.x + $f.w and $y >= $f.y and $y < $f.y + $f.h then
+                    $pos
+                else
+                    (if .uuid == $builtin then $offset else 0 end) as $dy |
+                    "\(($f.x + $f.w / 2) | floor),\(($f.y + $f.h / 2 + $dy) | floor)"
+                end' <<<"$DISP" 2>/dev/null)
+        else
+            POS=""
+        fi
     fi
 fi
 
