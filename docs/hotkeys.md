@@ -301,8 +301,8 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
    - works with left shift, right shift, or Q1 P3 held (optional: [] keeps hyper + button3 untouched)
 7. Right cmd + keys → mouse (replaces Mouseless free mode)
    - rcmd + U/O/I/K/J/L: scroll left / right / up / down / up fast / down fast
-   - rcmd + M / , / .: left / middle / right click · rcmd + N: centre cursor on focused window (works with left alt speed boost)
-   - rcmd + ö / - / ä / #: move cursor up / down / left / right (+ left alt = 3.7× momentary speed boost; must stay above ctrl + I/J/K/L)
+   - rcmd + M / , / .: left / middle / right click · rcmd + N: centre cursor on focused window (works with left alt / left cmd speed modifiers)
+   - rcmd + ö / - / ä / #: move cursor up / down / left / right (+ left alt = 3.7× fast, + left cmd = 0.37× slow; must stay above ctrl + I/J/K/L)
 8. ctrl + I/J/K/L → arrow keys
    - left_control + I/J/K/L → ↑ / ← / ↓ / → (optional: any — works with shift, alt, cmd)
    - must stay below Media (hyper + J/K/L) and Right cmd mouse

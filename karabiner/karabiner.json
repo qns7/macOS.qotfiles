@@ -321,8 +321,8 @@
                         "description": "Right cmd + keys → mouse (replaces Mouseless free mode)",
                         "description_notes": [
                             "- rcmd + U/O/I/K/J/L: scroll left / right / up / down / up fast / down fast",
-                            "- rcmd + M / , / .: left / middle / right click · rcmd + N: centre cursor on focused window (works with left alt speed boost)",
-                            "- rcmd + ö / - / ä / #: move cursor up / down / left / right (+ left alt = 3.7× momentary speed boost; must stay above ctrl + I/J/K/L)"
+                            "- rcmd + M / , / .: left / middle / right click · rcmd + N: centre cursor on focused window (works with left alt / left cmd speed modifiers)",
+                            "- rcmd + ö / - / ä / #: move cursor up / down / left / right (+ left alt = 3.7× fast, + left cmd = 0.37× slow; must stay above ctrl + I/J/K/L)"
                         ],
                         "manipulators": [
                             {
@@ -530,6 +530,45 @@
                                     }
                                 },
                                 "to": [{ "mouse_key": { "x": 337 } }],
+                                "type": "basic"
+                            },
+                            {
+                                "from": {
+                                    "key_code": "right_command",
+                                    "modifiers": { "optional": ["any"] }
+                                },
+                                "to": [
+                                    {
+                                        "set_variable": {
+                                            "name": "rcmd_held",
+                                            "value": 1
+                                        }
+                                    },
+                                    { "key_code": "right_command" }
+                                ],
+                                "to_after_key_up": [
+                                    {
+                                        "set_variable": {
+                                            "name": "rcmd_held",
+                                            "value": 0
+                                        }
+                                    }
+                                ],
+                                "type": "basic"
+                            },
+                            {
+                                "conditions": [
+                                    {
+                                        "name": "rcmd_held",
+                                        "type": "variable_if",
+                                        "value": 1
+                                    }
+                                ],
+                                "from": {
+                                    "key_code": "left_command",
+                                    "modifiers": { "optional": ["any"] }
+                                },
+                                "to": [{ "mouse_key": { "speed_multiplier": 0.37 } }],
                                 "type": "basic"
                             },
                             {
