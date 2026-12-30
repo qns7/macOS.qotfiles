@@ -198,3 +198,15 @@ revisited instead of rediscovered.
   as report-only. Instead, `clean()` in `zsh_configs/.zshrc` prints a read-only
   Time Machine summary (last external backup + synced/unsynced local snapshot
   counts) after `mole clean`.
+- **Karabiner `rcmd` mouse slowdown tweaks** (2026-12-30/31):
+  - **`left_command` (or `left_option + left_command`) as the `0.37×` slowdown:**
+    on the built-in MacBook keyboard, holding `left_command + right_command`
+    hits a hardware matrix rollover limit that physically drops bottom-row `-`
+    (`slash`), so `left_shift` is used instead.
+  - **Stripping `left_shift` on `rcmd + m` (click) / allowing `left_shift` on
+    `rcmd + n` (centre):** keeping `left_shift` on `rcmd + m` preserves
+    `Shift + click` when needed; allowing `left_shift` on `rcmd + n` would
+    shadow `shift + cmd + n` for little gain.
+  - **Exempting `alt + right_command + #` (MacBook speakers) from mouse-right:**
+    conflicts directly with `left_option` (`3.7×`) + `rcmd + #` (fast right);
+    use `left_command` for `alt + cmd - #`.
