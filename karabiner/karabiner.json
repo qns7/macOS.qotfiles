@@ -320,7 +320,7 @@
                     {
                         "description": "Right cmd + keys → mouse (replaces Mouseless free mode)",
                         "description_notes": [
-                            "- rcmd + U/O/I/K/J/L: scroll left / right / up / down / up fast / down fast",
+                            "- rcmd + U/O/I/K/J/L: scroll left / right / up / down / up fast / down fast (+ left shift = 0.37× slow vertical)",
                             "- rcmd + M / , / .: left / middle / right click · rcmd + N: centre cursor on focused window (works with left alt speed boost)",
                             "- rcmd + ö / - / ä / #: move cursor up / down / left / right (+ left alt = 3.7× fast, + left shift = 0.37× slow; must stay above ctrl + I/J/K/L)"
                         ],
@@ -365,15 +365,93 @@
                                 "from": {
                                     "key_code": "i",
                                     "modifiers": {
+                                        "mandatory": ["right_command", "left_shift"],
+                                        "optional": ["any"]
+                                    }
+                                },
+                                "to": [
+                                    {
+                                        "set_variable": {
+                                            "name": "rcmd_vscroll",
+                                            "value": 1
+                                        }
+                                    },
+                                    {
+                                        "mouse_key": {
+                                            "speed_multiplier": 7.0,
+                                            "vertical_wheel": 5
+                                        }
+                                    }
+                                ],
+                                "to_after_key_up": [
+                                    {
+                                        "set_variable": {
+                                            "name": "rcmd_vscroll",
+                                            "value": 0
+                                        }
+                                    }
+                                ],
+                                "type": "basic"
+                            },
+                            {
+                                "from": {
+                                    "key_code": "i",
+                                    "modifiers": {
                                         "mandatory": ["right_command"],
                                         "optional": ["any"]
                                     }
                                 },
                                 "to": [
                                     {
+                                        "set_variable": {
+                                            "name": "rcmd_vscroll",
+                                            "value": 1
+                                        }
+                                    },
+                                    {
                                         "mouse_key": {
                                             "speed_multiplier": 7.0,
                                             "vertical_wheel": 5
+                                        }
+                                    }
+                                ],
+                                "to_after_key_up": [
+                                    {
+                                        "set_variable": {
+                                            "name": "rcmd_vscroll",
+                                            "value": 0
+                                        }
+                                    }
+                                ],
+                                "type": "basic"
+                            },
+                            {
+                                "from": {
+                                    "key_code": "k",
+                                    "modifiers": {
+                                        "mandatory": ["right_command", "left_shift"],
+                                        "optional": ["any"]
+                                    }
+                                },
+                                "to": [
+                                    {
+                                        "set_variable": {
+                                            "name": "rcmd_vscroll",
+                                            "value": 1
+                                        }
+                                    },
+                                    {
+                                        "mouse_key": {
+                                            "speed_multiplier": 7.0,
+                                            "vertical_wheel": -5
+                                        }
+                                    }
+                                ],
+                                "to_after_key_up": [
+                                    {
+                                        "set_variable": {
+                                            "name": "rcmd_vscroll",
+                                            "value": 0
                                         }
                                     }
                                 ],
@@ -389,9 +467,55 @@
                                 },
                                 "to": [
                                     {
+                                        "set_variable": {
+                                            "name": "rcmd_vscroll",
+                                            "value": 1
+                                        }
+                                    },
+                                    {
                                         "mouse_key": {
                                             "speed_multiplier": 7.0,
                                             "vertical_wheel": -5
+                                        }
+                                    }
+                                ],
+                                "to_after_key_up": [
+                                    {
+                                        "set_variable": {
+                                            "name": "rcmd_vscroll",
+                                            "value": 0
+                                        }
+                                    }
+                                ],
+                                "type": "basic"
+                            },
+                            {
+                                "from": {
+                                    "key_code": "j",
+                                    "modifiers": {
+                                        "mandatory": ["right_command", "left_shift"],
+                                        "optional": ["any"]
+                                    }
+                                },
+                                "to": [
+                                    {
+                                        "set_variable": {
+                                            "name": "rcmd_vscroll",
+                                            "value": 1
+                                        }
+                                    },
+                                    {
+                                        "mouse_key": {
+                                            "speed_multiplier": 10.0,
+                                            "vertical_wheel": 16
+                                        }
+                                    }
+                                ],
+                                "to_after_key_up": [
+                                    {
+                                        "set_variable": {
+                                            "name": "rcmd_vscroll",
+                                            "value": 0
                                         }
                                     }
                                 ],
@@ -407,9 +531,55 @@
                                 },
                                 "to": [
                                     {
+                                        "set_variable": {
+                                            "name": "rcmd_vscroll",
+                                            "value": 1
+                                        }
+                                    },
+                                    {
                                         "mouse_key": {
                                             "speed_multiplier": 10.0,
                                             "vertical_wheel": 16
+                                        }
+                                    }
+                                ],
+                                "to_after_key_up": [
+                                    {
+                                        "set_variable": {
+                                            "name": "rcmd_vscroll",
+                                            "value": 0
+                                        }
+                                    }
+                                ],
+                                "type": "basic"
+                            },
+                            {
+                                "from": {
+                                    "key_code": "l",
+                                    "modifiers": {
+                                        "mandatory": ["right_command", "left_shift"],
+                                        "optional": ["any"]
+                                    }
+                                },
+                                "to": [
+                                    {
+                                        "set_variable": {
+                                            "name": "rcmd_vscroll",
+                                            "value": 1
+                                        }
+                                    },
+                                    {
+                                        "mouse_key": {
+                                            "speed_multiplier": 10.0,
+                                            "vertical_wheel": -16
+                                        }
+                                    }
+                                ],
+                                "to_after_key_up": [
+                                    {
+                                        "set_variable": {
+                                            "name": "rcmd_vscroll",
+                                            "value": 0
                                         }
                                     }
                                 ],
@@ -425,9 +595,23 @@
                                 },
                                 "to": [
                                     {
+                                        "set_variable": {
+                                            "name": "rcmd_vscroll",
+                                            "value": 1
+                                        }
+                                    },
+                                    {
                                         "mouse_key": {
                                             "speed_multiplier": 10.0,
                                             "vertical_wheel": -16
+                                        }
+                                    }
+                                ],
+                                "to_after_key_up": [
+                                    {
+                                        "set_variable": {
+                                            "name": "rcmd_vscroll",
+                                            "value": 0
                                         }
                                     }
                                 ],
@@ -530,6 +714,21 @@
                                     }
                                 },
                                 "to": [{ "mouse_key": { "x": 337 } }],
+                                "type": "basic"
+                            },
+                            {
+                                "conditions": [
+                                    {
+                                        "name": "rcmd_vscroll",
+                                        "type": "variable_if",
+                                        "value": 1
+                                    }
+                                ],
+                                "from": {
+                                    "key_code": "left_shift",
+                                    "modifiers": { "optional": ["any"] }
+                                },
+                                "to": [{ "mouse_key": { "speed_multiplier": 0.37 } }],
                                 "type": "basic"
                             },
                             {
