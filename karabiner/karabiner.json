@@ -320,301 +320,153 @@
                     {
                         "description": "Right cmd + keys → mouse (replaces Mouseless free mode)",
                         "description_notes": [
-                            "- rcmd + U/O/I/K/J/L: scroll left / right / up / down / up fast / down fast (+ left shift = 0.37× slow vertical)",
+                            "- rcmd + U/O/I/K/J/L: scroll left / right / up / down / up fast / down fast (+ left alt = 3.7× fast, + left shift = 0.37× slow; excludes fn so fn + rcmd + I/J/K/L still tiles)",
                             "- rcmd + M / , / .: left / middle / right click · rcmd + N: centre cursor on focused window (works with left alt speed boost)",
                             "- rcmd + ö / - / ä / #: move cursor up / down / left / right (+ left alt = 3.7× fast, + left shift = 0.37× slow; must stay above ctrl + I/J/K/L)"
                         ],
                         "manipulators": [
                             {
-                                "from": {
-                                    "key_code": "o",
-                                    "modifiers": {
-                                        "mandatory": ["right_command"],
-                                        "optional": ["any"]
-                                    }
-                                },
-                                "to": [
-                                    {
-                                        "mouse_key": {
-                                            "horizontal_wheel": -5,
-                                            "speed_multiplier": 7.0
-                                        }
-                                    }
-                                ],
+                                "from": { "key_code": "o", "modifiers": { "mandatory": ["right_command", "left_shift", "left_option"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "horizontal_wheel": -5, "speed_multiplier": 7.0 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
                                 "type": "basic"
                             },
                             {
-                                "from": {
-                                    "key_code": "u",
-                                    "modifiers": {
-                                        "mandatory": ["right_command"],
-                                        "optional": ["any"]
-                                    }
-                                },
-                                "to": [
-                                    {
-                                        "mouse_key": {
-                                            "horizontal_wheel": 5,
-                                            "speed_multiplier": 7.0
-                                        }
-                                    }
-                                ],
+                                "from": { "key_code": "o", "modifiers": { "mandatory": ["right_command", "left_shift"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "horizontal_wheel": -5, "speed_multiplier": 7.0 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
                                 "type": "basic"
                             },
                             {
-                                "from": {
-                                    "key_code": "i",
-                                    "modifiers": {
-                                        "mandatory": ["right_command", "left_shift"],
-                                        "optional": ["any"]
-                                    }
-                                },
-                                "to": [
-                                    {
-                                        "set_variable": {
-                                            "name": "rcmd_vscroll",
-                                            "value": 1
-                                        }
-                                    },
-                                    {
-                                        "mouse_key": {
-                                            "speed_multiplier": 7.0,
-                                            "vertical_wheel": 5
-                                        }
-                                    }
-                                ],
-                                "to_after_key_up": [
-                                    {
-                                        "set_variable": {
-                                            "name": "rcmd_vscroll",
-                                            "value": 0
-                                        }
-                                    }
-                                ],
+                                "from": { "key_code": "o", "modifiers": { "mandatory": ["right_command", "left_option"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "horizontal_wheel": -5, "speed_multiplier": 7.0 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
                                 "type": "basic"
                             },
                             {
-                                "from": {
-                                    "key_code": "i",
-                                    "modifiers": {
-                                        "mandatory": ["right_command"],
-                                        "optional": ["any"]
-                                    }
-                                },
-                                "to": [
-                                    {
-                                        "set_variable": {
-                                            "name": "rcmd_vscroll",
-                                            "value": 1
-                                        }
-                                    },
-                                    {
-                                        "mouse_key": {
-                                            "speed_multiplier": 7.0,
-                                            "vertical_wheel": 5
-                                        }
-                                    }
-                                ],
-                                "to_after_key_up": [
-                                    {
-                                        "set_variable": {
-                                            "name": "rcmd_vscroll",
-                                            "value": 0
-                                        }
-                                    }
-                                ],
+                                "from": { "key_code": "o", "modifiers": { "mandatory": ["right_command"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "horizontal_wheel": -5, "speed_multiplier": 7.0 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
                                 "type": "basic"
                             },
                             {
-                                "from": {
-                                    "key_code": "k",
-                                    "modifiers": {
-                                        "mandatory": ["right_command", "left_shift"],
-                                        "optional": ["any"]
-                                    }
-                                },
-                                "to": [
-                                    {
-                                        "set_variable": {
-                                            "name": "rcmd_vscroll",
-                                            "value": 1
-                                        }
-                                    },
-                                    {
-                                        "mouse_key": {
-                                            "speed_multiplier": 7.0,
-                                            "vertical_wheel": -5
-                                        }
-                                    }
-                                ],
-                                "to_after_key_up": [
-                                    {
-                                        "set_variable": {
-                                            "name": "rcmd_vscroll",
-                                            "value": 0
-                                        }
-                                    }
-                                ],
+                                "from": { "key_code": "u", "modifiers": { "mandatory": ["right_command", "left_shift", "left_option"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "horizontal_wheel": 5, "speed_multiplier": 7.0 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
                                 "type": "basic"
                             },
                             {
-                                "from": {
-                                    "key_code": "k",
-                                    "modifiers": {
-                                        "mandatory": ["right_command"],
-                                        "optional": ["any"]
-                                    }
-                                },
-                                "to": [
-                                    {
-                                        "set_variable": {
-                                            "name": "rcmd_vscroll",
-                                            "value": 1
-                                        }
-                                    },
-                                    {
-                                        "mouse_key": {
-                                            "speed_multiplier": 7.0,
-                                            "vertical_wheel": -5
-                                        }
-                                    }
-                                ],
-                                "to_after_key_up": [
-                                    {
-                                        "set_variable": {
-                                            "name": "rcmd_vscroll",
-                                            "value": 0
-                                        }
-                                    }
-                                ],
+                                "from": { "key_code": "u", "modifiers": { "mandatory": ["right_command", "left_shift"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "horizontal_wheel": 5, "speed_multiplier": 7.0 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
                                 "type": "basic"
                             },
                             {
-                                "from": {
-                                    "key_code": "j",
-                                    "modifiers": {
-                                        "mandatory": ["right_command", "left_shift"],
-                                        "optional": ["any"]
-                                    }
-                                },
-                                "to": [
-                                    {
-                                        "set_variable": {
-                                            "name": "rcmd_vscroll",
-                                            "value": 1
-                                        }
-                                    },
-                                    {
-                                        "mouse_key": {
-                                            "speed_multiplier": 10.0,
-                                            "vertical_wheel": 16
-                                        }
-                                    }
-                                ],
-                                "to_after_key_up": [
-                                    {
-                                        "set_variable": {
-                                            "name": "rcmd_vscroll",
-                                            "value": 0
-                                        }
-                                    }
-                                ],
+                                "from": { "key_code": "u", "modifiers": { "mandatory": ["right_command", "left_option"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "horizontal_wheel": 5, "speed_multiplier": 7.0 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
                                 "type": "basic"
                             },
                             {
-                                "from": {
-                                    "key_code": "j",
-                                    "modifiers": {
-                                        "mandatory": ["right_command"],
-                                        "optional": ["any"]
-                                    }
-                                },
-                                "to": [
-                                    {
-                                        "set_variable": {
-                                            "name": "rcmd_vscroll",
-                                            "value": 1
-                                        }
-                                    },
-                                    {
-                                        "mouse_key": {
-                                            "speed_multiplier": 10.0,
-                                            "vertical_wheel": 16
-                                        }
-                                    }
-                                ],
-                                "to_after_key_up": [
-                                    {
-                                        "set_variable": {
-                                            "name": "rcmd_vscroll",
-                                            "value": 0
-                                        }
-                                    }
-                                ],
+                                "from": { "key_code": "u", "modifiers": { "mandatory": ["right_command"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "horizontal_wheel": 5, "speed_multiplier": 7.0 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
                                 "type": "basic"
                             },
                             {
-                                "from": {
-                                    "key_code": "l",
-                                    "modifiers": {
-                                        "mandatory": ["right_command", "left_shift"],
-                                        "optional": ["any"]
-                                    }
-                                },
-                                "to": [
-                                    {
-                                        "set_variable": {
-                                            "name": "rcmd_vscroll",
-                                            "value": 1
-                                        }
-                                    },
-                                    {
-                                        "mouse_key": {
-                                            "speed_multiplier": 10.0,
-                                            "vertical_wheel": -16
-                                        }
-                                    }
-                                ],
-                                "to_after_key_up": [
-                                    {
-                                        "set_variable": {
-                                            "name": "rcmd_vscroll",
-                                            "value": 0
-                                        }
-                                    }
-                                ],
+                                "from": { "key_code": "i", "modifiers": { "mandatory": ["right_command", "left_shift", "left_option"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "speed_multiplier": 7.0, "vertical_wheel": 5 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
                                 "type": "basic"
                             },
                             {
-                                "from": {
-                                    "key_code": "l",
-                                    "modifiers": {
-                                        "mandatory": ["right_command"],
-                                        "optional": ["any"]
-                                    }
-                                },
-                                "to": [
-                                    {
-                                        "set_variable": {
-                                            "name": "rcmd_vscroll",
-                                            "value": 1
-                                        }
-                                    },
-                                    {
-                                        "mouse_key": {
-                                            "speed_multiplier": 10.0,
-                                            "vertical_wheel": -16
-                                        }
-                                    }
-                                ],
-                                "to_after_key_up": [
-                                    {
-                                        "set_variable": {
-                                            "name": "rcmd_vscroll",
-                                            "value": 0
-                                        }
-                                    }
-                                ],
+                                "from": { "key_code": "i", "modifiers": { "mandatory": ["right_command", "left_shift"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "speed_multiplier": 7.0, "vertical_wheel": 5 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
+                                "type": "basic"
+                            },
+                            {
+                                "from": { "key_code": "i", "modifiers": { "mandatory": ["right_command", "left_option"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "speed_multiplier": 7.0, "vertical_wheel": 5 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
+                                "type": "basic"
+                            },
+                            {
+                                "from": { "key_code": "i", "modifiers": { "mandatory": ["right_command"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "speed_multiplier": 7.0, "vertical_wheel": 5 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
+                                "type": "basic"
+                            },
+                            {
+                                "from": { "key_code": "k", "modifiers": { "mandatory": ["right_command", "left_shift", "left_option"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "speed_multiplier": 7.0, "vertical_wheel": -5 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
+                                "type": "basic"
+                            },
+                            {
+                                "from": { "key_code": "k", "modifiers": { "mandatory": ["right_command", "left_shift"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "speed_multiplier": 7.0, "vertical_wheel": -5 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
+                                "type": "basic"
+                            },
+                            {
+                                "from": { "key_code": "k", "modifiers": { "mandatory": ["right_command", "left_option"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "speed_multiplier": 7.0, "vertical_wheel": -5 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
+                                "type": "basic"
+                            },
+                            {
+                                "from": { "key_code": "k", "modifiers": { "mandatory": ["right_command"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "speed_multiplier": 7.0, "vertical_wheel": -5 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
+                                "type": "basic"
+                            },
+                            {
+                                "from": { "key_code": "j", "modifiers": { "mandatory": ["right_command", "left_shift", "left_option"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "speed_multiplier": 10.0, "vertical_wheel": 16 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
+                                "type": "basic"
+                            },
+                            {
+                                "from": { "key_code": "j", "modifiers": { "mandatory": ["right_command", "left_shift"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "speed_multiplier": 10.0, "vertical_wheel": 16 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
+                                "type": "basic"
+                            },
+                            {
+                                "from": { "key_code": "j", "modifiers": { "mandatory": ["right_command", "left_option"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "speed_multiplier": 10.0, "vertical_wheel": 16 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
+                                "type": "basic"
+                            },
+                            {
+                                "from": { "key_code": "j", "modifiers": { "mandatory": ["right_command"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "speed_multiplier": 10.0, "vertical_wheel": 16 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
+                                "type": "basic"
+                            },
+                            {
+                                "from": { "key_code": "l", "modifiers": { "mandatory": ["right_command", "left_shift", "left_option"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "speed_multiplier": 10.0, "vertical_wheel": -16 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
+                                "type": "basic"
+                            },
+                            {
+                                "from": { "key_code": "l", "modifiers": { "mandatory": ["right_command", "left_shift"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "speed_multiplier": 10.0, "vertical_wheel": -16 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
+                                "type": "basic"
+                            },
+                            {
+                                "from": { "key_code": "l", "modifiers": { "mandatory": ["right_command", "left_option"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "speed_multiplier": 10.0, "vertical_wheel": -16 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
+                                "type": "basic"
+                            },
+                            {
+                                "from": { "key_code": "l", "modifiers": { "mandatory": ["right_command"], "optional": ["caps_lock", "command", "control", "option", "shift"] } },
+                                "to": [{ "set_variable": { "name": "rcmd_scroll", "value": 1 } }, { "mouse_key": { "speed_multiplier": 10.0, "vertical_wheel": -16 } }],
+                                "to_after_key_up": [{ "set_variable": { "name": "rcmd_scroll", "value": 0 } }],
                                 "type": "basic"
                             },
                             {
@@ -717,17 +569,8 @@
                                 "type": "basic"
                             },
                             {
-                                "conditions": [
-                                    {
-                                        "name": "rcmd_vscroll",
-                                        "type": "variable_if",
-                                        "value": 1
-                                    }
-                                ],
-                                "from": {
-                                    "key_code": "left_shift",
-                                    "modifiers": { "optional": ["any"] }
-                                },
+                                "conditions": [{ "name": "rcmd_scroll", "type": "variable_if", "value": 1 }],
+                                "from": { "key_code": "left_shift", "modifiers": { "optional": ["any"] } },
                                 "to": [{ "mouse_key": { "speed_multiplier": 0.37 } }],
                                 "type": "basic"
                             },
@@ -742,6 +585,12 @@
                                         "mouse_key": { "speed_multiplier": 0.37 }
                                     }
                                 ],
+                                "type": "basic"
+                            },
+                            {
+                                "conditions": [{ "name": "rcmd_scroll", "type": "variable_if", "value": 1 }],
+                                "from": { "key_code": "left_option", "modifiers": { "optional": ["any"] } },
+                                "to": [{ "mouse_key": { "speed_multiplier": 3.7 } }],
                                 "type": "basic"
                             },
                             {
