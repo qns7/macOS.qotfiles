@@ -210,3 +210,6 @@ revisited instead of rediscovered.
   - **Exempting `alt + right_command + #` (MacBook speakers) from mouse-right:**
     conflicts directly with `left_option` (`3.7×`) + `rcmd + #` (fast right);
     use `left_command` for `alt + cmd - #`.
+  - **Stopping `left_option` + `rcmd` scrolling from double-scaling with
+    LinearMouse (`3.7×` × `7.5×` = `27.75×`):** intentional — the user uses the
+    warp-speed scroll; keep `left_option` passing through on `o/u/i/k/j/l`.

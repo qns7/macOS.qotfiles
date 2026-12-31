@@ -300,7 +300,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
    - opens / raises TotalMix FX + cliclick_focus if not focused; sends it behind other windows on its space if in front
    - works with left shift, right shift, or Q1 P3 held (optional: [] keeps hyper + button3 untouched)
 7. Right cmd + keys → mouse (replaces Mouseless free mode)
-   - rcmd + U/O/I/K/J/L: scroll left / right / up / down / up fast / down fast (+ left alt = 3.7× fast, + left shift = 0.37× slow; excludes fn so fn + rcmd + I/J/K/L still tiles)
+   - rcmd + U/O/I/K/J/L: scroll left / right / up / down / up fast / down fast (+ left alt = warp-speed via Karabiner 3.7× + LinearMouse 7.5×, + left shift = 0.37× slow; excludes fn so fn + rcmd + I/J/K/L still tiles)
    - rcmd + M / , / .: left / middle / right click · rcmd + N: centre cursor on focused window (works with left alt speed boost)
    - rcmd + ö / - / ä / #: move cursor up / down / left / right (+ left alt = 3.7× fast, + left shift = 0.37× slow; must stay above ctrl + I/J/K/L)
 8. ctrl + I/J/K/L → arrow keys
