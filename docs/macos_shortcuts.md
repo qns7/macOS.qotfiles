@@ -22,7 +22,7 @@ in [docs/hotkeys.md](hotkeys.md).
 |---|---|---|---|
 | **0. Hardware / Power** | SMC / Apple Silicon PMU / IOHID | No | Power / Touch ID chords, hardware reboot |
 | **1. Kernel / WindowServer diagnostics** | `IOHIDEventSystem` / `sysdiagnose` / WindowServer | **Not reliably** (`CGEventTap` sits above some IOHID hooks) | Karabiner's DriverKit virtual HID *can* block these before WindowServer sees them |
-| **2. `AppleSymbolicHotKeys`** | WindowServer (`com.apple.symbolichotkeys.plist`) | Usually yes, or switch off in System Settings | Saved in `macos/symbolichotkeys.plist` (98 off, 11 on) |
+| **2. `AppleSymbolicHotKeys`** | WindowServer (`com.apple.symbolichotkeys.plist`) | Usually yes, or switch off in System Settings | Saved in `macos/symbolichotkeys.plist` (97 off, 12 on) |
 | **3. Globe (`fn`) & Window Tiling** | WindowServer / AppKit `Window → Move & Resize` | Yes (except bare `fn` tap → set `AppleFnUsageType=0`) | Many `fn` chords aren't shown in System Settings |
 | **4. App Menu Bar & `NSUserKeyEquivalents`** | Frontmost app (`AppKit`) | Yes (`skhd` sees keys before the app) | Standard `cmd` shortcuts; bypassed in `.blacklist` apps |
 | **5. Text Fields (`StandardKeyBinding.dict`)** | Focused `NSTextView` / text field | Yes (`skhd` sees keys before the app) | Cocoa/Emacs `ctrl-*` bindings; stay active in `.blacklist` terminals |
@@ -62,10 +62,10 @@ never appear in System Settings.
 
 ## 2. System Settings → Keyboard Shortcuts (`AppleSymbolicHotKeys`)
 
-Saved in `macos/symbolichotkeys.plist`: **109 entries** total (**11 enabled**,
-**98 disabled**).
+Saved in `macos/symbolichotkeys.plist`: **109 entries** total (**12 enabled**,
+**97 disabled**).
 
-### 2a. Currently ENABLED (11 entries — all intentional)
+### 2a. Currently ENABLED (12 entries — all intentional)
 
 | ID | Category | Action | Stock default | Current binding | Used by |
 |---:|---|---|---|---|---|
@@ -77,17 +77,18 @@ Saved in `macos/symbolichotkeys.plist`: **109 entries** total (**11 enabled**,
 | `81` | Mission Control | Move right a space | `ctrl - right` | `hyper - 2` | `bin_scripts/yabai_space_on_display` (in Mission Control) |
 | `98` | App Shortcuts | Show Help menu | `shift + cmd - ?` (`-` on DE) | `shift + cmd - ß` (`?` on DE) | **Active stock** |
 | `159` | Keyboard | Show contextual menu | `ctrl - return` | `ctrl - return` | **Active stock** (kept) |
+| `176` | Apple Intelligence & Siri | Type to Siri (`SAE1.0`) | `fn - s` | `ctrl + shift - s` | **Active** (System Settings → Apple Intelligence & Siri; replaces stock `fn - s`) |
 | `184` | Screenshots | Screenshot & recording options | `shift + cmd - 5` | `hyper - <` | `skhd/ctrl_hotkeys` (`ctrl + cmd - <`) |
 | `190` | Mission Control | Quick Note | `fn - q` | `hyper - n` | `skhd/ctrl_hotkeys` (`ctrl + shift - q`) |
 | `238` | Windows | Center window (macOS tiling) | `fn + ctrl - c` | `fn + ctrl - c` | `skhd/window_space_…` (`ctrl - down`, `ctrl + alt - down`, `fn - k`, `fn + alt - k`), Strobe Tuner, Logi Tune |
 
-### 2b. Disabled in `macos/symbolichotkeys.plist` (98 entries, all `enabled = false`)
+### 2b. Disabled in `macos/symbolichotkeys.plist` (97 entries, all `enabled = false`)
 
 | Category | IDs | Stock defaults (all switched OFF) |
 |---|---|---|
-| **Dock** | `51`, `52` | `alt + cmd - ´` (legacy Dock/focus), `alt + cmd - d` (Turn Dock hiding on/off) |
+| **Dock** | `51`, `52` | `alt + cmd - ´` (legacy "Move focus to the window drawer"), `alt + cmd - d` (Turn Dock hiding on/off) |
 | **Display** | `53`, `54`, `55`, `56` | `F14` / `F15` (Decrease / Increase brightness) and `fn + alt - F14/F15` (Display prefs) |
-| **Mission Control / Exposé** | `32`, `34`, `35`, `37`, `62`, `63`, `80`, `82`, `163`, `175`, `176`, `222`, `260` | `ctrl - up` (Mission Control), slow Mission Control/Exposé/Desktop/Spaces, legacy Dashboard (`F12`), Notification Center, DND, legacy Siri/Ironwood (`ctrl + shift - s`), Stage Manager, `cmd - esc` (Game Overlay) |
+| **Mission Control / Exposé** | `32`, `34`, `35`, `37`, `62`, `63`, `80`, `82`, `163`, `175`, `222`, `260` | `ctrl - up` (Mission Control), slow Mission Control/Exposé/Desktop/Spaces, legacy Dashboard (`F12`), Notification Center, DND, Stage Manager, `cmd - esc` (Game Overlay) |
 | **Spaces 1–16** | `118`–`130` *(131–133 unset)* | `ctrl - 1..0`, `ctrl + alt - 1..6` |
 | **Windows (Sequoia+ Tiling)** | `233`, `235`, `237`, `239`–`251`, `256`–`258` | `cmd - m` (Minimize), Zoom, `fn + ctrl - f` (Fill), `fn + ctrl - r` (Previous Size), `fn + ctrl - arrows` (Halves), `fn + ctrl + shift - arrows` (Arrange), Quarters, Full Screen Tiles *(ID `238` Center stays ON)* |
 | **Keyboard Navigation** | `7`–`13`, `57` *(156 unset)* | `ctrl - F1..F8` (Keyboard access, Menu Bar, Dock, Active window, Toolbar, Floating window, Tab focus, Status menus); `ctrl + shift - space` (Trackpad Handwriting) |
@@ -117,7 +118,7 @@ and bare Globe/fn tap is set to **Do Nothing** (`AppleFnUsageType = 0`).
 | `fn - m` | Move focus to the Menu Bar | Overridden → `µ` (`skhd/fn_hotkeys`) |
 | `fn - n` | Open Notification Center | Stock active (unused; comment in `skhd/fn_hotkeys`) |
 | `fn - q` | Quick Note | Remapped to `hyper - n` (ID `190`); overridden → `@` (`skhd/fn_hotkeys`) |
-| `fn - s` | Siri | **Blocked** (`skhd/fn_hotkeys`) |
+| `fn - s` | Siri | Remapped to `ctrl + shift - s` (ID `176`); **blocked** (`skhd/fn_hotkeys`) |
 | `fn + shift - a` | Show Launchpad | **Blocked** (`skhd/deactivation_of_stock_hotkeys`) |
 | `fn + ctrl - c` | Center window (Window Tiling) | **Active** (ID `238`, invoked by `ctrl - down` / `ctrl + alt - down` / `fn - k` / `fn + alt - k`) |
 | `fn + ctrl - f` / `r` | Fill / Return to Previous Size | Disabled (IDs `237`, `239`) **and blocked** (`skhd/deactivation_of_stock_hotkeys`) |

@@ -38,7 +38,7 @@ fn - 0x1E : skhd -k "alt - n"   # + → ~
 
 # ── A S D F G H J K L Ö Ä # ─────────────────────────────────────────────────
 fn - a : return   # blocked (replaces macOS Globe "focus Dock")
-fn - s : return   # blocked (replaces macOS Globe "Siri")
+fn - s : return   # blocked (replaces macOS Globe "Siri"; remapped to ctrl + shift - s in System Settings)
 fn - d : ~/bin/show_desktop   # = ctrl + shift - d; replaces macOS Globe "dictation"
 # fn - f: native fullscreen (stock) — only works in TV; ctrl + cmd - f is used instead
 fn - g : return

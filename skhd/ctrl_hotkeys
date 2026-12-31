@@ -172,6 +172,7 @@ ctrl + shift + alt - s [
     "ChatGPT" : ~/bin/chatgpt_switch mode   # toggle ChatGPT concurrent / single mode
     * ~
 ]
+# ctrl + shift - s: Type to Siri (System Settings → Apple Intelligence & Siri, AppleSymbolicHotKeys ID 176)
 ctrl + shift - d : ~/bin/show_desktop   # holding ctrl on the desktop opens its context menu — that's fine
 # download the front browser tab's video: copy its URL, then yt-clip.sh
     ctrl + shift - y : skhd -k "cmd - l"; sleep 0.1; skhd -k "cmd - c"; sleep 0.1; skhd -k "escape"; sleep 0.2; ~/bin/yt-clip.sh

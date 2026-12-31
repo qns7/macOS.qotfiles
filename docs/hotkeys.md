@@ -261,7 +261,7 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `fn - o` |  | *blocked* |
 | `fn - 0x1E` |  | + → ~ |
 | `fn - a` |  | blocked (replaces macOS Globe "focus Dock") |
-| `fn - s` |  | blocked (replaces macOS Globe "Siri") |
+| `fn - s` |  | blocked (replaces macOS Globe "Siri"; remapped to ctrl + shift - s in System Settings) |
 | `fn - d` |  | = ctrl + shift - d; replaces macOS Globe "dictation" |
 | `fn - g` |  | *blocked* |
 | `fn - h` |  | blocked (replaces macOS Globe "show desktop") |

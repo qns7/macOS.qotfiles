@@ -394,7 +394,7 @@ because choosing and setting them up does half the job for you imho.
 
 <a id="blocked"></a>
 Many stock macOS hotkeys are either switched off in
-`System Settings > Keyboard > Keyboard Shortcuts…` (98 of 109 — saved in
+`System Settings > Keyboard > Keyboard Shortcuts…` (97 of 109 — saved in
 `macos/symbolichotkeys.plist`), swallowed at the DriverKit layer in Karabiner
 (`hyper - . / , / w` for macOS's hidden `sysdiagnose`, `stackshot`, and Wi-Fi
 diagnostics), or, where macOS doesn't let you change them, overwritten in skhd
@@ -464,7 +464,7 @@ helpers.
 | O | [OBS](https://obsproject.com/) | | | | |
 | P | PDFGear | **Passwords** | [Pixelmator Pro](https://apps.apple.com/app/id6746662575) | | **Photos** |
 | A | [foobar2000](https://www.foobar2000.org/mac) | | | | restart AltTab |
-| S | **Safari** | Finder at Screenshots | **System Settings** | | |
+| S | **Safari** | Finder at Screenshots | **System Settings** | | **Type to Siri** |
 | D | show the Dock (`mouse_dock`) | | [DeepL](https://www.deepl.com/) | Finder at Downloads | |
 | F | [Firefox](https://www.mozilla.org/firefox/) | **native fullscreen** | **Freeform** | **Feedback Assistant** | |
 | H | Helium | | | | |
