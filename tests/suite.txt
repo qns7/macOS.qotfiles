@@ -59,6 +59,8 @@ bin_scripts/still_focused base ARGS=Finder EXPECT='^exit 1$'
 bin_scripts/still_focused base ARGS=Firefox LSAPPINFO_FRONT_NAME=Claude EXPECT='^exit 1$'
 bin_scripts/still_focused base ARGS=Firefox MOUSE_BUTTON_DOWN=1 EXPECT='^exit 1$'
 bin_scripts/still_focused empty ARGS=Finder EXPECT='^exit 1$'
+# desk trace 2027-01-01: real no-AX window (Claude 705 on current space 1) is frontmost in macOS even though yabai still thinks Firefox has focus
+bin_scripts/still_focused noax ARGS=Claude LSAPPINFO_FRONT_NAME=Claude EXPECT='^exit 0$'
 bin_scripts/quicklook_mouse quicklook YABAI_WINDOW_ID=862
 bin_scripts/quicklook_mouse base YABAI_WINDOW_ID=874
 bin_scripts/quicklook_mouse base ARGS=app_switched
@@ -118,6 +120,10 @@ bin_scripts/open_or_focus minimized ARGS=ChatGPT EXPECT='^yabai -m window 279 --
 bin_scripts/open_or_focus otherspace ARGS=ChatGPT EXPECT='^yabai -m space --focus 2$' EXPECT='^yabai -m window --focus 279$' NOT='--focus 1000$'
 # desk trace 2026-12-28: off-space yabai returns static order [8273, 12183], then real z-order [12183, 8273] once space 2 is visible — re-pick 12183 instead of yanking 8273 over it
 bin_scripts/open_or_focus multifirefox ARGS=Firefox YABAI_AFTER='space --focus 2' YABAI_TOP=12183 YABAI_FOCUS=12183 EXPECT='^yabai -m space --focus 2$' EXPECT='^yabai -m query --windows --space 2$' EXPECT='^yabai -m window --focus 12183$' EXPECT='^cliclick_focus 12183$' NOT='--focus 8273$'
+# desk trace 2027-01-01: mixed AX + no-AX Firefox windows on space 1 (212 has has-ax-reference: false, 477/959 have true) — when 212 is topmost after switching to space 1 and Firefox is already frontmost, keep 212 on top and centre mouse without focusing 477 or reopening
+bin_scripts/open_or_focus mixednoax ARGS=Firefox YABAI_AFTER='space --focus 1' YABAI_TOP=212 LSAPPINFO_FRONT_PID=2094 MOUSE_POS=200,200 EXPECT='^yabai -m space --focus 1$' EXPECT='^yabai -m query --windows --space 1$' EXPECT='^mouse at 900,603$' NOT='--focus 477$' NOT='^open -a Firefox$'
+# …same mixed no-AX case, except another app is in front on space 1 → activate Firefox via open -a so 212 rises on top without focusing 477
+bin_scripts/open_or_focus mixednoax ARGS=Firefox YABAI_AFTER='space --focus 1' YABAI_TOP=212 LSAPPINFO_FRONT_PID=99999 MOUSE_POS=200,200 EXPECT='^yabai -m space --focus 1$' EXPECT='^open -a Firefox$' EXPECT='^mouse at 900,603$' NOT='--focus 477$'
 # multi-window app (Finder 874/860/749): focus yabai's first window on the current space
 bin_scripts/open_or_focus base ARGS=Finder YABAI_AFTER='--focus 874' YABAI_FOCUS=874 EXPECT='^yabai -m window --focus 874$'
 # live bug 2026-12-16: yabai lists WhatsApp on space 2 with has-ax-reference: false (window --focus fails), and lsappinfo needs U+200E

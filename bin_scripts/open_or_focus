@@ -99,12 +99,13 @@ front_pid() {
     lsappinfo info -only pid "$asn" 2>/dev/null | sed -n 's/.*"pid"=\([0-9]*\).*/\1/p'
 }
 
-# focus_window <id> — go to the window's space if needed, focus it, move the
-# mouse onto it; retry once right away and once more in the background.
+# focus_window <id> [--on-space] — go to the window's space if needed, focus it,
+# move the mouse onto it; retry once right away and once more in the background.
 # The background retry is skipped if another open_or_focus ran in between
 # (switching apps quickly must not pull the focus back to this one).
 focus_window() {
-    local id="$1" info space sticky win_pid cur_pid
+    local id="$1" on_space=0 info space sticky win_pid cur_pid top_win top_id
+    [[ "${2:-}" == "--on-space" ]] && on_space=1
     info=$(yabai -m query --windows --window "$id" 2>/dev/null)
     [[ -n "$info" ]] || return 1
     space=$(echo "$info" | jq -r '.space')
@@ -128,30 +129,21 @@ focus_window() {
         fi
     fi
 
-    if [ "$sticky" != "true" ] && [ -n "$space" ] && ! space_is_current "$space"; then
+    if (( ! on_space )) && [ "$sticky" != "true" ] && [ -n "$space" ] && ! space_is_current "$space"; then
         yabai -m space --focus "$space" 2>/dev/null
         wait_until space_is_current "$space"
         sleep 0.05
         # User already switched away via mouse or keyboard (e.g. cmd+tab / alt+tab):
         # skip forcing focus and centring back to this window.
         mouse_idle || return 0
-        # Off-space `yabai -m query --windows` does not return front-to-back
-        # z-order (macOS SkyLight reverts invisible spaces to a static order,
-        # e.g. jumping Firefox from the active window to an older window on the
-        # same space — desk trace 2026-12-28). Now that $space is visible,
-        # re-pick the topmost non-minimized window of this app on $space when
-        # the app has more than one window there.
-        if [[ "$space" =~ ^[0-9]+$ ]]; then
-            local n_on_space top_id
-            n_on_space=$(jq -r --argjson sp "$space" \
-                "$APP_WINDOWS"' | map(select(."has-ax-reference" != false and ."is-minimized" == false and .space == $sp)) | length' \
-                --args "${YABAI_NAMES[@]}" <<< "$ALL" 2>/dev/null)
-            if [[ "${n_on_space:-0}" -gt 1 ]]; then
-                top_id=$(yabai -m query --windows --space "$space" 2>/dev/null | jq -r \
-                    "$APP_WINDOWS"' | map(select(."has-ax-reference" != false and ."is-minimized" == false))
-                     | .[0].id // empty' --args "${YABAI_NAMES[@]}")
-                [[ -n "$top_id" ]] && id="$top_id"
+        top_win=$(repick_on_space "$space")
+        if [[ -n "$top_win" ]]; then
+            if [ "$(jq -r '."has-ax-reference"' <<< "$top_win")" = "false" ]; then
+                focus_no_ax_window "$top_win" --on-space
+                return
             fi
+            top_id=$(jq -r '.id // empty' <<< "$top_win")
+            [[ -n "$top_id" ]] && id="$top_id"
         fi
     fi
 
@@ -262,40 +254,78 @@ is_regular_app() {
     [[ "$(app_type)" == *'"Foreground"'* ]]
 }
 
-# focus_no_ax_window <json> — yabai sometimes lists a real window in
-# `query --windows` with "has-ax-reference": false (observed live on WhatsApp
-# and Claude). Both `query --windows --window <id>` and `window --focus <id>`
-# fail on it ("could not locate window…"), so switch to its space from the full
-# query, bring the app forward (reopen for regular apps, activate for menu-bar
-# apps), and move the mouse onto it.
-focus_no_ax_window() {
-    local win="$1" space sticky display pos opened=0
-    IFS=$'\x1f' read -r space sticky display pos < <(jq -r '
-        [
-            (.space // "" | tostring),
-            (."is-sticky" // false | tostring),
-            (.display // "" | tostring),
-            (if (.frame.w // 0) > 0 and (.frame.h // 0) > 0 then
-                "\((.frame.x + .frame.w / 2) | floor),\((.frame.y + .frame.h / 2) | floor)"
-             else "" end)
-        ] | join("\u001f")' <<< "$win")
+# repick_on_space <space> — off-space `yabai -m query --windows` does not return
+# front-to-back z-order (macOS SkyLight reverts invisible spaces to a static
+# order — desk trace 2026-12-28). Once <space> is visible and the app has > 1
+# real window there, re-query `--space <space>` (including real non-sticky
+# has-ax-reference: false windows — desk trace 2027-01-01) and print the topmost
+# window JSON.
+repick_on_space() {
+    local space="$1" n_on_space
+    [[ "$space" =~ ^[0-9]+$ ]] || return 0
+    n_on_space=$(jq -r --argjson sp "$space" \
+        "$APP_WINDOWS | $REAL_WINDOWS | map(select(.space == \$sp)) | length" \
+        --args "${YABAI_NAMES[@]}" <<< "$ALL" 2>/dev/null)
+    if [[ "${n_on_space:-0}" -gt 1 ]]; then
+        yabai -m query --windows --space "$space" 2>/dev/null | jq -c \
+            "$APP_WINDOWS | $REAL_WINDOWS | .[0] // empty" --args "${YABAI_NAMES[@]}"
+    fi
+}
 
-    if [[ "$sticky" != "true" && -n "$space" && "$space" != "0" ]] && ! space_is_current "$space"; then
+# focus_no_ax_window <json> [--on-space] — yabai sometimes lists a real window
+# in `query --windows` with "has-ax-reference": false (observed live on Firefox,
+# WhatsApp and Claude). Both `query --windows --window <id>` and
+# `window --focus <id>` fail on it ("could not locate window…"), so switch to
+# its space from the full query, bring the app forward if it isn't already
+# frontmost (reopen for regular apps, activate for menu-bar apps), and move the
+# mouse onto it.
+focus_no_ax_window() {
+    local win="$1" on_space=0 space sticky display win_pid pos cur_pid top_win top_id opened=0
+    [[ "${2:-}" == "--on-space" ]] && on_space=1
+    parse_no_ax() {
+        IFS=$'\x1f' read -r space sticky display win_pid pos < <(jq -r '
+            [
+                (.space // "" | tostring),
+                (."is-sticky" // false | tostring),
+                (.display // "" | tostring),
+                (.pid // "" | tostring),
+                (if (.frame.w // 0) > 0 and (.frame.h // 0) > 0 then
+                    "\((.frame.x + .frame.w / 2) | floor),\((.frame.y + .frame.h / 2) | floor)"
+                 else "" end)
+            ] | join("\u001f")' <<< "$1")
+    }
+    parse_no_ax "$win"
+
+    if (( ! on_space )) && [[ "$sticky" != "true" && -n "$space" && "$space" != "0" ]] && ! space_is_current "$space"; then
         yabai -m space --focus "$space" 2>/dev/null
         wait_until space_is_current "$space"
         sleep 0.05
         mouse_idle || return 0
+        top_win=$(repick_on_space "$space")
+        if [[ -n "$top_win" ]]; then
+            if [ "$(jq -r '."has-ax-reference"' <<< "$top_win")" != "false" ]; then
+                top_id=$(jq -r '.id // empty' <<< "$top_win")
+                if [[ -n "$top_id" ]]; then
+                    focus_window "$top_id" --on-space
+                    return
+                fi
+            fi
+            win="$top_win"
+            parse_no_ax "$win"
+        fi
     fi
 
-    if is_regular_app; then
-        arm_open_watched && opened=1
-    else
-        osascript -e "tell application \"$APP\" to activate"
+    cur_pid=$(front_pid)
+    if [[ -z "$cur_pid" || -z "$win_pid" || "$cur_pid" != "$win_pid" ]]; then
+        if is_regular_app; then
+            arm_open_watched && opened=1
+        else
+            osascript -e "tell application \"$APP\" to activate"
+        fi
+        # Let macOS raise the window before moving the mouse so focus_follows_mouse
+        # doesn't autoraise whatever was behind it.
+        sleep 0.15
     fi
-
-    # Let macOS raise the window before moving the mouse so focus_follows_mouse
-    # doesn't autoraise whatever was behind it.
-    sleep 0.15
     if [[ "$(cat "$LAST_CALL" 2>/dev/null)" == "$$" ]]; then
         # Same stale-frame guard as cliclick_focus: only use the frame centre if it
         # lies on the window's display, else use that display's centre.
@@ -310,7 +340,9 @@ focus_no_ax_window() {
 
     # Start the signal-cleanup job only after the parent is done (avoids
     # concurrent writes to the test log on CI where sleep is a no-op).
-    (( opened )) && expire_open_watched
+    if (( opened )); then
+        expire_open_watched
+    fi
 }
 
 # ── cold start ──────────────────────────────────────────────────────────────
@@ -336,17 +368,25 @@ APP_WINDOWS='[$ARGS.positional[] | ascii_downcase] as $names
     | [.[] | select(.role != "AXHelpTag")
            | select((.app | gsub("\u200e"; "") | ascii_downcase) as $a | any($names[]; . == $a))]'
 
-WIN_ID=$(echo "$ALL" | jq -r --argjson space "${CURRENT_SPACE:-0}" \
-    "$APP_WINDOWS"' | map(select(."has-ax-reference" != false and ."is-minimized" == false))
-     | (map(select(.space == $space or ."is-sticky")) + .) | .[0].id // empty' --args "${YABAI_NAMES[@]}")
+# Real non-minimized windows: normal AX-tracked windows plus real non-sticky,
+# non-zero-frame windows whose AX reference yabai lost (observed live on
+# Firefox, WhatsApp and Claude — desk trace 2027-01-01). Keeps sticky hidden
+# helper panels (e.g. Claude's quick-entry panel) out of normal z-order.
+# shellcheck disable=SC2016  # jq expression
+REAL_WINDOWS='map(select(."is-minimized" == false
+    and (."has-ax-reference" != false
+         or ((."is-sticky" | not) and (.frame.w // 0) > 0 and (.frame.h // 0) > 0))))'
+
+TOP_WIN=$(echo "$ALL" | jq -c --argjson space "${CURRENT_SPACE:-0}" \
+    "$APP_WINDOWS | $REAL_WINDOWS"' | (map(select(.space == $space or ."is-sticky")) + .) | .[0] // empty' \
+    --args "${YABAI_NAMES[@]}")
 
 MINIMIZED_ID=$(echo "$ALL" | jq -r \
     "$APP_WINDOWS"' | map(select(."has-ax-reference" != false and ."is-minimized" == true))
      | .[0].id // empty' --args "${YABAI_NAMES[@]}")
 
-# Fallback for windows yabai lists with has-ax-reference: false (prefer a
-# non-sticky window on the current space, then another space, before sticky
-# helper windows like Claude's hidden quick-entry panel).
+# Fallback for remaining windows with has-ax-reference: false (e.g. sticky
+# helper windows like Claude's hidden quick-entry panel when no real window exists).
 NO_AX_WIN=$(echo "$ALL" | jq -c --argjson space "${CURRENT_SPACE:-0}" \
     "$APP_WINDOWS"' | map(select(."has-ax-reference" == false))
      | (map(select(.space == $space and (."is-sticky" | not)))
@@ -354,8 +394,12 @@ NO_AX_WIN=$(echo "$ALL" | jq -c --argjson space "${CURRENT_SPACE:-0}" \
         + .) | .[0] // empty' --args "${YABAI_NAMES[@]}")
 
 # ── act ─────────────────────────────────────────────────────────────────────
-if [ -n "$WIN_ID" ]; then
-    focus_window "$WIN_ID"
+if [ -n "$TOP_WIN" ]; then
+    if [ "$(jq -r '."has-ax-reference"' <<< "$TOP_WIN")" = "false" ]; then
+        focus_no_ax_window "$TOP_WIN"
+    else
+        focus_window "$(jq -r '.id' <<< "$TOP_WIN")"
+    fi
 elif [ -n "$MINIMIZED_ID" ]; then
     yabai -m window "$MINIMIZED_ID" --deminimize
     sleep 0.1

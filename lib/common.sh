@@ -146,7 +146,6 @@ still_focused_app() {
 
     # Check yabai's focused window first.
     yabai_app=$(yabai -m query --windows --window 2>/dev/null | jq -r '.app // empty')
-    [[ -n "$yabai_app" && "$(tr '[:upper:]' '[:lower:]' <<<"${yabai_app#$'\xe2\x80\x8e'}")" == "$want_norm" ]] || return 1
 
     # Cross-check macOS's real frontmost app (catches apps yabai can't track
     # focus for, such as has-ax-reference: false windows or Logi Tune).
@@ -158,7 +157,26 @@ still_focused_app() {
         fi
     fi
 
-    return 0
+    if [[ -n "$yabai_app" && "$(tr '[:upper:]' '[:lower:]' <<<"${yabai_app#$'\xe2\x80\x8e'}")" == "$want_norm" ]]; then
+        return 0
+    fi
+
+    # If macOS itself confirms <want> is frontmost and yabai lists a real
+    # non-sticky has-ax-reference: false window of <want> on the current space
+    # (desk trace 2027-01-01: Firefox window 212), yabai's focused window is
+    # stale — treat <want> as focused so ctrl - f doesn't run a redundant pass.
+    if [[ -n "${front_name:-}" ]] \
+        && yabai -m query --windows --space 2>/dev/null \
+            | jq -e --arg w "$want_norm" 'any(.[];
+                ((.app // "" | gsub("\u200e"; "") | ascii_downcase) == $w)
+                and ."has-ax-reference" == false
+                and (."is-sticky" | not)
+                and (."is-minimized" | not)
+                and (.frame.w // 0) > 0 and (.frame.h // 0) > 0)' >/dev/null 2>&1; then
+        return 0
+    fi
+
+    return 1
 }
 
 # ── displays, spaces, cursor ─────────────────────────────────────────────────
