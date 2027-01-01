@@ -150,6 +150,8 @@ cask "android-commandlinetools"
 cask "antigravity"
 # Terminal interface for Antigravity agents
 cask "antigravity-cli"
+# AI Coding Agent IDE
+cask "antigravity-ide"
 # Application uninstaller
 cask "appcleaner"
 # App for managing battery charging

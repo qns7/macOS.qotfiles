@@ -166,7 +166,7 @@
     "selected_channel": null,
     "selected_language": "auto",
     "selected_microphone": "MacBook Pro Microphone",
-    "selected_model": "handy-computer/parakeet-unified-en-0.6b-gguf/parakeet-unified-en-0.6b-Q8_0.gguf",
+    "selected_model": "handy-computer/parakeet-ultra-gguf/parakeet-ultra-Q8_0.gguf",
     "selected_output_device": null,
     "settings_schema_version": 3,
     "shortcut_activation": "hold_or_toggle",
@@ -174,8 +174,8 @@
     "show_whats_new_on_update": true,
     "sound_theme": "marimba",
     "spoken_languages": [
-      "en",
-      "de"
+      "de",
+      "en"
     ],
     "start_hidden": true,
     "theme": "system",

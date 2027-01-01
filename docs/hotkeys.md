@@ -32,7 +32,8 @@ Key names: `0x29` ö · `0x27` ä · `0x21` ü · `0x1E` + · `0x2A` # · `0x2C`
 | `alt + cmd - down` | elsewhere | *passes through* |
 | `alt + cmd - 0x0A` |  | App Exposé |
 | `alt + cmd - 0x14` |  | Mission Control |
-| `alt + cmd - tab` |  | next window |
+| `alt + cmd - tab` | in ChatGPT | switches between "Workers" |
+| `alt + cmd - tab` | elsewhere | next window |
 | `fn + alt - tab` |  | `skhd -k "hyper - tab"; sleep 0.07; win_grid fill; sketchybar --trig…` |
 
 ## Keychron Q1 keys (`skhd/q1_specific`)

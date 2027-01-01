@@ -177,7 +177,7 @@
 		<string>1</string>
 	</dict>
 	<key>preferencesVersion</key>
-	<string>11.12.0</string>
+	<string>11.13.0</string>
 	<key>previewFadeInAnimation</key>
 	<string>false</string>
 	<key>previewFocusedWindow</key>
@@ -208,6 +208,8 @@
 	<string>0</string>
 	<key>screensToShow3</key>
 	<string>0</string>
+	<key>searchDiscovery.usedExtra</key>
+	<true/>
 	<key>searchShortcut</key>
 	<dict>
 		<key>secureData</key>
